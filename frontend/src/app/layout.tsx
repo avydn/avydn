@@ -4,7 +4,8 @@ import { Providers } from "./providers";
 import { themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
-// Self-hosted variable fonts (Fontsource OFL builds in src/assets/fonts).
+// Self-hosted variable fonts (Fontsource OFL builds in src/assets/fonts;
+// SIL OFL 1.1 — see vazirmatn-OFL.txt / syne-OFL.txt alongside the woff2 files).
 // Replaces next/font/google, whose build-time fetch to fonts.googleapis.com
 // made CI/builds fail whenever Google Fonts was unreachable (run 49615297843).
 const vazirmatn = localFont({
