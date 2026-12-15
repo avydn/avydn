@@ -91,6 +91,20 @@ export function canEditQuestion(
   return false;
 }
 
+/**
+ * Single decision for answer-key exposure (#13): staff roles
+ * (teacher/school_admin/platform_admin — same set as `canSeeAnswerKey` in
+ * `application/resolve-exam-owner.ts`, via `canManageQuestionBank`) or a
+ * caller who may edit this question. Learners (student/parent) never see
+ * `correctKey`/`essayRubric` outside the post-submit result serializer.
+ */
+export function canSeeQuestionAnswerKey(
+  user: AuthUser,
+  item: QuestionBankRecord,
+): boolean {
+  return canManageQuestionBank(user.role) || canEditQuestion(user, item);
+}
+
 export function assertCanManageQuestionBank(user: AuthUser): void {
   if (!canManageQuestionBank(user.role)) {
     throw new ExamDomainError(

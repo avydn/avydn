@@ -79,6 +79,10 @@ export class GetExamUseCase {
     }
     assertCanAccessExam(this.profiles, authUser, exam);
 
+    // Defense in depth alongside `serializeQuestion` (#13): non-staff
+    // callers never receive answer keys here, even when the exam was
+    // created with `includeAnswerKey` (that flag still governs the PDF
+    // answer sheet in `ExportExamPdfUseCase`).
     if (!canSeeAnswerKey(authUser.role) && exam.questions) {
       return {
         ...exam,
@@ -86,10 +90,8 @@ export class GetExamUseCase {
           ...link,
           question: {
             ...link.question,
-            correctKey: exam.includeAnswerKey ? link.question.correctKey : null,
-            essayRubric: exam.includeAnswerKey
-              ? link.question.essayRubric
-              : null,
+            correctKey: null,
+            essayRubric: null,
           },
         })),
       };
