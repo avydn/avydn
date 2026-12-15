@@ -54,7 +54,11 @@ STAGING_HEALTH_URL=https://<staging-domain> DEPLOY_REF=$(git rev-parse HEAD) \
 # (.github/workflows/deploy-staging.yml) runs after the CI workflow succeeds
 # on `main` (workflow_run) and SSHes into this checkout to run the same
 # script (secrets STAGING_SSH_KEY/HOST/USER/PORT; this server's SSH port is
-# 9011). Manual `workflow_dispatch` is the human override; deploys straight
+# 9011). It passes the exact CI-approved SHA as DEPLOY_REF
+# (`workflow_run.head_sha`, or `github.sha` for `workflow_dispatch`), so a
+# commit pushed after CI went green is never picked up by the script's
+# `git fetch` (#19); deploy.sh logs when the deployed SHA lags origin/main.
+# Manual `workflow_dispatch` is the human override; deploys straight
 # from the server checkout via the script above still work.
 ```
 
