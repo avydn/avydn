@@ -1,0 +1,15 @@
+node_modules
+.next
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+*.md
+.vercel
+coverage
+eslint.config.mjs
+AGENTS.md
+CLAUDE.md
+Dockerfile
+Dockerfile.dev

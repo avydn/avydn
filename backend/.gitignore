@@ -1,0 +1,36 @@
+# Dependencies
+node_modules/
+
+# Build
+dist/
+coverage/
+*.tsbuildinfo
+
+# Environment
+.env
+.env.local
+.env.test
+.env.*.local
+
+# Prisma generated client
+src/generated/
+
+# Prisma CLI agent skill installs (local tooling, not app source)
+.agents/
+.claude/
+.windsurf/
+skills-lock.json
+
+# Logs & OS
+logs/
+*.log
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# Test
+/test-results/

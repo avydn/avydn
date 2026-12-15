@@ -1,0 +1,163 @@
+import { z } from 'zod';
+
+const jwtTtlSchema = z
+  .string()
+  .regex(/^\d+[smhd]$/i, 'Must be a duration like 15m or 7d');
+
+const booleanString = z
+  .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
+  .transform((value) => value === true || value === 'true' || value === '1');
+
+export const envSchema = z
+  .object({
+    NODE_ENV: z
+      .enum(['development', 'test', 'production'])
+      .default('development'),
+    PORT: z.coerce.number().int().positive().default(3001),
+    API_PREFIX: z.string().default('api/v1'),
+    CORS_ORIGIN: z
+      .string()
+      .default('http://localhost:3000,http://127.0.0.1:3000'),
+
+    DATABASE_URL: z.string().min(1),
+
+    REDIS_HOST: z.string().default('localhost'),
+    REDIS_PORT: z.coerce.number().int().positive().default(6379),
+    REDIS_URL: z.string().default('redis://localhost:6379'),
+
+    MINIO_ENDPOINT: z.string().default('localhost'),
+    MINIO_API_PORT: z.coerce.number().int().positive().default(9000),
+    MINIO_BUCKET: z.string().default('novis'),
+    MINIO_ROOT_USER: z.string().default('novisminio'),
+    MINIO_ROOT_PASSWORD: z.string().min(1),
+    MINIO_USE_SSL: z
+      .union([z.boolean(), z.string()])
+      .transform((value) => value === true || value === 'true')
+      .default(false),
+    MINIO_PUBLIC_ENDPOINT: z.string().optional(),
+    MINIO_PUBLIC_PORT: z.coerce.number().int().positive().optional(),
+    MINIO_PUBLIC_USE_SSL: z.union([z.boolean(), z.string()]).optional(),
+
+    OCR_PROVIDER: z.enum(['tesseract', 'google-vision', 'fake']).optional(),
+    GOOGLE_VISION_API_KEY: z.string().optional().default(''),
+
+    JWT_ACCESS_SECRET: z.string().min(16),
+    JWT_REFRESH_SECRET: z.string().min(16),
+    JWT_ACCESS_TTL: jwtTtlSchema.default('15m'),
+    JWT_REFRESH_TTL: jwtTtlSchema.default('7d'),
+
+    LLM_API_KEY: z.string().optional().default(''),
+    LLM_BASE_URL: z.string().default('https://api.openai.com/v1'),
+    LLM_MODEL: z.string().default('gpt-4o-mini'),
+    LLM_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
+
+    RAG_ENABLED: booleanString.default(true),
+    EMBEDDING_API_KEY: z.string().optional().default(''),
+    EMBEDDING_BASE_URL: z.string().default('https://api.openai.com/v1'),
+    EMBEDDING_MODEL: z.string().default('text-embedding-3-small'),
+    EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(1536),
+    RAG_TOP_K: z.coerce.number().int().min(1).max(20).default(5),
+    RAG_MIN_SCORE: z.coerce.number().min(0).max(1).default(0.2),
+    AGENT_MAX_STEPS: z.coerce.number().int().min(1).max(10).default(4),
+    AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
+    EXAM_ESSAY_LLM_GRADING: booleanString.default(false),
+    MESSAGING_DEMO_AUTOREPLY: booleanString.default(false),
+    MESSAGING_SUPPORT_USER_ID: z.string().optional().default(''),
+    RANK_ESTIMATION_ENABLED: booleanString.default(true),
+
+    PAYMENT_PROVIDER: z.enum(['fake', 'zarinpal']).default('fake'),
+    ZARINPAL_MERCHANT_ID: z.string().optional().default(''),
+    ZARINPAL_SANDBOX: z
+      .union([z.boolean(), z.string()])
+      .transform((value) => value === true || value === 'true')
+      .optional(),
+    API_PUBLIC_URL: z.string().default('http://localhost:3001'),
+    APP_PUBLIC_URL: z.string().default('http://localhost:3000'),
+
+    MAIL_DRIVER: z.enum(['console', 'smtp']).optional(),
+    MAIL_HOST: z.string().optional().default(''),
+    MAIL_PORT: z.coerce.number().int().positive().default(587),
+    MAIL_USER: z.string().optional().default(''),
+    MAIL_PASSWORD: z.string().optional().default(''),
+    MAIL_SECURE: z
+      .union([z.boolean(), z.string()])
+      .transform((value) => value === true || value === 'true')
+      .optional()
+      .default(false),
+    MAIL_FROM: z.string().optional().default('Novis <noreply@novis.app>'),
+    MAIL_TLS_SERVERNAME: z.string().optional().default(''),
+
+    SENTRY_DSN: z.string().optional().default(''),
+    SENTRY_ENVIRONMENT: z.string().optional().default(''),
+
+    LOG_LEVEL: z
+      .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
+      .default('info'),
+  })
+  .refine((env) => env.JWT_ACCESS_SECRET !== env.JWT_REFRESH_SECRET, {
+    message: 'JWT_ACCESS_SECRET and JWT_REFRESH_SECRET must be different',
+    path: ['JWT_REFRESH_SECRET'],
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== 'production') return;
+
+    if (env.PAYMENT_PROVIDER === 'fake') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['PAYMENT_PROVIDER'],
+        message: 'PAYMENT_PROVIDER=fake is not allowed in production',
+      });
+    }
+
+    if (!env.ZARINPAL_MERCHANT_ID.trim()) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['ZARINPAL_MERCHANT_ID'],
+        message: 'ZARINPAL_MERCHANT_ID is required in production',
+      });
+    }
+
+    if (!isPublicHttpsUrl(env.API_PUBLIC_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['API_PUBLIC_URL'],
+        message:
+          'API_PUBLIC_URL must be https in production (localhost http is allowed for local compose)',
+      });
+    }
+
+    if (!isPublicHttpsUrl(env.APP_PUBLIC_URL)) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['APP_PUBLIC_URL'],
+        message:
+          'APP_PUBLIC_URL must be https in production (localhost http is allowed for local compose)',
+      });
+    }
+  });
+
+export type Env = z.infer<typeof envSchema>;
+
+function isPublicHttpsUrl(value: string): boolean {
+  try {
+    const parsed = new URL(value);
+    const host = parsed.hostname;
+    if (host === 'localhost' || host === '127.0.0.1') return true;
+    return parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+export function validateEnv(config: Record<string, unknown>): Env {
+  const parsed = envSchema.safeParse(config);
+
+  if (!parsed.success) {
+    const details = parsed.error.issues
+      .map((issue) => `${issue.path.join('.')}: ${issue.message}`)
+      .join('; ');
+    throw new Error(`Invalid environment configuration: ${details}`);
+  }
+
+  return parsed.data;
+}

@@ -1,0 +1,82 @@
+# AGENTS.md — Novis
+
+NestJS modular monolith (`backend/`) + Next.js app (`frontend/`) behind `nginx/` as the only public port. No root workspace; each package has its own `package-lock.json`.
+
+GitHub issues (#4 epic) are the work-order source of truth. **Only technical / implementation work is tracked there.** On 2026-10-06 the owner deleted every manual-verification / human-test issue (#5–#12, #21 — the `ops-verify` label): do not recreate them, and do not wait on them as acceptance criteria. Open items run in number order; do not start the next early unless the issue marks it parallel-safe ("قابل موازی"), do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues. Issue numbers are the only valid handle now — the old `item N = issue N+4` mapping is dead, so refer to issues directly.
+
+## Layout
+
+- `backend/src/main.ts` (Fastify, `trustProxy:true`) → `app.module.ts`: `identity profile media billing ai-tutor analytics workspace exam health mail`.
+- `backend/prisma/schema.prisma`; generated client at `backend/src/generated/prisma-client` (`moduleFormat: cjs`, gitignored + eslint-ignored). Never edit generated output.
+- `frontend/src/lib/{api,auth,curriculum,dashboard,chat,billing,exams,tasks}` + `stores/` (Zustand) + `app/`. Curriculum is duplicated: `frontend/src/lib/curriculum` and `backend/src/modules/ai-tutor/domain/subjects.ts` — keep in sync.
+- `nginx/default.conf`: `/health`, `/ready`, `/docs*`, `/api/` → `api:3001` (do not strip `/api/v1`); `/novis/` → MinIO path-style signed URLs; `/` → `web:3000`. SSE needs buffering off / long timeouts.
+- Persian PDF font must exist in both places (CI asserts): `backend/src/modules/analytics/assets/NotoNaskhArabic-Regular.ttf` and `dist/...` after build.
+
+## Run (pick one stack)
+
+Preferred dev (watch, single host port):
+```bash
+cp .env.dev.example .env.dev
+docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
+```
+Host API + container infra (published ports):
+```bash
+# from backend/
+docker compose -f docker-compose.yml up -d
+cp .env.example .env
+npm run prisma:generate && npm run prisma:migrate
+npm run start:dev   # http://localhost:3001, Swagger /docs, API prefix /api/v1 except /health /ready
+```
+Host web: `cp frontend/.env.example frontend/.env.local` then `npm run dev`.
+Root prod-like: `cp .env.example .env && docker compose up --build`.
+
+Env gotchas (all verified in `env.validation.ts` + `configuration.ts`):
+- If `HTTP_PORT` changes, also update `CORS_ORIGIN`, `API_PUBLIC_URL`, `APP_PUBLIC_URL`, `MINIO_PUBLIC_PORT` to the same port.
+- `NEXT_PUBLIC_*` is baked at Docker build time (build args). In Docker both API vars are same-origin `/api/v1`; on host, stream URL must bypass Next rewrite: `NEXT_PUBLIC_API_STREAM_URL=http://localhost:3001/api/v1` or SSE tokens buffer.
+- Production boot hard-fails on `PAYMENT_PROVIDER=fake`, missing `ZARINPAL_MERCHANT_ID`, non-https public URLs (localhost http exempt), JWT secrets <16 chars or equal.
+- `MAIL_DRIVER` defaults to `console` (dev) / `smtp` (prod); prod without `MAIL_HOST` throws. `LLM_API_KEY` empty → tutor 503 at runtime. `OCR_PROVIDER` defaults to `fake` in `test`, `tesseract` otherwise.
+
+## Environments (local vs server)
+
+- Default assumption: the assistant runs on a LOCAL machine with NO server access. Sometimes it runs on the server — always detect first via skill `novis-env` (`sh ops/staging/env-detect.sh` → `NOVIS_WHERE=local|server`, `NOVIS_ENV=...`). Never guess production; ambiguous = ask the human.
+- Detection trust order: real env var → `.server-marker` → `NOVIS_WHERE` key in the gitignored `.env` (local machine: `NOVIS_WHERE=local`) or `.env.staging` (server: `NOVIS_WHERE=server`) → running containers as a hint only.
+- On local: never run deploys, remote migrates, or SSH steps — prepare + print the server handoff instead.
+- Staging (server checkout, `NODE_ENV=production`, env from `.env.staging` created from `.env.staging.example`): deploys `main` only, clean tree, CI green, backup-first (`sh ops/postgres/backup.sh`), health via public domain. Full flow: skill `novis-staging`, executor `@novis-deploy`, guide `ops/staging/README.md`. The same order is scripted in `ops/staging/deploy.sh` — never improvise a different order.
+- Production mutates only with explicit human `CONFIRM_PROD=yes` per deploy — never automatic. Never commit `.env.staging` / print secrets (`sed 's/=.*/=<redacted>/'`).
+
+## Verify
+
+Backend (`backend/`, Node >=22.12, CI `NODE_ENV=test`, `TZ=Asia/Tehran`, engine-strict):
+```bash
+npm run lint:check          # CI uses this; `lint` has --fix, don't use in CI
+npm run test:ci             # unit: rootDir src, *.spec.ts
+npm run test:e2e -- --runInBand --forceExit  # needs Postgres; CI: pgvector:pg16 + `npx prisma migrate deploy`
+npm run build
+npx prisma validate && npx prisma migrate status
+npm run prisma:seed:questions  # idempotent (skips dupes); rebuilt into API image before staging use
+```
+Single test: `npx jest src/<path>/<file>.spec.ts` (unit) — e2e suite is one file (`test/app.e2e-spec.ts`).
+Frontend (`frontend/`, Node >=20.9): `npm run lint`, `npm run build`.
+Known flake: `npm run build` can die with `TurbopackInternalError: Failed to write app endpoint /page` (`ModuleGraph::from_graphs was canceled`) from a stale `frontend/.next`. Clear that directory (the assistant's `rm -rf` is denied → ask the human) and rebuild; CI builds clean and is unaffected.
+Docker/CI parity (`ci.yml` jobs: backend, frontend, integration, docker — all required):
+```bash
+docker compose -f docker-compose.yml config --quiet
+docker compose -f docker-compose.dev.yml config --quiet
+docker compose -f backend/docker-compose.yml config --quiet
+```
+CI on GitHub Actions is being restored (job parity: backend, frontend, integration, docker — all required). `.gitlab-ci.yml` + `ops/ci/README.md` are kept as reference until the Actions workflow lands.
+
+## API / auth conventions
+
+- Global prefix `/api/v1` excluding `GET /health`, `/ready`. Swagger at `/docs` (open locally; must be locked down in prod — issue #16).
+- Protected routes: `Authorization: Bearer <access-jwt>` (`typ: access`, HS256). `Bearer <user-uuid>` works **only** in `development`/`test` (see `common/auth/auth.guard.ts`) — never depend on it in prod paths or docs.
+- Rate limits: default 120/60s; login/register/password-reset + email resend 10/60s; chat messages 20/60s; health + billing webhook skipped. Shape: `429 { statusCode:429, code:"RATE_LIMIT" }`.
+- `ValidationPipe(whitelist, forbidNonWhitelisted, transform)` — unknown DTO fields 400.
+- Billing: `fake` gateway + `POST /billing/sandbox/complete` exist only non-prod (404 in prod; use-case throws `SANDBOX_DISABLED`). Real flow: `POST /billing/checkout` → `GET /billing/callback/zarinpal` (`outcome=cancelled|gateway_failed|missing_authority|not_found|already_processed|paid`) → `POST /billing/webhooks/zarinpal` (idempotent). Checkout requires `EMAIL_NOT_VERIFIED`-free account + `acceptedTerms`. Plans: `student_monthly` / `student_yearly`.
+- Pino redacts `authorization`/`cookie`; never send tokens, cookies, chat text, or upload contents to logs/error reporting (rule, enforced in #15).
+- Frontend `lib/api/client.ts`: single 401 retry with cross-tab refresh lock; no refresh attempt on `/auth/{login,register,refresh,logout,password,email/verify}`.
+
+## Knowledge map
+
+- Module → files → entry points → tests: `docs/architecture/codebase-map.md` (verified; fix it when you move code). Doc index + historical-file labels: `docs/README.md`.
+- Agent topology and slash-command flow: `.opencode/README.md`. Project specialists (`novis-*`) take precedence over the reusable global subagents (`project-explorer`, `architecture-analyst`, `implementation-engineer`, `test-engineer`, `code-reviewer`, `documentation-engineer`); the global `engineering-orchestrator` is the fallback coordinator outside this repo's workflow.

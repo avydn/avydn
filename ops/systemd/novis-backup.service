@@ -1,0 +1,31 @@
+# Novis daily Postgres backup service (item 10 / issue #14).
+# Installed to /etc/systemd/system/novis-backup.service on the server.
+# Runs as root (docker access); environment sourced from the checkout's .env.staging.
+# OnFailure=novis-backup-alert@%n.service can be added for email/webhook alerts.
+
+[Unit]
+Description=Novis daily Postgres backup
+Documentation=https://git.poorteghal.ir/novis/novis/-/blob/main/ops/postgres/README.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+# OnFailure=novis-backup-alert@%n.service  # uncomment and create alert unit if needed
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/novis-staging
+# Source the staging env for POSTGRES_*, MINIO_*, RETENTION_DAYS, BACKUP_DIR, etc.
+EnvironmentFile=-/srv/novis-staging/.env.staging
+# Override BACKUP_DIR to a persistent location outside the git checkout
+Environment=BACKUP_DIR=/var/backups/novis
+ExecStartPre=/bin/mkdir -p /var/backups/novis
+ExecStart=/bin/sh /srv/novis-staging/ops/postgres/backup.sh
+# Run as root for docker access; could use a dedicated user in docker group
+User=root
+Group=root
+# Standard output/error go to journald; also log the backup file path
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

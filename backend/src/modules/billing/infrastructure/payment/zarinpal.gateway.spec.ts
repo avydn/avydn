@@ -1,0 +1,69 @@
+import { zarinpalApiBase, zarinpalStartPayBase } from './zarinpal.endpoints';
+import { ZarinpalGateway } from './zarinpal.gateway';
+
+describe('ZarinPal endpoints', () => {
+  it('points sandbox and production to different hosts', () => {
+    expect(zarinpalApiBase(true)).toBe('https://sandbox.zarinpal.com');
+    expect(zarinpalApiBase(false)).toBe('https://api.zarinpal.com');
+    expect(zarinpalStartPayBase(true)).toBe(
+      'https://sandbox.zarinpal.com/pg/StartPay',
+    );
+    expect(zarinpalStartPayBase(false)).toBe(
+      'https://www.zarinpal.com/pg/StartPay',
+    );
+  });
+});
+
+describe('ZarinpalGateway', () => {
+  const originalFetch = global.fetch;
+
+  afterEach(() => {
+    global.fetch = originalFetch;
+    jest.restoreAllMocks();
+  });
+
+  it('creates a production StartPay URL after a successful request', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: { code: 100, authority: 'A1'.padEnd(36, '0') },
+        }),
+    }) as typeof fetch;
+
+    const gateway = new ZarinpalGateway('merchant-id-value', false);
+    const created = await gateway.createPayment({
+      amountRial: 7_000_000,
+      description: 'test',
+      callbackUrl: 'https://api.novis.app/api/v1/billing/callback/zarinpal',
+      paymentId: '11111111-1111-1111-1111-111111111111',
+    });
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://api.zarinpal.com/pg/v4/payment/request.json',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(created.paymentUrl).toBe(
+      `https://www.zarinpal.com/pg/StartPay/${'A1'.padEnd(36, '0')}`,
+    );
+  });
+
+  it('verifies against the production API', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () => Promise.resolve({ data: { code: 100, ref_id: 98765 } }),
+    }) as typeof fetch;
+
+    const gateway = new ZarinpalGateway('merchant-id-value', false);
+    const verified = await gateway.verifyPayment({
+      authority: 'A1'.padEnd(36, '0'),
+      amountRial: 7_000_000,
+    });
+
+    expect(global.fetch).toHaveBeenCalledWith(
+      'https://api.zarinpal.com/pg/v4/payment/verify.json',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(verified.refId).toBe('98765');
+  });
+});

@@ -1,0 +1,184 @@
+# Development stack: Nest watch + Next dev + Nginx on a single host port.
+#
+#   cp .env.dev.example .env.dev
+#   docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
+#
+# Public URL: http://localhost:${HTTP_PORT:-80}
+# Only Nginx is published. API, web, Postgres, Redis, and MinIO stay on the compose network.
+
+name: novis-dev
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-novis}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-novis_dev_password}
+      POSTGRES_DB: ${POSTGRES_DB:-novis}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-novis} -d ${POSTGRES_DB:-novis}']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  minio:
+    image: minio/minio:latest
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-novisminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-novis_minio_secret}
+    volumes:
+      - minio_data:/data
+
+  minio-init:
+    image: minio/mc:latest
+    depends_on:
+      minio:
+        condition: service_started
+    entrypoint: >
+      /bin/sh -c "
+      sleep 3;
+      mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-novisminio} $${MINIO_ROOT_PASSWORD:-novis_minio_secret};
+      mc mb --ignore-existing local/$${MINIO_BUCKET:-novis};
+      exit 0;
+      "
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-novisminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-novis_minio_secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-novis}
+
+  api:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      PORT: 3001
+      API_PREFIX: ${API_PREFIX:-api/v1}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost,http://127.0.0.1}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-novis}:${POSTGRES_PASSWORD:-novis_dev_password}@postgres:5432/${POSTGRES_DB:-novis}?schema=public
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_URL: redis://redis:6379
+      MINIO_ENDPOINT: minio
+      MINIO_API_PORT: 9000
+      MINIO_BUCKET: ${MINIO_BUCKET:-novis}
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-novisminio}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-novis_minio_secret}
+      MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
+      MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost}
+      MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT:-80}
+      OCR_PROVIDER: ${OCR_PROVIDER:-tesseract}
+      GOOGLE_VISION_API_KEY: ${GOOGLE_VISION_API_KEY:-}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access-secret-dev-only}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh-secret-dev-only}
+      JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
+      JWT_REFRESH_TTL: ${JWT_REFRESH_TTL:-7d}
+      LLM_API_KEY: ${LLM_API_KEY:-}
+      LLM_BASE_URL: ${LLM_BASE_URL:-https://api.openai.com/v1}
+      LLM_MODEL: ${LLM_MODEL:-gpt-4o-mini}
+      LLM_TIMEOUT_MS: ${LLM_TIMEOUT_MS:-60000}
+      RAG_ENABLED: ${RAG_ENABLED:-true}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-https://api.openai.com/v1}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-text-embedding-3-small}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+      RAG_TOP_K: ${RAG_TOP_K:-5}
+      RAG_MIN_SCORE: ${RAG_MIN_SCORE:-0.2}
+      AGENT_MAX_STEPS: ${AGENT_MAX_STEPS:-4}
+      AGENT_TIMEOUT_MS: ${AGENT_TIMEOUT_MS:-30000}
+      EXAM_ESSAY_LLM_GRADING: ${EXAM_ESSAY_LLM_GRADING:-false}
+      MESSAGING_SUPPORT_USER_ID: ${MESSAGING_SUPPORT_USER_ID:-}
+      MESSAGING_DEMO_AUTOREPLY: ${MESSAGING_DEMO_AUTOREPLY:-true}
+      RANK_ESTIMATION_ENABLED: ${RANK_ESTIMATION_ENABLED:-true}
+      PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
+      ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
+      ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-true}
+      API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost}
+      APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost}
+      MAIL_DRIVER: ${MAIL_DRIVER:-console}
+      MAIL_HOST: ${MAIL_HOST:-}
+      MAIL_PORT: ${MAIL_PORT:-587}
+      MAIL_USER: ${MAIL_USER:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+      MAIL_SECURE: ${MAIL_SECURE:-false}
+      MAIL_FROM: ${MAIL_FROM:-Novis <noreply@novis.app>}
+      LOG_LEVEL: ${LOG_LEVEL:-debug}
+      CHOKIDAR_USEPOLLING: 'true'
+      WATCHPACK_POLLING: 'true'
+    # Reach Ollama running on the host (LLM_BASE_URL=http://host.docker.internal:11434/v1).
+    extra_hosts:
+      - 'host.docker.internal:host-gateway'
+    volumes:
+      - ./backend:/app
+      - api_node_modules:/app/node_modules
+    working_dir: /app
+
+  web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.dev
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      NEXT_TELEMETRY_DISABLED: '1'
+      WATCHPACK_POLLING: 'true'
+      CHOKIDAR_USEPOLLING: 'true'
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
+      NEXT_PUBLIC_API_STREAM_URL: ${NEXT_PUBLIC_API_STREAM_URL:-/api/v1}
+      API_PROXY_TARGET: ${API_PROXY_TARGET:-http://api:3001}
+    volumes:
+      - ./frontend:/app
+      - web_node_modules:/app/node_modules
+      - web_next:/app/.next
+    working_dir: /app
+
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_started
+      web:
+        condition: service_started
+    ports:
+      - '${HTTP_PORT:-80}:80'
+    volumes:
+      - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  postgres_data:
+  redis_data:
+  minio_data:
+  api_node_modules:
+  web_node_modules:
+  web_next:

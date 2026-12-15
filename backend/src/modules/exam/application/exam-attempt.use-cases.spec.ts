@@ -1,0 +1,244 @@
+import type { AuthUser } from '../../../common/auth';
+import type { ProfileFacade } from '../../profile/application/profile.facade';
+import { ExamDomainError } from '../domain/exam.errors';
+import type { ExamRecord } from '../domain/exam';
+import type { ExamAttemptRepository } from '../infrastructure/persistence/exam-attempt.repository';
+import type { ExamRepository } from '../infrastructure/persistence/exam.repository';
+import { InMemoryExamAttemptRepository } from '../testing/in-memory-exam-attempt.repository';
+import {
+  InMemoryExamRepository,
+  InMemoryQuestionBankRepository,
+  makeQuestion,
+} from '../testing/in-memory-exam.repository';
+import { GetExamAnalysisUseCase } from './get-exam-analysis.use-case';
+import { GetExamResultUseCase } from './get-exam-result.use-case';
+import { GetExamSignalsUseCase } from './get-exam-signals.use-case';
+import { ListExamAttemptsUseCase } from './list-exam-attempts.use-case';
+import { SaveAttemptAnswersUseCase } from './save-attempt-answers.use-case';
+import {
+  serializeAttemptView,
+  serializeExamResult,
+} from './serialize-exam-attempt';
+import { StartExamAttemptUseCase } from './start-exam-attempt.use-case';
+import { SubmitExamAttemptUseCase } from './submit-exam-attempt.use-case';
+
+const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
+const OTHER_STUDENT = '22222222-2222-2222-2222-222222222222';
+const TEACHER_ID = '33333333-3333-3333-3333-333333333333';
+
+const student: AuthUser = {
+  id: STUDENT_ID,
+  role: 'student',
+  email: 'student@novis.app',
+  status: 'active',
+};
+const otherStudent: AuthUser = { ...student, id: OTHER_STUDENT };
+const teacher: AuthUser = {
+  id: TEACHER_ID,
+  role: 'teacher',
+  email: 'teacher@novis.app',
+  status: 'active',
+};
+
+function makeProfiles(): ProfileFacade {
+  return {
+    studentSnapshot: jest.fn((id: string) =>
+      Promise.resolve({
+        id,
+        fullName: 'آوا محمدی',
+        grade: 9,
+        track: null,
+        subjects: ['math'],
+        inviteCode: 'NOVIS-9A2K',
+      }),
+    ),
+    requireLinkedChild: jest.fn(() => Promise.resolve({ id: STUDENT_ID })),
+  } as unknown as ProfileFacade;
+}
+
+describe('exam attempt use cases', () => {
+  let bank: InMemoryQuestionBankRepository;
+  let exams: ExamRepository;
+  let attempts: ExamAttemptRepository;
+  let profiles: ProfileFacade;
+  let exam: ExamRecord;
+  let start: StartExamAttemptUseCase;
+  let save: SaveAttemptAnswersUseCase;
+  let submit: SubmitExamAttemptUseCase;
+  let signals: GetExamSignalsUseCase;
+
+  beforeEach(async () => {
+    bank = new InMemoryQuestionBankRepository();
+    exams = new InMemoryExamRepository(bank);
+    attempts = new InMemoryExamAttemptRepository();
+    profiles = makeProfiles();
+    const q1 = makeQuestion({ stem: 'سوال ۱', correctKey: 'a' });
+    const q2 = makeQuestion({ stem: 'سوال ۲', correctKey: 'b' });
+    bank.seed(q1);
+    bank.seed(q2);
+    exam = await exams.create({
+      id: 'exam-1',
+      creatorUserId: TEACHER_ID,
+      ownerStudentId: null,
+      title: 'آزمون ریاضی',
+      grade: 9,
+      subject: 'math',
+      topic: null,
+      difficulty: null,
+      status: 'ready',
+      includeAnswerKey: false,
+      access: 'public',
+      durationMinutes: 30,
+      questions: [
+        { id: 'eq1', questionId: q1.id, sortOrder: 1, points: 2 },
+        { id: 'eq2', questionId: q2.id, sortOrder: 2, points: 3 },
+      ],
+    });
+    start = new StartExamAttemptUseCase(exams, attempts, profiles);
+    save = new SaveAttemptAnswersUseCase(exams, attempts);
+    submit = new SubmitExamAttemptUseCase(exams, attempts);
+    signals = new GetExamSignalsUseCase(exams, attempts, profiles);
+  });
+
+  it('starts once per student and returns the active attempt thereafter', async () => {
+    const first = await start.execute(student, exam.id);
+    expect(first.created).toBe(true);
+    const second = await start.execute(student, exam.id);
+    expect(second.created).toBe(false);
+    expect(second.attempt.id).toBe(first.attempt.id);
+    expect(second.attempt.maxScore).toBe(5);
+    await expect(start.execute(teacher, exam.id)).rejects.toMatchObject({
+      code: 'FORBIDDEN',
+    });
+  });
+
+  it('validates ownership, question membership and choices while saving', async () => {
+    const { attempt } = await start.execute(student, exam.id);
+    await expect(
+      save.execute(otherStudent, attempt.id, [
+        { examQuestionId: 'eq1', selectedKey: 'a' },
+      ]),
+    ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+    await expect(
+      save.execute(student, attempt.id, [
+        { examQuestionId: 'foreign', selectedKey: 'a' },
+      ]),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+    await expect(
+      save.execute(student, attempt.id, [
+        { examQuestionId: 'eq1', selectedKey: 'z' },
+      ]),
+    ).rejects.toMatchObject({ code: 'VALIDATION' });
+
+    const saved = await save.execute(student, attempt.id, [
+      { examQuestionId: 'eq1', selectedKey: 'a' },
+      { examQuestionId: 'eq2', selectedKey: 'a' },
+    ]);
+    expect(saved.answersSavedAt).toEqual(expect.any(String));
+    await expect(save.execute(student, attempt.id, [])).rejects.toMatchObject({
+      code: 'VALIDATION',
+    });
+  });
+
+  it('grades once, stays idempotent and exposes the key only after submit', async () => {
+    const { attempt } = await start.execute(student, exam.id);
+    await save.execute(student, attempt.id, [
+      { examQuestionId: 'eq1', selectedKey: 'a' },
+      { examQuestionId: 'eq2', selectedKey: 'a' },
+    ]);
+
+    const before = serializeAttemptView(
+      (await attempts.findById(attempt.id))!,
+      exam,
+    );
+    expect(JSON.stringify(before)).not.toContain('correctKey');
+    expect(JSON.stringify(before)).not.toContain('essayRubric');
+    expect(before.questions[0]).not.toHaveProperty('correctKey');
+
+    const submitted = await submit.execute(student, attempt.id);
+    const first = serializeExamResult(submitted.attempt, submitted.exam);
+    expect(first.score).toBe(2);
+    expect(first.maxScore).toBe(5);
+    expect(first.percent).toBe(40);
+    expect(first.correctCount).toBe(1);
+    expect(first.wrongCount).toBe(1);
+    expect(first.questions).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          examQuestionId: 'eq1',
+          correctKey: 'a',
+          isCorrect: true,
+        }),
+      ]),
+    );
+
+    const second = await submit.execute(student, attempt.id);
+    expect(second.attempt.id).toBe(attempt.id);
+    expect(second.attempt.score).toBe(2);
+    await expect(
+      new GetExamResultUseCase({
+        execute: async () => ({
+          attempt: (await attempts.findById(attempt.id))!,
+          exam,
+        }),
+      } as never).execute(student, attempt.id),
+    ).resolves.toBeDefined();
+  });
+
+  it('reports analysis and participant lists only to the creator', async () => {
+    const { attempt } = await start.execute(student, exam.id);
+    await save.execute(student, attempt.id, [
+      { examQuestionId: 'eq1', selectedKey: 'a' },
+      { examQuestionId: 'eq2', selectedKey: 'a' },
+    ]);
+    await submit.execute(student, attempt.id);
+
+    const analysis = await new GetExamAnalysisUseCase(exams, attempts).execute(
+      teacher,
+      exam.id,
+    );
+    expect(analysis.exam.attemptCount).toBe(1);
+    expect(analysis.exam.averagePercent).toBe(40);
+    expect(analysis.questions[0].misconception).toBeNull();
+    await expect(
+      new GetExamAnalysisUseCase(exams, attempts).execute(
+        otherStudent,
+        exam.id,
+      ),
+    ).rejects.toBeInstanceOf(ExamDomainError);
+
+    const list = await new ListExamAttemptsUseCase(
+      exams,
+      attempts,
+      profiles,
+    ).execute(teacher, exam.id);
+    expect(list.total).toBe(1);
+    expect(list.items[0]).toMatchObject({
+      attemptId: attempt.id,
+      studentName: 'آوا محمدی',
+      percent: 40,
+    });
+  });
+
+  it('feeds additive exam signals without leaking answers', async () => {
+    const { attempt } = await start.execute(student, exam.id);
+    await save.execute(student, attempt.id, [
+      { examQuestionId: 'eq1', selectedKey: 'a' },
+      { examQuestionId: 'eq2', selectedKey: 'b' },
+    ]);
+    await submit.execute(student, attempt.id);
+
+    const result = await signals.signals(STUDENT_ID);
+    expect(result).toMatchObject({
+      attempts: 1,
+      averagePercent: 100,
+      lastScore: 5,
+    });
+    expect(result.topicAccuracy[0]).toMatchObject({ correctRate: 100 });
+    expect(await signals.nextExam(STUDENT_ID)).toBeNull();
+    expect(await signals.lastScore(STUDENT_ID)).toEqual(
+      expect.objectContaining({ examTitle: 'آزمون ریاضی', score: 5 }),
+    );
+    expect(attempt.id).toEqual(expect.any(String));
+  });
+});

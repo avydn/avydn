@@ -1,0 +1,303 @@
+"use client";
+
+import { useCallback, useEffect, useState } from "react";
+import { Plus } from "lucide-react";
+import { useAuth } from "@/contexts/auth-context";
+import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
+import { getSubjectLabel } from "@/lib/curriculum";
+import { listTasks } from "@/lib/api/tasks";
+import type { Task } from "@/lib/tasks/types";
+import {
+  createStudySession,
+  deleteStudySession,
+  getStudyStats,
+  listStudySessions,
+  updateStudySession,
+  updateStudyTarget,
+} from "@/lib/api/study";
+import {
+  StudyError,
+  type CreateStudySessionInput,
+  type StudyRange,
+  type StudySession,
+  type StudySessionList,
+  type StudyStats,
+} from "@/lib/study/types";
+import { FormError } from "@/components/auth/FormFields";
+import {
+  DashboardPage,
+  DashboardSkeleton,
+  PageHero,
+} from "@/components/dashboard/ui";
+import { SessionForm, type SessionPrefill } from "./SessionForm";
+import { SessionList } from "./SessionList";
+import { StudyStats as StudyStatsPanel } from "./StudyStats";
+import { StudyTimer } from "./StudyTimer";
+
+function messageOf(error: unknown, fallback: string): string {
+  return error instanceof StudyError ? error.message : fallback;
+}
+
+export function StudyWorkspace() {
+  const { user } = useAuth();
+  const [range, setRange] = useState<StudyRange>("week");
+  const [subjectFilter, setSubjectFilter] = useState("");
+  const [page, setPage] = useState(1);
+  const [stats, setStats] = useState<StudyStats | null>(null);
+  const [list, setList] = useState<StudySessionList | null>(null);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editing, setEditing] = useState<StudySession | null>(null);
+  const [prefill, setPrefill] = useState<SessionPrefill | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
+  const [savingTarget, setSavingTarget] = useState(false);
+
+  const reload = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+      setError(null);
+    }
+    const [nextStats, nextList, nextTasks] = await Promise.all([
+      getStudyStats(range),
+      listStudySessions({ page, subject: subjectFilter || undefined }),
+      listTasks(),
+    ]);
+    setStats(nextStats);
+    setList(nextList);
+    setTasks(nextTasks.items);
+  }, [range, page, subjectFilter]);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void Promise.resolve()
+      .then(() => reload())
+      .catch((err: unknown) => {
+        if (!cancelled) setError(messageOf(err, "بارگذاری مطالعه ناموفق بود."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, reload]);
+
+  async function submitForm(input: CreateStudySessionInput) {
+    setSubmitting(true);
+    setFormError(null);
+    try {
+      if (editing) {
+        await updateStudySession(editing.id, input);
+        setNotice("جلسه مطالعه بهروزرسانی شد.");
+      } else {
+        const result = await createStudySession(input);
+        setNotice(
+          result.overlapWarning
+            ? "جلسه ثبت شد، اما با جلسه دیگری همپوشانی دارد."
+            : "جلسه مطالعه ثبت شد.",
+        );
+      }
+      setFormOpen(false);
+      setEditing(null);
+      setPrefill(null);
+      await reload(true);
+    } catch (err) {
+      setFormError(messageOf(err, "ذخیره جلسه ناموفق بود."));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function remove(session: StudySession) {
+    if (!window.confirm("این جلسه مطالعه حذف شود؟")) return;
+    try {
+      await deleteStudySession(session.id);
+      setNotice("جلسه مطالعه حذف شد.");
+      await reload(true);
+    } catch (err) {
+      setError(messageOf(err, "حذف جلسه ناموفق بود."));
+    }
+  }
+
+  async function changeTarget(minutes: number) {
+    setSavingTarget(true);
+    try {
+      await updateStudyTarget(minutes);
+      setStats(await getStudyStats(range));
+      setNotice("هدف هفتگی ذخیره شد.");
+    } finally {
+      setSavingTarget(false);
+    }
+  }
+
+  function openNew() {
+    setEditing(null);
+    setPrefill(null);
+    setFormError(null);
+    setFormOpen(true);
+  }
+
+  if (!user) return null;
+
+  const subjects = user.profile.subjects.length
+    ? SUBJECTS.filter((item) =>
+        (user.profile.subjects as string[]).includes(item.id),
+      )
+    : SUBJECTS;
+
+  return (
+    <DashboardPage>
+      <PageHero
+        kicker="مطالعه"
+        title="زمان مطالعه من"
+        description="جلسات مطالعه را ثبت کنید، روند هفتگی و ماهانه خود را ببینید و هدفگذاری کنید."
+        action={
+          <button
+            type="button"
+            className="btn-primary btn-compact w-full sm:w-auto"
+            onClick={openNew}
+          >
+            <Plus className="h-4 w-4" aria-hidden />
+            جلسه جدید
+          </button>
+        }
+      />
+
+      {notice ? (
+        <p role="status" className="mt-3 text-sm font-bold text-primary-deep">
+          {notice}
+        </p>
+      ) : null}
+      {error ? (
+        <div className="mt-3">
+          <div className="space-y-2">
+            <FormError message={error} />
+            <button
+              type="button"
+              className="btn-secondary btn-compact"
+              onClick={() => {
+                reload()
+                  .catch((err: unknown) =>
+                    setError(messageOf(err, "بارگذاری مطالعه ناموفق بود.")),
+                  )
+                  .finally(() => setLoading(false));
+              }}
+            >
+              تلاش دوباره
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      {loading && !stats ? <DashboardSkeleton label="در حال بارگذاری مطالعه" /> : null}
+
+      {!loading && stats ? (
+        <>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+              {(["week", "month"] as const).map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${range === item ? "bg-soft text-primary-deep" : "text-muted-fg"}`}
+                  onClick={() => {
+                    setPage(1);
+                    setRange(item);
+                  }}
+                >
+                  {item === "week" ? "هفتگی" : "ماهانه"}
+                </button>
+              ))}
+            </div>
+            <label className="flex items-center gap-2 text-sm">
+              <span className="font-semibold text-muted-fg">درس</span>
+              <select
+                className="field-control min-h-10 w-44"
+                value={subjectFilter}
+                onChange={(event) => {
+                  setPage(1);
+                  setSubjectFilter(event.target.value);
+                }}
+              >
+                <option value="">همه درس‌ها</option>
+                {subjects.map((item) => (
+                  <option key={item.id} value={item.id}>
+                    {getSubjectLabel(item.id as SubjectId)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+
+          <div className="mt-3 grid gap-3 lg:grid-cols-12">
+            <div className="lg:col-span-5">
+              <StudyTimer
+                user={user}
+                onStop={(result) => {
+                  setPrefill({
+                    ...result,
+                    source: "timer",
+                  });
+                  setEditing(null);
+                  setFormError(null);
+                  setFormOpen(true);
+                }}
+              />
+            </div>
+            <div className="min-w-0 lg:col-span-7">
+              <div className="h-full rounded-2xl border border-dashed border-border/70 bg-soft/20 p-4">
+                <p className="text-sm font-bold">هدفم چیست؟</p>
+                <p className="mt-1 text-xs leading-6 text-muted-fg">
+                  با پایان زمانسنج، اطلاعات جلسه در فرم پر میشود و تنها پس از
+                  تأیید شما ذخیره میشود.
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <StudyStatsPanel
+            stats={stats}
+            onTargetChange={changeTarget}
+            savingTarget={savingTarget}
+          />
+
+          {list ? (
+            <SessionList
+              list={list}
+              onEdit={(session) => {
+                setEditing(session);
+                setPrefill(null);
+                setFormError(null);
+                setFormOpen(true);
+              }}
+              onDelete={(session) => void remove(session)}
+              onPage={setPage}
+            />
+          ) : null}
+        </>
+      ) : null}
+
+      {formOpen ? (
+        <SessionForm
+          user={user}
+          tasks={tasks}
+          initial={editing ?? prefill}
+          submitting={submitting}
+          error={formError}
+          onClose={() => {
+            setFormOpen(false);
+            setEditing(null);
+            setPrefill(null);
+          }}
+          onSubmit={submitForm}
+        />
+      ) : null}
+    </DashboardPage>
+  );
+}
+

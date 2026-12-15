@@ -1,0 +1,52 @@
+import type { AnswerDraft, ExamAttemptRecord } from '../../domain/attempt';
+import type { ScoredAnswer } from '../../domain/scoring';
+
+export const EXAM_ATTEMPT_REPOSITORY = Symbol('EXAM_ATTEMPT_REPOSITORY');
+
+export type CreateAttemptInput = {
+  id: string;
+  examId: string;
+  studentId: string;
+  startedAt: Date;
+  maxScore: number;
+};
+
+export type SaveAnswersInput = {
+  attemptId: string;
+  answers: AnswerDraft[];
+  now: Date;
+};
+
+export type SubmitAttemptInput = {
+  attemptId: string;
+  now: Date;
+  durationSeconds: number;
+  score: number;
+  maxScore: number;
+  correctCount: number;
+  wrongCount: number;
+  blankCount: number;
+  answers: ScoredAnswer[];
+};
+
+export interface ExamAttemptRepository {
+  findById(id: string): Promise<ExamAttemptRecord | null>;
+  findActiveForStudent(
+    examId: string,
+    studentId: string,
+  ): Promise<ExamAttemptRecord | null>;
+  create(input: CreateAttemptInput): Promise<ExamAttemptRecord>;
+  saveAnswers(input: SaveAnswersInput): Promise<ExamAttemptRecord>;
+  /** Idempotent: an already submitted attempt is returned unchanged. */
+  submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord>;
+  listForExam(examId: string): Promise<ExamAttemptRecord[]>;
+  listForStudent(
+    studentId: string,
+    from?: Date,
+    to?: Date,
+  ): Promise<ExamAttemptRecord[]>;
+  findRecentForStudent(
+    studentId: string,
+    limit?: number,
+  ): Promise<ExamAttemptRecord[]>;
+}

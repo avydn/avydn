@@ -1,0 +1,16 @@
+.git
+**/.git
+**/node_modules
+**/.next
+**/dist
+**/coverage
+**/.env
+**/.env.*
+!**/.env.example
+**/src/generated
+**/*.md
+**/AGENTS.md
+**/CLAUDE.md
+**/.vercel
+**/test
+**/*.spec.ts

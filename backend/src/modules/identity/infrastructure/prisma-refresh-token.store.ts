@@ -1,0 +1,156 @@
+import { Injectable } from '@nestjs/common';
+import { randomUUID } from 'crypto';
+import { PrismaService } from '../../../prisma/prisma.service';
+import {
+  invalidRefreshSession,
+  isWithinReuseGrace,
+  type ConsumeResult,
+  type RefreshSessionRecord,
+  type RefreshTokenStore,
+} from './refresh-token.store';
+
+@Injectable()
+export class PrismaRefreshTokenStore implements RefreshTokenStore {
+  constructor(private readonly prisma: PrismaService) {}
+
+  async create(
+    userId: string,
+    ttlMs: number,
+    familyId?: string,
+  ): Promise<RefreshSessionRecord> {
+    await this.pruneExpired();
+    const created = await this.prisma.refreshSession.create({
+      data: {
+        jti: randomUUID(),
+        familyId: familyId ?? randomUUID(),
+        userId,
+        expiresAt: new Date(Date.now() + ttlMs),
+      },
+    });
+    return this.toRecord(created);
+  }
+
+  async consume(
+    jti: string,
+    userId: string,
+    familyId: string,
+    ttlMs: number,
+  ): Promise<ConsumeResult> {
+    const now = new Date();
+
+    return this.prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`
+        SELECT 1 FROM "refresh_sessions" WHERE "jti" = CAST(${jti} AS UUID) FOR UPDATE
+      `;
+
+      const existing = await tx.refreshSession.findUnique({ where: { jti } });
+      if (!existing || existing.userId !== userId) {
+        await tx.refreshSession.deleteMany({ where: { familyId } });
+        invalidRefreshSession();
+      }
+
+      if (existing.expiresAt.getTime() <= now.getTime()) {
+        invalidRefreshSession();
+      }
+
+      if (existing.familyId !== familyId) {
+        await tx.refreshSession.deleteMany({
+          where: { familyId: { in: [existing.familyId, familyId] } },
+        });
+        invalidRefreshSession();
+      }
+
+      if (existing.consumedAt === null) {
+        const replacement = await tx.refreshSession.create({
+          data: {
+            jti: randomUUID(),
+            familyId: existing.familyId,
+            userId,
+            expiresAt: new Date(Date.now() + ttlMs),
+          },
+        });
+        await tx.refreshSession.update({
+          where: { jti },
+          data: {
+            consumedAt: now,
+            replacedByJti: replacement.jti,
+          },
+        });
+        return {
+          kind: 'rotated' as const,
+          userId,
+          familyId: replacement.familyId,
+          jti: replacement.jti,
+          expiresAt: replacement.expiresAt.getTime(),
+        };
+      }
+
+      if (
+        isWithinReuseGrace(existing.consumedAt.getTime(), now.getTime()) &&
+        existing.replacedByJti
+      ) {
+        const replacement = await tx.refreshSession.findUnique({
+          where: { jti: existing.replacedByJti },
+        });
+        if (
+          replacement &&
+          replacement.consumedAt === null &&
+          replacement.expiresAt.getTime() > now.getTime()
+        ) {
+          return {
+            kind: 'grace' as const,
+            userId,
+            familyId: replacement.familyId,
+            jti: replacement.jti,
+            expiresAt: replacement.expiresAt.getTime(),
+          };
+        }
+      }
+
+      await tx.refreshSession.deleteMany({
+        where: { familyId: existing.familyId },
+      });
+      invalidRefreshSession();
+    });
+  }
+
+  async revokeByJti(jti: string): Promise<void> {
+    const session = await this.prisma.refreshSession.findUnique({
+      where: { jti },
+      select: { familyId: true },
+    });
+    if (session) await this.revokeFamily(session.familyId);
+  }
+
+  async revokeFamily(familyId: string): Promise<void> {
+    await this.prisma.refreshSession.deleteMany({ where: { familyId } });
+  }
+
+  async revokeAllForUser(userId: string): Promise<void> {
+    await this.prisma.refreshSession.deleteMany({ where: { userId } });
+  }
+
+  private async pruneExpired(): Promise<void> {
+    await this.prisma.refreshSession.deleteMany({
+      where: { expiresAt: { lte: new Date() } },
+    });
+  }
+
+  private toRecord(row: {
+    jti: string;
+    familyId: string;
+    userId: string;
+    expiresAt: Date;
+    consumedAt: Date | null;
+    replacedByJti: string | null;
+  }): RefreshSessionRecord {
+    return {
+      jti: row.jti,
+      familyId: row.familyId,
+      userId: row.userId,
+      expiresAt: row.expiresAt.getTime(),
+      consumedAt: row.consumedAt ? row.consumedAt.getTime() : null,
+      replacedByJti: row.replacedByJti,
+    };
+  }
+}

@@ -1,0 +1,125 @@
+#!/bin/sh
+# Daily Postgres backup for Novis (item 10 / issue #14).
+# Run from the repo root against docker-compose.yml:
+#   sh ops/postgres/backup.sh
+# systemd timer: 02:00 daily (ops/systemd/novis-backup.timer)
+# Before migrate: sh ops/postgres/backup.sh
+# Env:
+#   BACKUP_DIR        local backup directory (default: ./backups, systemd overrides to /var/backups/novis)
+#   RETENTION_DAYS    local retention (default: 7)
+#   MINIO_BACKUP_BUCKET  MinIO bucket for off-server backup (default: novis-backups)
+#   MINIO_ENDPOINT       MinIO endpoint (default: minio:9000)
+#   MINIO_ROOT_USER      MinIO access key
+#   MINIO_ROOT_PASSWORD  MinIO secret key
+#   MINIO_USE_SSL        Use HTTPS for MinIO (default: false)
+#   ALERT_EMAIL          Email for failure alerts (optional, requires sendmail)
+#   ALERT_WEBHOOK        Webhook URL for failure alerts (optional)
+set -eu
+
+BACKUP_DIR="${BACKUP_DIR:-./backups}"
+RETENTION_DAYS="${RETENTION_DAYS:-7}"
+POSTGRES_USER_VAL="${POSTGRES_USER:-novis}"
+POSTGRES_DB_VAL="${POSTGRES_DB:-novis}"
+
+# MinIO off-server backup config
+MINIO_BACKUP_BUCKET="${MINIO_BACKUP_BUCKET:-novis-backups}"
+MINIO_ENDPOINT="${MINIO_ENDPOINT:-minio:9000}"
+MINIO_ROOT_USER="${MINIO_ROOT_USER:-novisminio}"
+MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-novis_minio_secret}"
+MINIO_USE_SSL="${MINIO_USE_SSL:-false}"
+
+# Alerting (optional)
+ALERT_EMAIL="${ALERT_EMAIL:-}"
+ALERT_WEBHOOK="${ALERT_WEBHOOK:-}"
+
+mkdir -p "$BACKUP_DIR"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+OUT="$BACKUP_DIR/novis-$STAMP.dump"
+
+log() {
+  echo "[$(date -Is)] $*" >&2
+}
+
+fail() {
+  log "FAIL: $*"
+  # Send alert if configured
+  if [ -n "$ALERT_EMAIL" ] && command -v sendmail >/dev/null 2>&1; then
+    printf "Subject: Novis Backup Failed\nTo: %s\n\nBackup failed at %s on %s\nError: %s\n" \
+      "$ALERT_EMAIL" "$(date -Is)" "$(hostname)" "$*" | sendmail -t 2>/dev/null || true
+  fi
+  if [ -n "$ALERT_WEBHOOK" ] && command -v curl >/dev/null 2>&1; then
+    curl -sS -X POST -H 'Content-Type: application/json' \
+      -d "{\"text\":\"Novis backup failed: $*\"}" "$ALERT_WEBHOOK" >/dev/null 2>&1 || true
+  fi
+  exit 1
+}
+
+# Validate retention early so a typo (e.g. RETENTION_DAYS=seven) fails loudly
+# with an alert instead of silently changing `find -mtime` semantics.
+case "$RETENTION_DAYS" in
+  ''|*[!0-9]*) fail "RETENTION_DAYS must be a non-negative integer (got: $RETENTION_DAYS)" ;;
+esac
+
+# --- 1. Create dump ---
+log "Starting backup to $OUT"
+docker compose exec -T postgres pg_dump \
+  -U "$POSTGRES_USER_VAL" \
+  -d "$POSTGRES_DB_VAL" \
+  -Fc > "$OUT" || fail "pg_dump failed"
+
+# --- 2. Validate dump (not empty, valid pg_dump custom format) ---
+if [ ! -s "$OUT" ]; then
+  fail "Backup file is empty: $OUT"
+fi
+
+# Use pg_restore --list to verify the dump is readable (fast, no DB connection needed).
+# Copy to container first since pg_restore runs inside the container.
+CONTAINER_TMP="/tmp/novis-backup-validate-$STAMP.dump"
+docker compose cp "$OUT" "postgres:$CONTAINER_TMP" >/dev/null \
+  || fail "Failed to copy backup to container for validation"
+docker compose exec -T postgres pg_restore --list "$CONTAINER_TMP" >/dev/null 2>&1 \
+  || { docker compose exec -T postgres rm -f "$CONTAINER_TMP" >/dev/null 2>&1; fail "Backup file is not a valid pg_dump custom format: $OUT"; }
+docker compose exec -T postgres rm -f "$CONTAINER_TMP" >/dev/null 2>&1
+
+log "Backup validated: $(ls -lh "$OUT" | awk '{print $5}')"
+
+# --- 3. Local retention ---
+find "$BACKUP_DIR" -maxdepth 1 -name 'novis-*.dump' -mtime +"$RETENTION_DAYS" -delete
+log "Local retention applied (keep $RETENTION_DAYS days)"
+
+# --- 4. Off-server backup to MinIO ---
+# Run mc from a container on the Docker network since minio:9000 is not exposed on host.
+# Mount BACKUP_DIR so mc can read the dump file.
+# Unset proxy vars (uppercase) to bypass host proxy for internal Docker network.
+# Resolve to an absolute path: `docker run -v` rejects relative host paths,
+# and the default BACKUP_DIR (./backups) is relative.
+BACKUP_DIR_ABS="$(cd "$BACKUP_DIR" && pwd)"
+MC_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR_ABS}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=minio,localhost,127.0.0.1 minio/mc"
+# Determine protocol: only use https if MINIO_USE_SSL=true (case-insensitive)
+case "${MINIO_USE_SSL}" in
+  [Tt][Rr][Uu][Ee]) MINIO_PROTO="https" ;;
+  *) MINIO_PROTO="http" ;;
+esac
+log "Uploading to MinIO bucket: $MINIO_BACKUP_BUCKET"
+# Configure mc alias (idempotent)
+$MC_CMD alias set novis-minio "${MINIO_PROTO}://$MINIO_ENDPOINT" \
+  "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 \
+  || fail "mc alias set failed"
+
+# Ensure bucket exists (private, no public access)
+$MC_CMD mb --ignore-existing "novis-minio/$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 \
+  || fail "mc mb failed"
+
+# Remove any public policy if accidentally set
+$MC_CMD anonymous set none "novis-minio/$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 || true
+
+# Upload with retention (MinIO governs its own lifecycle; we keep local retention only)
+$MC_CMD cp "/backup/novis-$STAMP.dump" "novis-minio/$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
+  || fail "mc cp to MinIO failed"
+
+log "Uploaded to MinIO: $MINIO_BACKUP_BUCKET/novis-$STAMP.dump"
+
+# --- 5. Output result ---
+ls -l "$OUT"
+echo "backup=$OUT"
+log "Backup completed successfully"

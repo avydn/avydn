@@ -1,0 +1,183 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useAuth } from "@/contexts/auth-context";
+import {
+  listMessages,
+  listThreads,
+  markThreadRead,
+  openSupportThread,
+  sendMessage,
+} from "@/lib/api/messaging";
+import { MessagingError, type DirectMessage, type ThreadSummary } from "@/lib/messaging/types";
+import { DashboardPage, DashboardSkeleton } from "@/components/dashboard/ui";
+import { MessagePane } from "./MessagePane";
+import { ThreadList } from "./ThreadList";
+
+function messageOf(error: unknown, fallback: string): string {
+  return error instanceof MessagingError ? error.message : fallback;
+}
+
+export function MessagingWorkspace() {
+  const { user } = useAuth();
+  const [threads, setThreads] = useState<ThreadSummary[]>([]);
+  const [activeId, setActiveId] = useState<string | null>(null);
+  const [messages, setMessages] = useState<DirectMessage[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [messagesLoading, setMessagesLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [mobilePane, setMobilePane] = useState(false);
+  const readTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const failureCount = useRef(0);
+
+  const refreshThreads = useCallback(async () => {
+    const next = await listThreads();
+    setThreads(next);
+    failureCount.current = 0;
+    return next;
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    let cancelled = false;
+    void Promise.resolve()
+      .then(async () => {
+        const next = await refreshThreads();
+        if (!cancelled && next.length > 0) setActiveId((current) => current ?? next[0].id);
+      })
+      .catch((err: unknown) => {
+        if (!cancelled) setError(messageOf(err, "بارگذاری پیامها ناموفق بود."));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user, refreshThreads]);
+
+  const loadMessages = useCallback(async (threadId: string) => {
+    setMessagesLoading(true);
+    try {
+      setMessages(await listMessages(threadId));
+      setThreads((current) =>
+        current.map((thread) => (thread.id === threadId ? { ...thread, unreadCount: 0 } : thread)),
+      );
+    } catch (err) {
+      setError(messageOf(err, "بارگذاری پیامها ناموفق بود."));
+    } finally {
+      setMessagesLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!activeId) return;
+    void Promise.resolve().then(() => loadMessages(activeId));
+  }, [activeId, loadMessages]);
+
+  // Poll only while the tab is visible; back off after repeated failures.
+  useEffect(() => {
+    if (!activeId) return;
+    let stopped = false;
+    const poll = async () => {
+      if (stopped || document.visibilityState !== "visible") return;
+      try {
+        await loadMessages(activeId);
+        const next = await refreshThreads();
+        if (next.some((thread) => thread.id === activeId)) failureCount.current = 0;
+      } catch {
+        failureCount.current += 1;
+      }
+    };
+    const delay = Math.min(30_000, 4000 * Math.max(1, failureCount.current));
+    const timer = setInterval(() => void poll(), delay);
+    return () => {
+      stopped = true;
+      clearInterval(timer);
+    };
+  }, [activeId, loadMessages, refreshThreads]);
+
+  useEffect(() => {
+    if (!activeId) return;
+    if (readTimer.current) clearTimeout(readTimer.current);
+    readTimer.current = setTimeout(() => {
+      void markThreadRead(activeId).catch(() => undefined);
+    }, 800);
+    return () => {
+      if (readTimer.current) clearTimeout(readTimer.current);
+    };
+  }, [activeId, messages.length]);
+
+  async function handleSend(content: string) {
+    if (!activeId) {
+      try {
+        const { thread } = await openSupportThread();
+        setActiveId(thread.id);
+        await refreshThreads();
+        return;
+      } catch (err) {
+        setError(messageOf(err, "باز کردن گفتگو ناموفق بود."));
+        return;
+      }
+    }
+    const optimistic: DirectMessage = {
+      id: `pending-${Date.now()}`,
+      senderId: user?.id ?? "",
+      content,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((current) => [...current, optimistic]);
+    try {
+      const saved = await sendMessage(activeId, content);
+      setMessages((current) => current.map((item) => (item.id === optimistic.id ? saved : item)));
+      await refreshThreads();
+    } catch (err) {
+      setMessages((current) => current.filter((item) => item.id !== optimistic.id));
+      setError(messageOf(err, "ارسال پیام ناموفق بود."));
+    }
+  }
+
+  const active = threads.find((thread) => thread.id === activeId) ?? null;
+
+  if (loading) {
+    return <DashboardSkeleton label="در حال بارگذاری پیامها" />;
+  }
+
+  return (
+    <DashboardPage className="!py-0 lg:!py-6">
+      {error ? (
+        <p role="alert" className="mb-3 text-sm text-red-600">
+          {error}
+        </p>
+      ) : null}
+      <div className="grid h-[calc(100dvh-8rem)] min-h-0 overflow-hidden rounded-2xl border border-border/70 bg-surface/80 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[20rem_minmax(0,1fr)]">
+        <aside className={`${mobilePane ? "hidden" : "flex"} min-h-0 flex-col border-e border-border/70`}>
+          <div className="border-b border-border/70 px-4 py-3">
+            <h1 className="text-base font-extrabold">پیامها</h1>
+            <p className="text-[11px] text-muted-fg">پشتیبانی دمو</p>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <ThreadList
+              threads={threads}
+              activeId={activeId}
+              onSelect={(id) => {
+                setActiveId(id);
+                setMobilePane(true);
+              }}
+            />
+          </div>
+        </aside>
+        <div className={`${mobilePane ? "flex" : "hidden lg:flex"} min-h-0 flex-col`}>
+          <MessagePane
+            thread={active}
+            messages={messages}
+            currentUserId={user?.id ?? null}
+            loading={messagesLoading}
+            onSend={(content) => void handleSend(content)}
+            onBack={() => setMobilePane(false)}
+          />
+        </div>
+      </div>
+    </DashboardPage>
+  );
+}

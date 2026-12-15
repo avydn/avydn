@@ -1,0 +1,129 @@
+import {
+  api,
+  getApiErrorCode,
+  getApiErrorMessage,
+  tokensToSession,
+} from "@/lib/api/client";
+import type { AuthTokensResponse } from "@/lib/api/types";
+import { clearSession, readSession, writeSession } from "@/lib/auth/storage";
+import {
+  AuthError,
+  type AuthCredentials,
+  type AuthErrorCode,
+  type RegisterInput,
+  type Session,
+} from "@/lib/auth/types";
+
+const ERROR_MESSAGES: Partial<Record<AuthErrorCode, string>> = {
+  INVALID_CREDENTIALS: "ایمیل یا رمز عبور نادرست است.",
+  EMAIL_TAKEN: "این ایمیل قبلاً ثبت شده است.",
+  WEAK_PASSWORD: "رمز عبور باید حداقل ۸ کاراکتر باشد.",
+  NOT_FOUND: "حسابی با این ایمیل پیدا نشد.",
+  UNAUTHORIZED: "لطفاً دوباره وارد شوید.",
+  VALIDATION: "اطلاعات وارد شده معتبر نیست.",
+  INACTIVE_ACCOUNT: "این حساب غیرفعال است.",
+  RATE_LIMIT: "تعداد تلاش‌ها زیاد است. کمی بعد دوباره تلاش کنید.",
+  TOKEN_INVALID: "این پیوند نامعتبر یا منقضی است. دوباره درخواست کنید.",
+  EMAIL_NOT_VERIFIED: "ابتدا ایمیل حساب را تأیید کنید. تا آن زمان خرید اشتراک ممکن نیست.",
+  TERMS_NOT_ACCEPTED: "برای ادامه باید قوانین استفاده و حریم خصوصی را بپذیرید.",
+  PARENTAL_CONSENT_REQUIRED:
+    "برای حساب دانش‌آموز باید تأیید کنید که ولی از حساب مطلع است.",
+};
+
+function toAuthError(error: unknown, fallback: string): AuthError {
+  const code = (getApiErrorCode(error) as AuthErrorCode | undefined) ?? "UNAUTHORIZED";
+  const message =
+    ERROR_MESSAGES[code] ?? getApiErrorMessage(error) ?? fallback;
+  return new AuthError(code, message);
+}
+
+async function persistAuth(data: AuthTokensResponse): Promise<Session> {
+  const session = tokensToSession(data);
+  writeSession(session);
+  return session;
+}
+
+export async function loginApi(input: AuthCredentials): Promise<Session> {
+  try {
+    const { data } = await api.post<AuthTokensResponse>("/auth/login", {
+      email: input.email.trim().toLowerCase(),
+      password: input.password,
+    });
+    return persistAuth(data);
+  } catch (error) {
+    throw toAuthError(error, "ورود ناموفق بود.");
+  }
+}
+
+export async function registerApi(input: RegisterInput): Promise<Session> {
+  try {
+    const { data } = await api.post<AuthTokensResponse>("/auth/register", {
+      email: input.email.trim().toLowerCase(),
+      password: input.password,
+      fullName: input.fullName.trim(),
+      role: input.role,
+      acceptedTerms: input.acceptedTerms,
+      parentalConsent: input.parentalConsent,
+    });
+    return persistAuth(data);
+  } catch (error) {
+    throw toAuthError(error, "ثبت‌نام ناموفق بود.");
+  }
+}
+
+export async function logoutApi(): Promise<void> {
+  const session = readSession();
+  try {
+    if (session?.refreshToken) {
+      await api.post("/auth/logout", { refreshToken: session.refreshToken });
+    }
+  } catch {
+    // Always clear local session even if revoke fails.
+  } finally {
+    clearSession();
+  }
+}
+
+export async function requestPasswordResetApi(email: string): Promise<{ ok: true }> {
+  try {
+    const { data } = await api.post<{ ok: true }>("/auth/password/reset", {
+      email: email.trim().toLowerCase(),
+    });
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "درخواست ناموفق بود.");
+  }
+}
+
+export async function confirmPasswordResetApi(
+  token: string,
+  password: string,
+): Promise<{ ok: true }> {
+  try {
+    const { data } = await api.post<{ ok: true }>("/auth/password/reset/confirm", {
+      token,
+      password,
+    });
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "تغییر رمز ناموفق بود.");
+  }
+}
+
+export async function verifyEmailApi(token: string): Promise<{ ok: true }> {
+  try {
+    const { data } = await api.post<{ ok: true }>("/auth/email/verify", { token });
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "تأیید ایمیل ناموفق بود.");
+  }
+}
+
+export async function resendVerificationApi(): Promise<{ ok: true }> {
+  try {
+    const { data } = await api.post<{ ok: true }>("/auth/email/resend");
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "ارسال مجدد ناموفق بود.");
+  }
+}
