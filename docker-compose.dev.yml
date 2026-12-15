@@ -4,7 +4,7 @@
 #   docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
 #
 # Public URL: http://localhost:${HTTP_PORT:-80}
-# Only Nginx is published. API, web, Postgres, Redis, and MinIO stay on the compose network.
+# Only Nginx is published. API, web, Postgres, Redis, and RustFS storage stay on the compose network.
 
 name: novis-dev
 
@@ -36,33 +36,37 @@ services:
       timeout: 5s
       retries: 10
 
-  # AUDIT 2026-12-15: upstream minio/minio + minio/mc images return 404 on Docker Hub
-  # (see docs/audit/2026-12-15-full-audit.md). Fresh pulls fail until replacements are pinned.
-  minio:
-    image: minio/minio:latest
+  # S3-compatible object storage (RustFS). Replaced MinIO on 2026-12-15: the official
+  # minio/minio + minio/mc images were removed from Docker Hub (404). Digests pinned;
+  # bump deliberately. App env names stay MINIO_* for config compatibility. Issue #1.
+  storage:
+    image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     restart: unless-stopped
     command: server /data --console-address ":9001"
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-novisminio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-novis_minio_secret}
+      RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:-novisminio}
+      RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-novis_minio_secret}
     volumes:
-      - minio_data:/data
+      - storage_data:/data
 
-  minio-init:
-    image: minio/mc:latest
+  storage-init:
+    image: amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce
     depends_on:
-      minio:
+      storage:
         condition: service_started
     entrypoint: >
       /bin/sh -c "
-      sleep 3;
-      mc alias set local http://minio:9000 $${MINIO_ROOT_USER:-novisminio} $${MINIO_ROOT_PASSWORD:-novis_minio_secret};
-      mc mb --ignore-existing local/$${MINIO_BUCKET:-novis};
-      exit 0;
+      for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do
+        if aws --endpoint-url http://storage:9000 s3api head-bucket --bucket $${MINIO_BUCKET:-novis} 2>/dev/null; then exit 0; fi;
+        aws --endpoint-url http://storage:9000 s3 mb s3://$${MINIO_BUCKET:-novis} && exit 0;
+        sleep 3;
+      done;
+      echo 'storage-init: bucket creation failed after retries' >&2; exit 1;
       "
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-novisminio}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-novis_minio_secret}
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-novisminio}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-novis_minio_secret}
+      AWS_DEFAULT_REGION: us-east-1
       MINIO_BUCKET: ${MINIO_BUCKET:-novis}
 
   api:
@@ -75,7 +79,7 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
-      minio:
+      storage:
         condition: service_started
     environment:
       NODE_ENV: development
@@ -86,7 +90,7 @@ services:
       REDIS_HOST: redis
       REDIS_PORT: 6379
       REDIS_URL: redis://redis:6379
-      MINIO_ENDPOINT: minio
+      MINIO_ENDPOINT: storage
       MINIO_API_PORT: 9000
       MINIO_BUCKET: ${MINIO_BUCKET:-novis}
       MINIO_ROOT_USER: ${MINIO_ROOT_USER:-novisminio}
@@ -180,7 +184,7 @@ services:
 volumes:
   postgres_data:
   redis_data:
-  minio_data:
+  storage_data:
   api_node_modules:
   web_node_modules:
   web_next:
