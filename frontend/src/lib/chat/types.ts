@@ -26,12 +26,16 @@ export type ChatToolStatus = {
   status: "start" | "done";
 };
 
+export type OcrStatus = "pending" | "processing" | "ok" | "failed";
+
 export type ChatAttachment = {
   id: string;
   mime: string;
   sizeBytes: number;
   signedUrl: string | null;
-  ocrStatus: "pending" | "ok" | "failed";
+  ocrStatus: OcrStatus;
+  ocrAttempts?: number;
+  ocrErrorCode?: string | null;
 };
 
 export type ChatMessage = {
@@ -107,6 +111,20 @@ export type UploadedAttachment = {
   mime: string;
   sizeBytes: number;
   signedUrl: string;
+  ocrStatus: OcrStatus;
+  ocrAttempts: number;
+};
+
+export type OcrStatusView = {
+  attachmentId: string;
+  conversationId: string;
+  status: OcrStatus;
+  attempts: number;
+  errorCode: string | null;
+  jobId: string | null;
+  startedAt: string | null;
+  finishedAt: string | null;
+  createdAt: string;
 };
 
 export type ChatErrorCode =

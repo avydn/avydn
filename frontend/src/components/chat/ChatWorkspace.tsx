@@ -11,11 +11,13 @@ import {
   exportConversation,
   getConversation,
   getDailyUsage,
+  getOcrStatus,
   listConversationsPage,
   sendMessageStream,
   updateConversation,
   uploadAttachment,
 } from "@/lib/api/chat";
+import { ocrStatusLabel, pollOcrStatus } from "@/lib/chat/ocr-status";
 import {
   ChatError,
   type ChatErrorCode,
@@ -148,6 +150,18 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     if (file) {
       const uploaded = await uploadAttachment(conversationId, file);
       attachmentIds = [uploaded.id];
+      // Async OCR (#7): poll the job status until it settles (bounded);
+      // on timeout/failure we still send — the server continues with the
+      // student's own text and reports pending/failed over the stream.
+      setOcrNotice(ocrStatusLabel("pending"));
+      const settled = await pollOcrStatus(() =>
+        getOcrStatus(conversationId, uploaded.id),
+      );
+      if (settled?.status === "ok") {
+        setOcrNotice(null);
+      } else if (settled) {
+        setOcrNotice(ocrStatusLabel(settled.status));
+      }
     }
 
     setStreamingText("");
@@ -155,7 +169,8 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       { conversationId, content, attachmentIds },
       {
         onOcr: (status, message) => {
-          if (status === "failed") setOcrNotice(message);
+          if (status === "ok") setOcrNotice(null);
+          else setOcrNotice(message || ocrStatusLabel(status));
         },
         onToken: (text) => {
           setStreamingText((current) => `${current ?? ""}${text}`);
