@@ -8,7 +8,7 @@
   "overrides": {
     "fastify": "^5.12.10",
     "effect": "^3.22.6",
-    "@fastify/middie": "9.3.6"
+    "@fastify/middie": "~9.3.10"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -115,6 +115,9 @@
     "transform": {
       "^.+\\.(t|j)s$": "ts-jest"
     },
+    "transformIgnorePatterns": [
+      "node_modules/(?!(@fastify/middie/node_modules/)?path-to-regexp/)"
+    ],
     "collectCoverageFrom": [
       "**/*.(t|j)s",
       "!**/*.spec.ts",
