@@ -8,6 +8,17 @@ const booleanString = z
   .union([z.boolean(), z.enum(['true', 'false', '1', '0'])])
   .transform((value) => value === true || value === 'true' || value === '1');
 
+// Placeholder JWT secrets shipped in compose/env examples (#17). Their
+// prefixes are also rejected in production even when padded to >=32 chars.
+const KNOWN_PLACEHOLDER_JWT_SECRETS = new Set([
+  'change-me-access-secret-dev-only',
+  'change-me-refresh-secret-dev-only',
+  'ci-access-secret-16',
+  'ci-refresh-secret-16',
+]);
+const PLACEHOLDER_JWT_SECRET_PREFIXES = ['change-me', 'fill-me'];
+const PROD_JWT_SECRET_MIN_LENGTH = 32;
+
 export const envSchema = z
   .object({
     NODE_ENV: z
@@ -105,6 +116,32 @@ export const envSchema = z
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== 'production') return;
+
+    const jwtSecrets: Array<[string, string]> = [
+      ['JWT_ACCESS_SECRET', env.JWT_ACCESS_SECRET],
+      ['JWT_REFRESH_SECRET', env.JWT_REFRESH_SECRET],
+    ];
+    for (const [field, secret] of jwtSecrets) {
+      const normalized = secret.trim().toLowerCase();
+      if (
+        KNOWN_PLACEHOLDER_JWT_SECRETS.has(normalized) ||
+        PLACEHOLDER_JWT_SECRET_PREFIXES.some((prefix) =>
+          normalized.startsWith(prefix),
+        )
+      ) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: `${field} must not be a known placeholder/default in production; generate a random secret (e.g. openssl rand -hex 32)`,
+        });
+      } else if (secret.length < PROD_JWT_SECRET_MIN_LENGTH) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [field],
+          message: `${field} must be at least ${PROD_JWT_SECRET_MIN_LENGTH} characters in production; generate a random secret (e.g. openssl rand -hex 32)`,
+        });
+      }
+    }
 
     if (env.PAYMENT_PROVIDER === 'fake') {
       ctx.addIssue({

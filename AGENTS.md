@@ -33,7 +33,7 @@ Root prod-like: `cp .env.example .env && docker compose up --build`.
 Env gotchas (all verified in `env.validation.ts` + `configuration.ts`):
 - If `HTTP_PORT` changes, also update `CORS_ORIGIN`, `API_PUBLIC_URL`, `APP_PUBLIC_URL`, `MINIO_PUBLIC_PORT` to the same port.
 - `NEXT_PUBLIC_*` is baked at Docker build time (build args). In Docker both API vars are same-origin `/api/v1`; on host, stream URL must bypass Next rewrite: `NEXT_PUBLIC_API_STREAM_URL=http://localhost:3001/api/v1` or SSE tokens buffer.
-- Production boot hard-fails on `PAYMENT_PROVIDER=fake`, missing `ZARINPAL_MERCHANT_ID`, non-https public URLs (localhost http exempt), JWT secrets <16 chars or equal.
+- Production boot hard-fails on `PAYMENT_PROVIDER=fake`, missing `ZARINPAL_MERCHANT_ID`, non-https public URLs (localhost http exempt), JWT secrets <16 chars or equal (anywhere), and in production also <32 chars or known placeholders (`change-me-*`/`fill-me-*`/CI defaults, #17).
 - `MAIL_DRIVER` defaults to `console` (dev) / `smtp` (prod); prod without `MAIL_HOST` throws. `LLM_API_KEY` empty → tutor 503 at runtime. `OCR_PROVIDER` defaults to `fake` in `test`, `tesseract` otherwise.
 
 ## Environments (local vs server)

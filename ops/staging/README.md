@@ -23,7 +23,8 @@ with a webroot ACME location kept on port 80 for `certbot renew`. Do not
 git clone <repo> /srv/novis-staging && cd /srv/novis-staging
 git checkout main && git pull
 cp .env.staging.example .env.staging
-# fill .env.staging: JWT secrets (≥16 chars, different), ZARINPAL_MERCHANT_ID
+# fill .env.staging: JWT secrets (≥32 random chars, different, e.g.
+# `openssl rand -hex 32`; placeholders boot-fail, #17), ZARINPAL_MERCHANT_ID
 # (sandbox merchant), SMTP host/user/pass, SENTRY_DSN. Never commit this file.
 # env marker for ops/staging/env-detect.sh (alternative to .server-marker):
 #   NOVIS_WHERE=server  (already present in .env.staging.example)
@@ -36,7 +37,9 @@ curl -s https://<staging-domain>/ready
 ```
 
 Staging boots with `NODE_ENV=production`, so production validation applies:
-`PAYMENT_PROVIDER=zarinpal`, real merchant id, https public URLs, smtp mailer.
+`PAYMENT_PROVIDER=zarinpal`, real merchant id, https public URLs, smtp mailer,
+and JWT secrets that are ≥32 random chars and not known placeholders
+(`change-me-*`, `fill-me-*`, CI defaults — boot fails otherwise, #17).
 `fake` + `sandbox/complete` must 404 here just like prod.
 
 ## Every update (staging)
