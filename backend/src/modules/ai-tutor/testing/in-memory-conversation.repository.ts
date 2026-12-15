@@ -353,6 +353,8 @@ export class InMemoryConversationRepository implements ConversationRepository {
     };
   }
 
+  // Synchronous check-and-set with no await in between, so concurrent
+  // callers cannot interleave (#20); mirrors the Prisma atomic upsert.
   private consumeQuota(quota: QuotaConsumeInput): void {
     const date = dateToDayKey(quota.day);
     const key = this.usageKey(quota.userId, date);
