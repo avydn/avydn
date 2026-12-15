@@ -1,21 +1,41 @@
 import type { Metadata } from "next";
-import { Syne, Vazirmatn } from "next/font/google";
+import localFont from "next/font/local";
 import { Providers } from "./providers";
 import { themeInitScript } from "@/lib/theme";
 import "./globals.css";
 
-const vazirmatn = Vazirmatn({
+// Self-hosted variable fonts (Fontsource OFL builds in src/assets/fonts).
+// Replaces next/font/google, whose build-time fetch to fonts.googleapis.com
+// made CI/builds fail whenever Google Fonts was unreachable (run 49615297843).
+const vazirmatn = localFont({
+  src: [
+    {
+      path: "../assets/fonts/vazirmatn-arabic-wght-normal.woff2",
+      weight: "100 900",
+      style: "normal",
+    },
+    {
+      path: "../assets/fonts/vazirmatn-latin-wght-normal.woff2",
+      weight: "100 900",
+      style: "normal",
+    },
+  ],
   variable: "--font-vazirmatn",
-  subsets: ["arabic", "latin"],
-  weight: ["400", "500", "600", "700", "800"],
   display: "swap",
+  fallback: ["Tahoma", "sans-serif"],
 });
 
-const syne = Syne({
+const syne = localFont({
+  src: [
+    {
+      path: "../assets/fonts/syne-latin-wght-normal.woff2",
+      weight: "400 800",
+      style: "normal",
+    },
+  ],
   variable: "--font-syne",
-  subsets: ["latin"],
-  weight: ["500", "600", "700", "800"],
   display: "swap",
+  fallback: ["system-ui", "sans-serif"],
 });
 
 export const metadata: Metadata = {
