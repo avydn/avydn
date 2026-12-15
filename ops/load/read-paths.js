@@ -1,4 +1,4 @@
-// Read-path baseline: health, public plans, authenticated conversation list/quota.
+// Read-path baseline: health, auth-guarded plans, authenticated conversation list/quota.
 // Run against a local or staging API, e.g.:
 //   BASE_URL=http://127.0.0.1:3001/api/v1 k6 run ops/load/read-paths.js
 // Thresholds are deliberately loose: this is a measurement baseline, not a gate.

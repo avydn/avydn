@@ -56,7 +56,7 @@ npx prisma validate && npx prisma migrate status
 npm run prisma:seed:questions  # idempotent (skips dupes); rebuilt into API image before staging use
 ```
 Single test: `npx jest src/<path>/<file>.spec.ts` (unit) — e2e suite is one file (`test/app.e2e-spec.ts`).
-Frontend (`frontend/`, Node >=20.9): `npm run lint`, `npm run build`.
+Frontend (`frontend/`, Node >=20.9): `npm run lint`, `npm run test` (Vitest, `frontend/src/**/*.test.ts`), `npm run build`.
 Known flake: `npm run build` can die with `TurbopackInternalError: Failed to write app endpoint /page` (`ModuleGraph::from_graphs was canceled`) from a stale `frontend/.next`. Clear that directory (the assistant's `rm -rf` is denied → ask the human) and rebuild; CI builds clean and is unaffected.
 Docker/CI parity (`ci.yml` jobs: backend, frontend, integration, docker — all required):
 ```bash
