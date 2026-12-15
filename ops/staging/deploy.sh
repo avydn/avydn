@@ -80,6 +80,14 @@ if [ "${ALLOW_NON_MAIN:-0}" != "1" ] &&
   fail "refusing to deploy: $DEPLOY_SHA is not on origin/main (rebase onto main, or set ALLOW_NON_MAIN=1 with human sign-off)"
 fi
 
+# Transparency (#19): when the deployed SHA lags origin/main — the
+# CI-approved commit while a newer one already landed, or a manual
+# rollback — say so explicitly instead of failing silently past it.
+ORIGIN_MAIN_SHA="$(git rev-parse --verify --quiet origin/main 2>/dev/null || true)"
+if [ -n "$ORIGIN_MAIN_SHA" ] && [ "$DEPLOY_SHA" != "$ORIGIN_MAIN_SHA" ]; then
+  log "deploying $DEPLOY_SHA (main is $ORIGIN_MAIN_SHA)"
+fi
+
 log "deploy $PREV_SHA -> $DEPLOY_SHA (${DEPLOY_REF}) in $STAGING_DIR"
 
 # --- 1. backup (mandatory before every migrate) --------------------------------

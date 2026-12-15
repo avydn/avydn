@@ -5,6 +5,9 @@
 # override (staging only; production still needs CONFIRM_PROD=yes per
 # AGENTS.md). The actual deploy order (backup -> up -> migrate -> seed ->
 # public health) lives in ops/staging/deploy.sh and is not duplicated here.
+# The workflow passes the exact CI-approved SHA as DEPLOY_REF
+# (workflow_run.head_sha; github.sha for workflow_dispatch) so a commit
+# landing on `main` after CI went green is never deployed untested (#19).
 #
 # Required repository secrets (Settings > Secrets and variables > Actions):
 #   STAGING_SSH_KEY   ed25519 private key whose public half is in the
@@ -44,12 +47,33 @@ jobs:
           STAGING_HOST: ${{ secrets.STAGING_HOST }}
           STAGING_USER: ${{ secrets.STAGING_USER }}
           STAGING_SSH_PORT: ${{ secrets.STAGING_SSH_PORT }}
+          WORKFLOW_RUN_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          DISPATCH_SHA: ${{ github.sha }}
         run: |
           set -euo pipefail
           if [ -z "${STAGING_SSH_KEY:-}" ] || [ -z "${STAGING_HOST:-}" ]; then
             echo "::error::STAGING_SSH_KEY / STAGING_HOST secrets are not set"
             exit 1
           fi
+          # Deploy exactly the SHA CI went green on (workflow_run), or the
+          # dispatch-time main SHA (workflow_dispatch) — never a moving
+          # origin/main ref fetched at deploy time (#19).
+          if [ "$GITHUB_EVENT_NAME" = "workflow_run" ]; then
+            DEPLOY_TARGET_SHA="$WORKFLOW_RUN_HEAD_SHA"
+          else
+            DEPLOY_TARGET_SHA="$DISPATCH_SHA"
+          fi
+          case "$DEPLOY_TARGET_SHA" in
+            '' | *[!0-9a-f]*)
+              echo "::error::invalid deploy target SHA (expected a full lowercase hex SHA)"
+              exit 1
+              ;;
+          esac
+          if [ "${#DEPLOY_TARGET_SHA}" -ne 40 ]; then
+            echo "::error::deploy target is not a full SHA: $DEPLOY_TARGET_SHA"
+            exit 1
+          fi
+          printf 'commit=%s\n' "$DEPLOY_TARGET_SHA"
           install -m 600 /dev/null "$RUNNER_TEMP/staging_key"
           printf '%s\n' "$STAGING_SSH_KEY" > "$RUNNER_TEMP/staging_key"
           ssh -i "$RUNNER_TEMP/staging_key" \
@@ -57,4 +81,4 @@ jobs:
             -o BatchMode=yes \
             -o StrictHostKeyChecking=accept-new \
             "${STAGING_USER:-root}@${STAGING_HOST}" \
-            "cd /root/srv/novis && STAGING_DIR=/root/srv/novis STAGING_HEALTH_URL=https://novis.avyd.ir DEPLOY_REF=origin/main sh ops/staging/deploy.sh"
+            "cd /root/srv/novis && STAGING_DIR=/root/srv/novis STAGING_HEALTH_URL=https://novis.avyd.ir DEPLOY_REF=$DEPLOY_TARGET_SHA sh ops/staging/deploy.sh"
