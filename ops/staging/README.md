@@ -77,6 +77,18 @@ sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/novis-staging && sh 
   80/443 for other sites (`asn.avyd.ir`, `ass.avyd.ir`); the Novis host site
   terminates TLS for `novis.avyd.ir` (Let's Encrypt via certbot webroot,
   `certbot.timer` active) and proxies to compose nginx on `127.0.0.1:8080`.
+- X-Forwarded-For contract (#14): the host site MUST append the real client
+  address to `X-Forwarded-For` (`proxy_set_header X-Forwarded-For
+  $proxy_add_x_forwarded_for;`, the nginx default behaviour) and must NOT
+  strip or rewrite it differently. Compose nginx trusts only loopback +
+  `172.16.0.0/12` (`set_real_ip_from`, `real_ip_recursive on` in
+  `nginx/default.conf`) and forwards a single normalized `$remote_addr` to
+  the API, which the throttler keys its rate-limit buckets on. A host site
+  that drops the header breaks per-client rate limiting (every client
+  shares the proxy's bucket); one that trusts the client-supplied chain
+  re-opens the spoofing hole from #14. The recursive walk stops at the
+  host-appended client address, so it must be the real address the host
+  socket sees (true for internet clients at the TLS terminator).
 - SSH port is 9011 (not 22); GitHub Actions deploy uses secrets
   `STAGING_SSH_KEY` (ed25519, public half in root `authorized_keys`),
   `STAGING_HOST`, `STAGING_USER`, `STAGING_SSH_PORT`.

@@ -165,6 +165,48 @@ describe('HTTP rate limiting', () => {
     }
   });
 
+  it('does not let a forged leftmost X-Forwarded-For entry rotate the login bucket (#14)', async () => {
+    // Same socket (the proxy) and same rightmost XFF entry (appended by the
+    // nearest proxy); only the client-controlled leftmost entry varies.
+    const socket = '172.18.0.5';
+    const realClient = '203.0.113.60';
+    const statuses: number[] = [];
+    for (let i = 0; i < AUTH_RATE_LIMIT.limit + 1; i += 1) {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/auth/login',
+        remoteAddress: socket,
+        headers: { 'x-forwarded-for': `10.0.0.${i + 1}, ${realClient}` },
+      });
+      statuses.push(response.statusCode);
+    }
+
+    expect(
+      statuses.slice(0, AUTH_RATE_LIMIT.limit).every((s) => s === 200),
+    ).toBe(true);
+    expect(statuses[AUTH_RATE_LIMIT.limit]).toBe(429);
+  });
+
+  it('gives distinct rightmost X-Forwarded-For clients separate buckets behind one proxy (#14)', async () => {
+    const socket = '172.18.0.6';
+    for (let i = 0; i < AUTH_RATE_LIMIT.limit + 1; i += 1) {
+      await app.inject({
+        method: 'POST',
+        url: '/auth/login',
+        remoteAddress: socket,
+        headers: { 'x-forwarded-for': '198.51.100.70' },
+      });
+    }
+
+    const neighbour = await app.inject({
+      method: 'POST',
+      url: '/auth/login',
+      remoteAddress: socket,
+      headers: { 'x-forwarded-for': '198.51.100.71' },
+    });
+    expect(neighbour.statusCode).toBe(200);
+  });
+
   it('returns 429 after a burst of chat messages', async () => {
     const ip = '203.0.113.50';
     const url = '/conversations/11111111-1111-1111-1111-111111111111/messages';
