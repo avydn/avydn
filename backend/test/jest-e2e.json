@@ -7,5 +7,8 @@
   "maxWorkers": 1,
   "transform": {
     "^.+\\.(t|j)s$": "ts-jest"
-  }
+  },
+  "transformIgnorePatterns": [
+    "node_modules/(?!(@fastify/middie/node_modules/)?path-to-regexp/)"
+  ]
 }
