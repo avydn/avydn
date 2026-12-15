@@ -1,0 +1,60 @@
+# Novis staging deploy — GitHub Actions -> server checkout over SSH.
+#
+# Triggered only after the CI workflow succeeds on `main` (workflow_run),
+# never on pull requests. Manual `workflow_dispatch` is allowed as a human
+# override (staging only; production still needs CONFIRM_PROD=yes per
+# AGENTS.md). The actual deploy order (backup -> up -> migrate -> seed ->
+# public health) lives in ops/staging/deploy.sh and is not duplicated here.
+#
+# Required repository secrets (Settings > Secrets and variables > Actions):
+#   STAGING_SSH_KEY   ed25519 private key whose public half is in the
+#                     staging server's /root/.ssh/authorized_keys
+#   STAGING_HOST      staging hostname (novis.avyd.ir)
+#   STAGING_USER      ssh user (root)
+#   STAGING_SSH_PORT  ssh port (9011 on this server; workflow defaults below
+#                     cover root/9011 if the vars are ever unset)
+name: Deploy Staging
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    branches: [main]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: novis-staging-deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: >-
+      ${{ github.event_name == 'workflow_dispatch' ||
+      github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Deploy to staging server over SSH
+        shell: bash
+        env:
+          STAGING_SSH_KEY: ${{ secrets.STAGING_SSH_KEY }}
+          STAGING_HOST: ${{ secrets.STAGING_HOST }}
+          STAGING_USER: ${{ secrets.STAGING_USER }}
+          STAGING_SSH_PORT: ${{ secrets.STAGING_SSH_PORT }}
+        run: |
+          set -euo pipefail
+          if [ -z "${STAGING_SSH_KEY:-}" ] || [ -z "${STAGING_HOST:-}" ]; then
+            echo "::error::STAGING_SSH_KEY / STAGING_HOST secrets are not set"
+            exit 1
+          fi
+          install -m 600 /dev/null "$RUNNER_TEMP/staging_key"
+          printf '%s\n' "$STAGING_SSH_KEY" > "$RUNNER_TEMP/staging_key"
+          ssh -i "$RUNNER_TEMP/staging_key" \
+            -p "${STAGING_SSH_PORT:-9011}" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=accept-new \
+            "${STAGING_USER:-root}@${STAGING_HOST}" \
+            "cd /root/srv/novis && STAGING_DIR=/root/srv/novis STAGING_HEALTH_URL=https://novis.avyd.ir DEPLOY_REF=origin/main sh ops/staging/deploy.sh"

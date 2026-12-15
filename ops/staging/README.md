@@ -7,6 +7,16 @@ do NOT add `:443` to the compose file). The assistant usually has NO server
 access: default to preparing locally + printing the handoff. On the server,
 `novis-env` detection decides.
 
+Actual staging (filled in 2026-12-16): checkout `/root/srv/novis` (root-owned,
+development checkout stays at `/home/novis/novis`), domain `novis.avyd.ir`.
+That host already runs nginx for other sites on 80/443, so host TLS terminates
+in front of compose nginx as usual, but compose nginx binds **loopback only**
+(`HTTP_PORT=127.0.0.1:8080` in `.env.staging` — the compose mapping
+`${HTTP_PORT}:80` then becomes `127.0.0.1:8080:80`) and the host nginx site
+`/etc/nginx/sites-available/novis.avyd.ir` proxies `443 -> 127.0.0.1:8080`
+with a webroot ACME location kept on port 80 for `certbot renew`. Do not
+"fix" this back to `HTTP_PORT=80`: the host nginx owns 80/443.
+
 ## First bring-up (on the server, human runs)
 
 ```bash
@@ -40,9 +50,12 @@ improvised per deploy: `sh ops/staging/deploy.sh` (full order also lives in the
 STAGING_HEALTH_URL=https://<staging-domain> DEPLOY_REF=$(git rev-parse HEAD) \
   sh ops/staging/deploy.sh
 
-# CI deploy wiring on GitHub Actions is still to be restored; until then,
-# deploys run from the server checkout via the script above (it takes
-# DEPLOY_REF + STAGING_DIR / STAGING_HEALTH_URL the same way).
+# GitHub Actions wiring (2026-12-16): the `Deploy Staging` workflow
+# (.github/workflows/deploy-staging.yml) runs after the CI workflow succeeds
+# on `main` (workflow_run) and SSHes into this checkout to run the same
+# script (secrets STAGING_SSH_KEY/HOST/USER/PORT; this server's SSH port is
+# 9011). Manual `workflow_dispatch` is the human override; deploys straight
+# from the server checkout via the script above still work.
 ```
 
 The script refuses to run when `ops/staging/env-detect.sh` does not report
@@ -55,15 +68,30 @@ deployed SHA and the rollback/`restore.sh` commands. Raw pieces, for debugging o
 sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/novis-staging && sh ops/postgres/backup.sh`
 ```
 
-## Still-unknown server facts (fill in on first server visit)
+## Known server facts (first visit 2026-12-16)
 
-This repo was prepared without server access. On the first visit, run (read-only,
-redact secrets with `sed 's/=.*/=<redacted>/'`) and record answers here:
-
-- `docker ps --format '{{.Names}} {{.Image}} {{.Status}}'` — which stacks run?
-- `docker compose ls` — project names (staging vs prod separation)?
-- `ls /srv /opt` — checkout paths? `cat /etc/nginx/sites-enabled/* | head` on the host — TLS + domain routing?
-- staging domain + prod domain (update `.env.staging.example` placeholders + this file).
+- Staging checkout: `/root/srv/novis` (root-owned); dev checkout on the same
+  host: `/home/novis/novis`. Compose project name is `novis` (from the
+  compose `name:`), so containers/network are `novis-*` / `novis_default`.
+- Staging domain `novis.avyd.ir` (DNS A -> this host). Host nginx 1.26 owns
+  80/443 for other sites (`asn.avyd.ir`, `ass.avyd.ir`); the Novis host site
+  terminates TLS for `novis.avyd.ir` (Let's Encrypt via certbot webroot,
+  `certbot.timer` active) and proxies to compose nginx on `127.0.0.1:8080`.
+- SSH port is 9011 (not 22); GitHub Actions deploy uses secrets
+  `STAGING_SSH_KEY` (ed25519, public half in root `authorized_keys`),
+  `STAGING_HOST`, `STAGING_USER`, `STAGING_SSH_PORT`.
+- Backups: `novis-backup.timer` installed from `ops/systemd/` with the
+  checkout path substituted (`/srv/novis-staging` -> `/root/srv/novis` via
+  sed on the server copy). `.env.staging` must NOT set `BACKUP_DIR`, or the
+  systemd `Environment=BACKUP_DIR=/var/backups/novis` loses to the env file;
+  deploys use the `./backups` default. Server timezone is Asia/Kolkata, so
+  the 02:00 timer fires at 02:00 IST.
+- Mail: `mail.avyd.ir:587` STARTTLS (`MAIL_SECURE=false`) authenticated OK
+  with the `novis@avyd.ir` mailbox; AI via `https://api.gapgpt.ir/v1`
+  (`/models`, chat and `text-embedding-3-small` embeddings verified).
+- Still TODO on the human side: replace the placeholder
+  `ZARINPAL_MERCHANT_ID` in `.env.staging` with a real Zarinpal *sandbox*
+  merchant id for real sandbox payments (`ZARINPAL_SANDBOX=true`).
 
 ## Rules
 
