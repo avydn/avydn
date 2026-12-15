@@ -11,7 +11,10 @@ import {
   EXAM_REPOSITORY,
   type ExamRepository,
 } from '../infrastructure/persistence/exam.repository';
-import { assertCanAccessExam, canSeeAnswerKey } from './resolve-exam-owner';
+import {
+  assertCanAccessExam,
+  shouldShowAnswerKeyInPdf,
+} from './resolve-exam-owner';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 
 @Injectable()
@@ -28,7 +31,25 @@ export class ExportExamPdfUseCase {
     }
     assertCanAccessExam(this.profiles, authUser, exam);
 
-    const showKey = canSeeAnswerKey(authUser.role) || exam.includeAnswerKey;
+    // #54: the persisted flag alone must never disclose the key — learner
+    // creators could set it on their own catalog exams. It is honored only
+    // for staff-created exams; staff requesters always see the key. The
+    // creator lookup is skipped when it cannot change the outcome (flag
+    // off, or creator === requester, whose role is already in play).
+    let creatorRole: AuthUser['role'] | null = null;
+    if (exam.includeAnswerKey && exam.creatorUserId !== authUser.id) {
+      creatorRole =
+        typeof this.profiles.userRole === 'function'
+          ? await this.profiles.userRole(exam.creatorUserId)
+          : null;
+    } else if (exam.creatorUserId === authUser.id) {
+      creatorRole = authUser.role;
+    }
+    const showKey = shouldShowAnswerKeyInPdf({
+      requesterRole: authUser.role,
+      creatorRole,
+      includeAnswerKey: exam.includeAnswerKey,
+    });
 
     return renderExamPdf(
       {

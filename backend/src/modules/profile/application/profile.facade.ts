@@ -10,6 +10,7 @@ import { GetMyChildrenUseCase } from './get-my-children.use-case';
 import { GetMyProfileUseCase } from './get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from './get-student-snapshot.use-case';
 import { GetUserContactUseCase } from './get-user-contact.use-case';
+import { GetUserRoleUseCase } from './get-user-role.use-case';
 import { GetStudyTargetUseCase } from './get-study-target.use-case';
 import { ListCohortStudentIdsUseCase } from './list-cohort-student-ids.use-case';
 import { RequireLinkedChildUseCase } from './require-linked-child.use-case';
@@ -32,6 +33,7 @@ export class ProfileFacade {
     private readonly getStudyTargetUseCase: GetStudyTargetUseCase,
     private readonly updateStudyTargetUseCase: UpdateStudyTargetUseCase,
     @Optional() private readonly getUserContact?: GetUserContactUseCase,
+    @Optional() private readonly getUserRole?: GetUserRoleUseCase,
   ) {}
 
   getProfile(authUser: AuthUser): Promise<UserProfileView> {
@@ -74,6 +76,11 @@ export class ProfileFacade {
 
   updateStudyTarget(authUser: AuthUser, minutes: number): Promise<number> {
     return this.updateStudyTargetUseCase.execute(authUser, minutes);
+  }
+
+  async userRole(userId: string): Promise<AuthUser['role'] | null> {
+    if (!this.getUserRole) return null;
+    return this.getUserRole.execute(userId);
   }
 
   async displayName(userId: string): Promise<string> {

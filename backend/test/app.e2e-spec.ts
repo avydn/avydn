@@ -655,6 +655,108 @@ describe('Novis API (e2e)', () => {
       expect(link.question.essayRubric).toBeNull();
     }
 
+    // #54: learners cannot persist includeAnswerKey (create/generate/update).
+    const studentFlaggedCreate = await inject('POST', `${API}/exams`, {
+      token: accessToken,
+      payload: {
+        title: 'آزمون دانش‌آموز کلیددار',
+        grade: 9,
+        subject: 'math',
+        access: 'owner',
+        durationMinutes: 30,
+        includeAnswerKey: true,
+        questionIds: [catalogMcId],
+      },
+    });
+    expect(studentFlaggedCreate.statusCode).toBe(403);
+    expect(JSON.parse(studentFlaggedCreate.payload)).toMatchObject({
+      code: 'FORBIDDEN',
+    });
+
+    const studentFlaggedGenerate = await inject(
+      'POST',
+      `${API}/exams/generate`,
+      {
+        token: accessToken,
+        payload: {
+          title: 'آزمون تولیدی کلیددار',
+          grade: 9,
+          subject: 'math',
+          count: 1,
+          includeAnswerKey: true,
+        },
+      },
+    );
+    expect(studentFlaggedGenerate.statusCode).toBe(403);
+
+    const studentFlaggedPatch = await inject(
+      'PATCH',
+      `${API}/exams/${studentExamBody.id}`,
+      { token: accessToken, payload: { includeAnswerKey: true } },
+    );
+    expect(studentFlaggedPatch.statusCode).toBe(403);
+
+    const studentClearedPatch = await inject(
+      'PATCH',
+      `${API}/exams/${studentExamBody.id}`,
+      { token: accessToken, payload: { includeAnswerKey: false } },
+    );
+    expect(studentClearedPatch.statusCode).toBe(200);
+
+    // #54: a legacy learner-set flag (direct DB write, as persisted before
+    // the write guard) must not change the student's PDF download.
+    const studentPdfBefore = await inject(
+      'GET',
+      `${API}/exams/${studentExamBody.id}/pdf`,
+      { token: accessToken },
+    );
+    expect(studentPdfBefore.statusCode).toBe(200);
+    expect(studentPdfBefore.headers['content-type']).toContain(
+      'application/pdf',
+    );
+    expect(studentPdfBefore.rawPayload.slice(0, 4).toString()).toBe('%PDF');
+    await app.get(PrismaService).exam.update({
+      where: { id: studentExamBody.id },
+      data: { includeAnswerKey: true },
+    });
+    const studentPdfLegacyFlag = await inject(
+      'GET',
+      `${API}/exams/${studentExamBody.id}/pdf`,
+      { token: accessToken },
+    );
+    expect(studentPdfLegacyFlag.statusCode).toBe(200);
+    expect(studentPdfLegacyFlag.rawPayload.length).toBe(
+      studentPdfBefore.rawPayload.length,
+    );
+
+    // #54: staff may still set the flag and download the keyed PDF.
+    const staffKeyedExam = await inject('POST', `${API}/exams`, {
+      token: adminToken,
+      payload: {
+        title: 'آزمون کارکنان کلیددار',
+        grade: 9,
+        subject: 'math',
+        access: 'public',
+        includeAnswerKey: true,
+        questionIds: [catalogMcId, catalogEssayId],
+      },
+    });
+    expect(staffKeyedExam.statusCode).toBe(201);
+    const staffKeyedBody = JSON.parse(staffKeyedExam.payload) as {
+      id: string;
+      includeAnswerKey: boolean;
+    };
+    expect(staffKeyedBody.includeAnswerKey).toBe(true);
+
+    const staffPdf = await inject(
+      'GET',
+      `${API}/exams/${staffKeyedBody.id}/pdf`,
+      { token: adminToken },
+    );
+    expect(staffPdf.statusCode).toBe(200);
+    expect(staffPdf.headers['content-type']).toContain('application/pdf');
+    expect(staffPdf.rawPayload.slice(0, 4).toString()).toBe('%PDF');
+
     const available = await inject('GET', `${API}/exams/available`, {
       token: accessToken,
     });
