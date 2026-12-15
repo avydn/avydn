@@ -31,6 +31,15 @@ import { GetSubscriptionUseCase } from './get-subscription.use-case';
 import { ListPlansUseCase } from './list-plans.use-case';
 import { SendExpiryRemindersUseCase } from './send-expiry-reminders.use-case';
 import { StartCheckoutUseCase } from './start-checkout.use-case';
+import {
+  ListMyRefundRequestsUseCase,
+  ListRefundRequestsForAdminUseCase,
+} from './list-refund-requests.use-cases';
+import { RequestRefundUseCase } from './request-refund.use-case';
+import {
+  ApproveRefundUseCase,
+  RejectRefundUseCase,
+} from './review-refund.use-cases';
 
 const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
 const PARENT_ID = '22222222-2222-2222-2222-222222222222';
@@ -149,6 +158,11 @@ function buildFacade(
       new GetUserContactUseCase(profiles),
       config,
     ),
+    new RequestRefundUseCase(repo),
+    new ListMyRefundRequestsUseCase(repo),
+    new ListRefundRequestsForAdminUseCase(repo),
+    new ApproveRefundUseCase(repo, gateway),
+    new RejectRefundUseCase(repo),
   );
   return { facade, repo, profiles, mailer };
 }
@@ -266,6 +280,10 @@ describe('Billing use cases', () => {
       verifyPayment: () => {
         throw new BillingDomainError('PAYMENT_FAILED', 'پرداخت تأیید نشد.');
       },
+      refundPayment: (input) =>
+        new FakePaymentGateway('http://localhost:3001', 'api/v1').refundPayment(
+          input,
+        ),
     };
     const { facade: failingFacade, repo: failingRepo } = buildFacade(
       profiles,

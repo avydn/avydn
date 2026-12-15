@@ -16,8 +16,18 @@ import { GetLatestReceiptUseCase } from './get-latest-receipt.use-case';
 import { GetQuotaEntitlementUseCase } from './get-quota-entitlement.use-case';
 import { GetSubscriptionUseCase } from './get-subscription.use-case';
 import { ListPlansUseCase } from './list-plans.use-case';
+import {
+  ListMyRefundRequestsUseCase,
+  ListRefundRequestsForAdminUseCase,
+} from './list-refund-requests.use-cases';
+import { RequestRefundUseCase } from './request-refund.use-case';
+import {
+  ApproveRefundUseCase,
+  RejectRefundUseCase,
+} from './review-refund.use-cases';
 import { SendExpiryRemindersUseCase } from './send-expiry-reminders.use-case';
 import { StartCheckoutUseCase } from './start-checkout.use-case';
+import type { RefundRequestRecord } from '../infrastructure/persistence/billing.repository';
 
 /**
  * Public facade for other modules (AI Tutor, etc.).
@@ -35,6 +45,11 @@ export class BillingFacade {
     private readonly completePaymentUseCase: CompletePaymentUseCase,
     private readonly completeSandboxUseCase: CompleteSandboxPaymentUseCase,
     private readonly sendExpiryRemindersUseCase: SendExpiryRemindersUseCase,
+    private readonly requestRefundUseCase: RequestRefundUseCase,
+    private readonly listMyRefundRequestsUseCase: ListMyRefundRequestsUseCase,
+    private readonly listAdminRefundRequestsUseCase: ListRefundRequestsForAdminUseCase,
+    private readonly approveRefundUseCase: ApproveRefundUseCase,
+    private readonly rejectRefundUseCase: RejectRefundUseCase,
   ) {}
 
   listPlans(): PlanDefinition[] {
@@ -89,5 +104,39 @@ export class BillingFacade {
 
   sendExpiryReminders(now = new Date()) {
     return this.sendExpiryRemindersUseCase.execute(now);
+  }
+
+  requestRefund(
+    authUser: AuthUser,
+    command: { paymentId: string; reason?: string; idempotencyKey?: string },
+  ): Promise<RefundRequestRecord> {
+    return this.requestRefundUseCase.execute(authUser, command);
+  }
+
+  listMyRefundRequests(authUser: AuthUser): Promise<RefundRequestRecord[]> {
+    return this.listMyRefundRequestsUseCase.execute(authUser);
+  }
+
+  listAdminRefundRequests(authUser: AuthUser): Promise<RefundRequestRecord[]> {
+    return this.listAdminRefundRequestsUseCase.execute(authUser);
+  }
+
+  approveRefund(
+    authUser: AuthUser,
+    refundRequestId: string,
+  ): Promise<RefundRequestRecord> {
+    return this.approveRefundUseCase.execute(authUser, refundRequestId);
+  }
+
+  rejectRefund(
+    authUser: AuthUser,
+    refundRequestId: string,
+    reviewReason: string,
+  ): Promise<RefundRequestRecord> {
+    return this.rejectRefundUseCase.execute(
+      authUser,
+      refundRequestId,
+      reviewReason,
+    );
   }
 }

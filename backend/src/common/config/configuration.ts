@@ -89,6 +89,7 @@ export default registerAs('app', () => ({
     appPublicUrl: process.env.APP_PUBLIC_URL ?? 'http://localhost:3000',
     zarinpal: {
       merchantId: process.env.ZARINPAL_MERCHANT_ID ?? '',
+      accessToken: process.env.ZARINPAL_ACCESS_TOKEN ?? '',
       sandbox:
         process.env.ZARINPAL_SANDBOX === undefined ||
         process.env.ZARINPAL_SANDBOX === ''

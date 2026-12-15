@@ -27,6 +27,7 @@ import type { User } from "@/lib/auth/types";
 import { FormError, ConsentCheckbox } from "@/components/auth/FormFields";
 import { LegalInlineLinks } from "@/components/legal/LegalLinks";
 import { PaymentReceiptCard } from "@/components/billing/PaymentReceiptCard";
+import { RefundPanel } from "@/components/billing/RefundPanel";
 import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
 
 export function BillingWorkspace() {
@@ -281,6 +282,8 @@ export function BillingWorkspace() {
       {receipt ? (
         <PaymentReceiptCard receipt={receipt} className="mt-4" />
       ) : null}
+
+      <RefundPanel receipt={receipt} />
 
       <div className="mt-4 rounded-xl border border-border/70 bg-soft/30 px-3.5 py-3">
         <ConsentCheckbox checked={acceptedTerms} onChange={setAcceptedTerms}>

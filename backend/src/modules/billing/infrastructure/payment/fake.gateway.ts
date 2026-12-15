@@ -3,6 +3,8 @@ import type {
   CreateGatewayPaymentInput,
   CreateGatewayPaymentResult,
   PaymentGateway,
+  RefundGatewayPaymentInput,
+  RefundGatewayPaymentResult,
   VerifyGatewayPaymentInput,
   VerifyGatewayPaymentResult,
 } from './payment.gateway';
@@ -48,6 +50,27 @@ export class FakePaymentGateway implements PaymentGateway {
         fake: true,
         authority: input.authority,
         amountRial: input.amountRial,
+      },
+    });
+  }
+
+  refundPayment(
+    input: RefundGatewayPaymentInput,
+  ): Promise<RefundGatewayPaymentResult> {
+    if (!input.authority.startsWith('fake:')) {
+      throw new BillingDomainError(
+        'PAYMENT_FAILED',
+        'استرداد آزمایشی معتبر نیست.',
+      );
+    }
+    const suffix = input.authority.replace(/[^a-z0-9]/gi, '').slice(0, 12);
+    return Promise.resolve({
+      gatewayRefundRef: `FAKE-REFUND-${suffix}`,
+      raw: {
+        fake: true,
+        authority: input.authority,
+        amountRial: input.amountRial,
+        idempotencyKey: input.idempotencyKey,
       },
     });
   }

@@ -75,6 +75,8 @@ model User {
   subscriptions         Subscription[]
   paymentsAsPayer       Payment[]       @relation("PaymentPayer")
   paymentsAsBeneficiary Payment[]       @relation("PaymentBeneficiary")
+  refundRequestsAsRequester RefundRequest[] @relation("RefundRequester")
+  refundRequestsAsReviewer  RefundRequest[] @relation("RefundReviewer")
   tasksCreated          Task[]          @relation("TaskCreator")
   examsCreated          Exam[]          @relation("ExamCreator")
   examCreationQuotas    ExamCreationQuota[]
@@ -233,6 +235,16 @@ enum PaymentStatus {
   pending
   paid
   failed
+  refunded
+}
+
+enum RefundRequestStatus {
+  pending_review
+  approved
+  rejected
+  processing
+  refunded
+  failed
 }
 
 model Subscription {
@@ -249,6 +261,7 @@ model Subscription {
 
   user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
   payments Payment[]
+  refundRequests RefundRequest[]
 
   @@index([userId, status])
   @@index([userId, endsAt])
@@ -273,10 +286,41 @@ model Payment {
   payer        User          @relation("PaymentPayer", fields: [payerUserId], references: [id], onDelete: Cascade)
   beneficiary  User          @relation("PaymentBeneficiary", fields: [beneficiaryUserId], references: [id], onDelete: Cascade)
   subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  refundRequests RefundRequest[]
 
   @@index([payerUserId])
   @@index([beneficiaryUserId])
   @@map("payments")
+}
+
+/// Refund lifecycle (#6): payer requests -> platform_admin (support) reviews ->
+/// gateway executes exactly once after an atomic pending_review -> processing claim.
+/// paidAt anchor is Payment.updatedAt while status='paid' (no paid_at column exists).
+model RefundRequest {
+  id               String              @id @default(uuid()) @db.Uuid
+  paymentId        String              @map("payment_id") @db.Uuid
+  subscriptionId   String?             @map("subscription_id") @db.Uuid
+  requestedByUserId String             @map("requested_by_user_id") @db.Uuid
+  amountToman      Int                 @map("amount_toman")
+  reason           String?
+  status           RefundRequestStatus @default(pending_review)
+  reviewedByUserId String?             @map("reviewed_by_user_id") @db.Uuid
+  reviewedAt       DateTime?           @map("reviewed_at")
+  reviewReason     String?             @map("review_reason")
+  gatewayRefundRef String?             @map("gateway_refund_ref")
+  idempotencyKey   String              @unique @map("idempotency_key")
+  createdAt        DateTime            @default(now()) @map("created_at")
+  updatedAt        DateTime            @updatedAt @map("updated_at")
+
+  payment     Payment       @relation(fields: [paymentId], references: [id], onDelete: Restrict)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  requestedBy User          @relation("RefundRequester", fields: [requestedByUserId], references: [id], onDelete: Cascade)
+  reviewedBy  User?         @relation("RefundReviewer", fields: [reviewedByUserId], references: [id], onDelete: SetNull)
+
+  @@index([paymentId])
+  @@index([requestedByUserId])
+  @@index([status])
+  @@map("refund_requests")
 }
 
 model RefreshSession {

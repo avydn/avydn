@@ -53,6 +53,35 @@ export class ZarinpalWebhookDto {
   status?: string;
 }
 
+export class RequestRefundDto {
+  @ApiProperty({ format: 'uuid' })
+  @IsString()
+  @Matches(UUID_RE, { message: 'paymentId must be a UUID' })
+  paymentId!: string;
+
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @IsString()
+  @MaxLength(500)
+  reason?: string;
+
+  @ApiPropertyOptional({
+    maxLength: 128,
+    description: 'Client idempotency key; replay returns the same request',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(128)
+  idempotencyKey?: string;
+}
+
+export class RejectRefundDto {
+  @ApiProperty({ maxLength: 500, description: 'Mandatory rejection reason' })
+  @IsString()
+  @MaxLength(500)
+  reason!: string;
+}
+
 export class SandboxCompleteDto {
   @ApiPropertyOptional()
   @IsOptional()

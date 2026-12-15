@@ -67,6 +67,9 @@ export const envSchema = z
 
     PAYMENT_PROVIDER: z.enum(['fake', 'zarinpal']).default('fake'),
     ZARINPAL_MERCHANT_ID: z.string().optional().default(''),
+    // Personal access token for POST /pg/v4/payment/refund.json (#6).
+    // Optional: checkout works without it; refunds fail closed until set.
+    ZARINPAL_ACCESS_TOKEN: z.string().optional().default(''),
     ZARINPAL_SANDBOX: z
       .union([z.boolean(), z.string()])
       .transform((value) => value === true || value === 'true')

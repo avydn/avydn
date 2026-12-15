@@ -66,4 +66,89 @@ describe('ZarinpalGateway', () => {
     );
     expect(verified.refId).toBe('98765');
   });
+
+  it('refunds via POST /pg/v4/payment/refund.json with the bearer access token', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: {
+            code: 100,
+            message: 'Success',
+            ref_id: 467,
+            session: 210705608,
+            iban: 'IR040560931670002384374001',
+          },
+        }),
+    }) as typeof fetch;
+
+    const gateway = new ZarinpalGateway(
+      'merchant-id-value',
+      false,
+      'access-token-value',
+    );
+    const authority = 'A1'.padEnd(36, '0');
+    const refunded = await gateway.refundPayment({
+      authority,
+      amountRial: 7_000_000,
+      idempotencyKey: 'refund-key-1',
+    });
+
+    const fetchMock = global.fetch as unknown as {
+      mock: { calls: Array<[string, RequestInit]> };
+    };
+    expect(fetchMock.mock.calls).toHaveLength(1);
+    const [url, init] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://api.zarinpal.com/pg/v4/payment/refund.json');
+    expect(init.method).toBe('POST');
+    expect((init.headers as Record<string, string>).Authorization).toBe(
+      'Bearer access-token-value',
+    );
+    expect(init.body).toBe(
+      JSON.stringify({
+        merchant_id: 'merchant-id-value',
+        authority,
+      }),
+    );
+    expect(refunded.gatewayRefundRef).toBe('467');
+    // IBAN (financial PII) must never be persisted in the stored raw payload.
+    expect(JSON.stringify(refunded.raw)).not.toContain('IR0405609');
+  });
+
+  it('fails closed when no refund access token is configured', async () => {
+    global.fetch = jest.fn();
+    const gateway = new ZarinpalGateway('merchant-id-value', false);
+    await expect(
+      gateway.refundPayment({
+        authority: 'A1'.padEnd(36, '0'),
+        amountRial: 7_000_000,
+        idempotencyKey: 'refund-key-1',
+      }),
+    ).rejects.toMatchObject({ code: 'GATEWAY_UNAVAILABLE' });
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('treats a non-100 refund code as gateway failure', async () => {
+    global.fetch = jest.fn().mockResolvedValue({
+      ok: true,
+      json: () =>
+        Promise.resolve({
+          data: { code: -9, message: 'invalid authority' },
+          errors: [],
+        }),
+    }) as typeof fetch;
+
+    const gateway = new ZarinpalGateway(
+      'merchant-id-value',
+      false,
+      'access-token-value',
+    );
+    await expect(
+      gateway.refundPayment({
+        authority: 'A1'.padEnd(36, '0'),
+        amountRial: 7_000_000,
+        idempotencyKey: 'refund-key-1',
+      }),
+    ).rejects.toMatchObject({ code: 'GATEWAY_UNAVAILABLE' });
+  });
 });

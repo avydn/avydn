@@ -4,6 +4,8 @@ import type {
   CreateGatewayPaymentInput,
   CreateGatewayPaymentResult,
   PaymentGateway,
+  RefundGatewayPaymentInput,
+  RefundGatewayPaymentResult,
   VerifyGatewayPaymentInput,
   VerifyGatewayPaymentResult,
 } from './payment.gateway';
@@ -11,7 +13,7 @@ import { zarinpalApiBase, zarinpalStartPayBase } from './zarinpal.endpoints';
 
 type ZarinpalEnvelope = {
   data?: {
-    code?: number;
+    code?: number | string;
     authority?: string;
     ref_id?: number | string;
     message?: string;
@@ -28,6 +30,10 @@ export class ZarinpalGateway implements PaymentGateway {
   constructor(
     private readonly merchantId: string,
     private readonly sandbox: boolean,
+    // Refund-only personal access token (ZarinPal panel -> active sessions).
+    // Optional so checkout keeps working until the merchant enables refunds;
+    // refundPayment fails closed with GATEWAY_UNAVAILABLE when it is absent.
+    private readonly accessToken: string = '',
   ) {
     if (!merchantId.trim()) {
       throw new Error('ZARINPAL_MERCHANT_ID is required for ZarinpalGateway');
@@ -101,6 +107,59 @@ export class ZarinpalGateway implements PaymentGateway {
     };
   }
 
+  /**
+   * Full refund of a verified payment via POST /pg/v4/payment/refund.json
+   * (docs: https://next.zarinpal.com/paymentGateway/other/#refund).
+   * Requires a personal ACCESS_TOKEN issued from the ZarinPal merchant panel;
+   * sent as `Authorization: Bearer <token>`. The response `iban` is never
+   * stored or logged (financial PII) — only code/ref_id are kept.
+   */
+  async refundPayment(
+    input: RefundGatewayPaymentInput,
+  ): Promise<RefundGatewayPaymentResult> {
+    const accessToken = this.accessToken.trim();
+    if (!accessToken) {
+      throw new BillingDomainError(
+        'GATEWAY_UNAVAILABLE',
+        'مجوز استرداد زرین‌پال پیکربندی نشده است.',
+      );
+    }
+    if (!input.authority.trim() || input.amountRial <= 0) {
+      throw new BillingDomainError(
+        'VALIDATION',
+        'اطلاعات استرداد پرداخت معتبر نیست.',
+      );
+    }
+
+    const body = await this.postJson(
+      '/pg/v4/payment/refund.json',
+      {
+        merchant_id: this.merchantId,
+        authority: input.authority,
+      },
+      { Authorization: `Bearer ${accessToken}` },
+    );
+
+    const code = body.data?.code;
+    const refId = body.data?.ref_id;
+    if (String(code) !== '100' || refId == null) {
+      // No authority/ref/token in the log line — identifiers only where needed.
+      this.logger.warn(
+        { code: String(code ?? '') },
+        'ZarinPal refund rejected',
+      );
+      throw new BillingDomainError(
+        'GATEWAY_UNAVAILABLE',
+        'درگاه پرداخت استرداد را نپذیرفت. لطفاً بعداً تلاش کنید.',
+      );
+    }
+
+    return {
+      gatewayRefundRef: String(refId),
+      raw: { code: String(code), ref_id: String(refId) },
+    };
+  }
+
   private apiBase(): string {
     return zarinpalApiBase(this.sandbox);
   }
@@ -112,6 +171,7 @@ export class ZarinpalGateway implements PaymentGateway {
   private async postJson(
     path: string,
     payload: Record<string, unknown>,
+    extraHeaders: Record<string, string> = {},
   ): Promise<ZarinpalEnvelope> {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
@@ -121,6 +181,7 @@ export class ZarinpalGateway implements PaymentGateway {
         headers: {
           'Content-Type': 'application/json',
           Accept: 'application/json',
+          ...extraHeaders,
         },
         body: JSON.stringify(payload),
         signal: controller.signal,

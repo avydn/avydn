@@ -61,6 +61,37 @@ export type PaymentComplete = {
   receipt?: PaymentReceipt | null;
 };
 
+export type RefundRequestStatus =
+  | "pending_review"
+  | "approved"
+  | "rejected"
+  | "processing"
+  | "refunded"
+  | "failed";
+
+export type RefundRequest = {
+  id: string;
+  paymentId: string;
+  subscriptionId: string | null;
+  amountToman: number;
+  reason: string | null;
+  status: RefundRequestStatus;
+  reviewReason: string | null;
+  reviewedAt: string | null;
+  gatewayRefundRef: string | null;
+  createdAt: string;
+  updatedAt: string;
+};
+
+export const REFUND_STATUS_LABELS: Record<RefundRequestStatus, string> = {
+  pending_review: "در انتظار بررسی",
+  approved: "تأیید شده",
+  rejected: "رد شده",
+  processing: "در حال انجام استرداد",
+  refunded: "استرداد شده",
+  failed: "ناموفق",
+};
+
 export class BillingError extends Error {
   code: string;
 
