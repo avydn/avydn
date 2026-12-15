@@ -22,7 +22,10 @@ import {
 } from '@nestjs/swagger';
 import { AuthGuard, CurrentUser, type AuthUser } from '../../common/auth';
 import { ExamFacade } from './application/exam.facade';
-import { canEditQuestion } from './domain/question-access';
+import {
+  canEditQuestion,
+  canSeeQuestionAnswerKey,
+} from './domain/question-access';
 import type { QuestionBankRecord } from './domain/question';
 import {
   QuestionBankItemDto,
@@ -120,6 +123,11 @@ export class QuestionBankController {
 }
 
 export function serializeQuestion(item: QuestionBankRecord, user?: AuthUser) {
+  // Answer keys never leave this serializer for learners (#13): only staff
+  // roles or a caller who may edit the question see them. Deny by default
+  // when no user is supplied. Exam-detail responses reuse this function, so
+  // both surfaces share this single decision.
+  const showAnswerKey = user ? canSeeQuestionAnswerKey(user, item) : false;
   return {
     id: item.id,
     type: item.type,
@@ -129,8 +137,8 @@ export function serializeQuestion(item: QuestionBankRecord, user?: AuthUser) {
     topic: item.topic,
     stem: item.stem,
     choices: item.choices,
-    correctKey: item.correctKey,
-    essayRubric: item.essayRubric,
+    correctKey: showAnswerKey ? item.correctKey : null,
+    essayRubric: showAnswerKey ? item.essayRubric : null,
     source: item.source,
     year: item.year,
     ownerUserId: item.ownerUserId,

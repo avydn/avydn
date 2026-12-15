@@ -516,6 +516,145 @@ describe('Novis API (e2e)', () => {
     expect(createdExam.statusCode).toBe(201);
     const examId = (JSON.parse(createdExam.payload) as { id: string }).id;
 
+    // #13: staff positive controls — the teacher still sees answer keys.
+    const teacherQuestion = await inject(
+      'GET',
+      `${API}/question-bank/${questionIds[0]}`,
+      { token: teacherToken },
+    );
+    expect(teacherQuestion.statusCode).toBe(200);
+    expect(
+      (JSON.parse(teacherQuestion.payload) as { correctKey: string | null })
+        .correctKey,
+    ).toBe('a');
+
+    const teacherExam = await inject('GET', `${API}/exams/${examId}`, {
+      token: teacherToken,
+    });
+    expect(teacherExam.statusCode).toBe(200);
+    const teacherExamBody = JSON.parse(teacherExam.payload) as {
+      questions: Array<{ question: { correctKey: string | null } }>;
+    };
+    expect(
+      teacherExamBody.questions.map((link) => link.question.correctKey),
+    ).toEqual(['a', 'b']);
+
+    // #13: catalog questions a learner may browse, incl. an essay rubric.
+    // Promote this test's teacher (no extra register: the suite is near the
+    // auth rate limit) — platform_admin may write to the official catalog.
+    await app.get(PrismaService).user.update({
+      where: { email: teacherEmail },
+      data: { role: 'platform_admin' },
+    });
+    const adminToken = teacherToken;
+
+    const catalogMc = await inject('POST', `${API}/question-bank`, {
+      token: adminToken,
+      payload: {
+        type: 'multiple_choice',
+        difficulty: 'medium',
+        grade: 9,
+        subject: 'math',
+        topic: 'معادله',
+        stem: 'سوال رسمی کلیددار',
+        choices: [
+          { key: 'a', text: 'الف' },
+          { key: 'b', text: 'ب' },
+        ],
+        correctKey: 'b',
+        visibility: 'catalog',
+      },
+    });
+    expect(catalogMc.statusCode).toBe(201);
+    const catalogMcId = (JSON.parse(catalogMc.payload) as { id: string }).id;
+
+    const catalogEssay = await inject('POST', `${API}/question-bank`, {
+      token: adminToken,
+      payload: {
+        type: 'essay',
+        difficulty: 'medium',
+        grade: 9,
+        subject: 'math',
+        topic: 'معادله',
+        stem: 'سوال تشریحی رسمی',
+        essayRubric: 'rubric-secret-13',
+        visibility: 'catalog',
+      },
+    });
+    expect(catalogEssay.statusCode).toBe(201);
+    const catalogEssayId = (JSON.parse(catalogEssay.payload) as { id: string })
+      .id;
+
+    type BankItem = {
+      id: string;
+      correctKey: string | null;
+      essayRubric: string | null;
+    };
+    const studentBank = await inject(
+      'GET',
+      `${API}/question-bank?scope=catalog`,
+      { token: accessToken },
+    );
+    expect(studentBank.statusCode).toBe(200);
+    const studentBankBody = JSON.parse(studentBank.payload) as {
+      items: BankItem[];
+    };
+    expect(studentBankBody.items.map((item) => item.id)).toEqual(
+      expect.arrayContaining([catalogMcId, catalogEssayId]),
+    );
+    for (const item of studentBankBody.items) {
+      expect(item.correctKey).toBeNull();
+      expect(item.essayRubric).toBeNull();
+    }
+    expect(studentBank.payload).not.toContain('rubric-secret-13');
+
+    const studentQuestion = await inject(
+      'GET',
+      `${API}/question-bank/${catalogMcId}`,
+      { token: accessToken },
+    );
+    expect(studentQuestion.statusCode).toBe(200);
+    expect(
+      (JSON.parse(studentQuestion.payload) as BankItem).correctKey,
+    ).toBeNull();
+
+    // #13: a student-owned exam never carries keys in create/detail either.
+    const studentExam = await inject('POST', `${API}/exams`, {
+      token: accessToken,
+      payload: {
+        title: 'آزمون دانش‌آموز',
+        grade: 9,
+        subject: 'math',
+        access: 'owner',
+        durationMinutes: 30,
+        questionIds: [catalogMcId, catalogEssayId],
+      },
+    });
+    expect(studentExam.statusCode).toBe(201);
+    const studentExamBody = JSON.parse(studentExam.payload) as {
+      id: string;
+      questions: Array<{ question: BankItem }>;
+    };
+    for (const link of studentExamBody.questions) {
+      expect(link.question.correctKey).toBeNull();
+      expect(link.question.essayRubric).toBeNull();
+    }
+    expect(studentExam.payload).not.toContain('rubric-secret-13');
+
+    const studentExamDetail = await inject(
+      'GET',
+      `${API}/exams/${studentExamBody.id}`,
+      { token: accessToken },
+    );
+    expect(studentExamDetail.statusCode).toBe(200);
+    const studentExamDetailBody = JSON.parse(studentExamDetail.payload) as {
+      questions: Array<{ question: BankItem }>;
+    };
+    for (const link of studentExamDetailBody.questions) {
+      expect(link.question.correctKey).toBeNull();
+      expect(link.question.essayRubric).toBeNull();
+    }
+
     const available = await inject('GET', `${API}/exams/available`, {
       token: accessToken,
     });
