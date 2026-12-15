@@ -15,6 +15,7 @@ import {
   type ConversationSummary,
   type CreateConversationInput,
   type DailyUsage,
+  type OcrStatusView,
   type SendMessageInput,
   type UploadedAttachment,
 } from "@/lib/chat/types";
@@ -186,8 +187,23 @@ export async function uploadAttachment(
   }
 }
 
+export async function getOcrStatus(
+  conversationId: string,
+  attachmentId: string,
+): Promise<OcrStatusView> {
+  requireSession();
+  try {
+    const { data } = await api.get<OcrStatusView>(
+      `/conversations/${conversationId}/attachments/${attachmentId}/ocr-status`,
+    );
+    return data;
+  } catch (error) {
+    throw toChatError(error, "وضعیت خواندن متن عکس دریافت نشد.");
+  }
+}
+
 export type StreamMessageHandlers = {
-  onOcr?: (status: "ok" | "failed", message: string) => void;
+  onOcr?: (status: "pending" | "ok" | "failed", message: string) => void;
   onToken?: (text: string) => void;
   onTool?: (status: ChatToolStatus) => void;
   onCitations?: (items: ChatCitation[]) => void;
@@ -264,10 +280,13 @@ export async function sendMessageStream(
     if (dataLines.length === 0) return;
     const payload = JSON.parse(dataLines.join("\n")) as Record<string, unknown>;
     if (event === "ocr") {
-      handlers.onOcr?.(
-        payload.status === "failed" ? "failed" : "ok",
-        String(payload.message ?? ""),
-      );
+      const status =
+        payload.status === "failed"
+          ? "failed"
+          : payload.status === "pending"
+            ? "pending"
+            : "ok";
+      handlers.onOcr?.(status, String(payload.message ?? ""));
     } else if (event === "tool") {
       const status = payload.status === "done" ? "done" : "start";
       handlers.onTool?.({ name: String(payload.name ?? ""), status });

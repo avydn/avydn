@@ -42,6 +42,7 @@ import {
   ConversationResponseDto,
   ConversationSummaryResponseDto,
   DailyUsageResponseDto,
+  OcrStatusResponseDto,
   UploadedAttachmentResponseDto,
 } from './dto/conversation-response.dto';
 import type {
@@ -156,6 +157,17 @@ export class AiTutorController {
       declaredMime: file.mimetype,
       sizeBytes: buffer.byteLength,
     });
+  }
+
+  @Get(':id/attachments/:attachmentId/ocr-status')
+  @ApiOperation({ summary: 'Track async OCR job status for an attachment' })
+  @ApiOkResponse({ type: OcrStatusResponseDto })
+  async ocrStatus(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('attachmentId', ParseUUIDPipe) attachmentId: string,
+  ) {
+    return this.tutor.ocrStatus(user, id, attachmentId);
   }
 
   @Post(':id/messages')
@@ -319,6 +331,8 @@ export function serializeConversation(conversation: ConversationRecord) {
         sizeBytes: attachment.sizeBytes,
         signedUrl: attachment.signedUrl ?? null,
         ocrStatus: attachment.ocrStatus,
+        ocrAttempts: attachment.ocrAttempts,
+        ocrErrorCode: attachment.ocrErrorCode,
       })),
     })),
     createdAt: conversation.createdAt.toISOString(),

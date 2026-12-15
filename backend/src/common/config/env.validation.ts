@@ -40,6 +40,8 @@ export const envSchema = z
 
     OCR_PROVIDER: z.enum(['tesseract', 'google-vision', 'fake']).optional(),
     GOOGLE_VISION_API_KEY: z.string().optional().default(''),
+    OCR_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(10).default(3),
+    OCR_BACKOFF_MS: z.coerce.number().int().positive().default(1000),
 
     JWT_ACCESS_SECRET: z.string().min(16),
     JWT_REFRESH_SECRET: z.string().min(16),

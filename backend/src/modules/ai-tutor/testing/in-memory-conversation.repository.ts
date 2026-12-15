@@ -191,6 +191,11 @@ export class InMemoryConversationRepository implements ConversationRepository {
       sizeBytes: input.sizeBytes,
       ocrText: null,
       ocrStatus: 'pending',
+      ocrAttempts: 0,
+      ocrErrorCode: null,
+      ocrJobId: null,
+      ocrStartedAt: null,
+      ocrFinishedAt: null,
       createdAt: new Date(),
     };
     this.attachments.set(record.id, record);
@@ -232,6 +237,12 @@ export class InMemoryConversationRepository implements ConversationRepository {
     }
     row.ocrText = input.ocrText;
     row.ocrStatus = input.ocrStatus;
+    if (input.ocrAttempts !== undefined) row.ocrAttempts = input.ocrAttempts;
+    if (input.ocrErrorCode !== undefined) row.ocrErrorCode = input.ocrErrorCode;
+    if (input.ocrJobId !== undefined) row.ocrJobId = input.ocrJobId;
+    if (input.ocrStartedAt !== undefined) row.ocrStartedAt = input.ocrStartedAt;
+    if (input.ocrFinishedAt !== undefined)
+      row.ocrFinishedAt = input.ocrFinishedAt;
     return cloneAttachment(row);
   }
 

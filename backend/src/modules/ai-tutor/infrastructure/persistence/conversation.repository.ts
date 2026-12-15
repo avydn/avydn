@@ -5,7 +5,7 @@ export const FREE_DAILY_QUESTION_LIMIT = 10;
 
 export type MessageRole = 'user' | 'assistant' | 'system';
 
-export type OcrStatus = 'pending' | 'ok' | 'failed';
+export type OcrStatus = 'pending' | 'processing' | 'ok' | 'failed';
 
 export type MessageAttachmentRecord = {
   id: string;
@@ -16,6 +16,11 @@ export type MessageAttachmentRecord = {
   sizeBytes: number;
   ocrText: string | null;
   ocrStatus: OcrStatus;
+  ocrAttempts: number;
+  ocrErrorCode: string | null;
+  ocrJobId: string | null;
+  ocrStartedAt: Date | null;
+  ocrFinishedAt: Date | null;
   createdAt: Date;
   signedUrl?: string;
 };
@@ -123,6 +128,11 @@ export type UpdateAttachmentOcrInput = {
   id: string;
   ocrText: string | null;
   ocrStatus: OcrStatus;
+  ocrAttempts?: number;
+  ocrErrorCode?: string | null;
+  ocrJobId?: string | null;
+  ocrStartedAt?: Date | null;
+  ocrFinishedAt?: Date | null;
 };
 
 export type ProgressConversationRecord = {

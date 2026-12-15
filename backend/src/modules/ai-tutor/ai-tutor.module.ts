@@ -1,5 +1,7 @@
+import { BullModule } from '@nestjs/bullmq';
 import { forwardRef, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import type { RedisOptions } from 'ioredis';
 import { AuthGuard } from '../../common/auth';
 import { AnalyticsFacade } from '../analytics/application/analytics.facade';
 import { AnalyticsModule } from '../analytics/analytics.module';
@@ -21,6 +23,7 @@ import { GetConversationUseCase } from './application/get-conversation.use-case'
 import { GetDailyUsageUseCase } from './application/get-daily-usage.use-case';
 import { GetProgressSignalsUseCase } from './application/get-progress-signals.use-case';
 import { ListConversationsUseCase } from './application/list-conversations.use-case';
+import { ProcessOcrJobUseCase } from './application/process-ocr-job.use-case';
 import { SendMessageUseCase } from './application/send-message.use-case';
 import { UploadAttachmentUseCase } from './application/upload-attachment.use-case';
 import {
@@ -29,14 +32,48 @@ import {
 } from './application/update-conversation.use-case';
 import { LLM_PROVIDER } from './infrastructure/llm/llm.provider';
 import { OpenAiCompatibleLlmProvider } from './infrastructure/llm/openai-compatible.llm.provider';
-import { GoogleVisionOcrProvider } from './infrastructure/ocr/google-vision.ocr.provider';
+import { BullMqOcrQueuePort } from './infrastructure/ocr/bullmq-ocr-queue';
+import { OCR_QUEUE_NAME, OCR_QUEUE_PORT } from './infrastructure/ocr/ocr-queue';
+import { createOcrProvider } from './infrastructure/ocr/ocr-provider.factory';
 import { OCR_PROVIDER } from './infrastructure/ocr/ocr.provider';
-import { TesseractOcrProvider } from './infrastructure/ocr/tesseract.ocr.provider';
+import { OcrProcessor } from './infrastructure/ocr/ocr.processor';
 import { CONVERSATION_REPOSITORY } from './infrastructure/persistence/conversation.repository';
 import { PrismaConversationRepository } from './infrastructure/persistence/prisma-conversation.repository';
 import { FakeLlmProvider } from './testing/fake-llm.provider';
-import { FakeOcrProvider } from './testing/fake-ocr.provider';
+import { FakeOcrQueuePort } from './testing/fake-ocr-queue';
 import { AiTutorController } from './ai-tutor.controller';
+
+// Async OCR (#7): BullMQ/Redis outside test; in NODE_ENV=test an in-memory
+// fake queue drives the same ProcessOcrJobUseCase so unit tests need no Redis.
+const IS_TEST_ENV = process.env.NODE_ENV === 'test';
+
+function redisConnection(config: ConfigService): RedisOptions {
+  const url = config.get<string>('app.redis.url') ?? '';
+  try {
+    const parsed = new URL(url);
+    if (parsed.hostname) {
+      const connection: RedisOptions = {
+        host: parsed.hostname,
+        port: parsed.port ? Number(parsed.port) : 6379,
+        // BullMQ requirement (blocking worker commands must not be
+        // capped by ioredis' per-request retry limit).
+        maxRetriesPerRequest: null,
+      };
+      if (parsed.password) connection.password = parsed.password;
+      if (parsed.username) connection.username = parsed.username;
+      const db = parsed.pathname.replace('/', '');
+      if (db) connection.db = Number(db);
+      return connection;
+    }
+  } catch {
+    // Fall through to host/port config.
+  }
+  return {
+    host: config.get<string>('app.redis.host') ?? 'localhost',
+    port: config.get<number>('app.redis.port') ?? 6379,
+    maxRetriesPerRequest: null,
+  };
+}
 
 @Module({
   imports: [
@@ -47,6 +84,17 @@ import { AiTutorController } from './ai-tutor.controller';
     WorkspaceModule,
     ExamModule,
     forwardRef(() => AnalyticsModule),
+    ...(IS_TEST_ENV
+      ? []
+      : [
+          BullModule.forRootAsync({
+            inject: [ConfigService],
+            useFactory: (config: ConfigService) => ({
+              connection: redisConnection(config),
+            }),
+          }),
+          BullModule.registerQueue({ name: OCR_QUEUE_NAME }),
+        ]),
   ],
   controllers: [AiTutorController],
   providers: [
@@ -66,21 +114,28 @@ import { AiTutorController } from './ai-tutor.controller';
     {
       provide: OCR_PROVIDER,
       inject: [ConfigService],
-      useFactory: (config: ConfigService) => {
-        const nodeEnv = config.get<string>('app.nodeEnv') ?? 'development';
-        const provider = config.get<string>('app.ocr.provider') ?? 'tesseract';
-        const visionKey = (
-          config.get<string>('app.ocr.googleVisionApiKey') ?? ''
-        ).trim();
-        if (nodeEnv === 'test' || provider === 'fake') {
-          return new FakeOcrProvider();
-        }
-        if (provider === 'google-vision' && visionKey) {
-          return new GoogleVisionOcrProvider(visionKey);
-        }
-        return new TesseractOcrProvider();
-      },
+      useFactory: (config: ConfigService) => createOcrProvider(config),
     },
+    ProcessOcrJobUseCase,
+    ...(IS_TEST_ENV
+      ? [
+          {
+            provide: OCR_QUEUE_PORT,
+            inject: [ProcessOcrJobUseCase],
+            useFactory: (processOcrJob: ProcessOcrJobUseCase) => {
+              const queue = new FakeOcrQueuePort();
+              queue.setHandler((data, attempt) =>
+                processOcrJob.execute(data, attempt),
+              );
+              queue.autoProcess = true;
+              return queue;
+            },
+          },
+        ]
+      : [
+          { provide: OCR_QUEUE_PORT, useClass: BullMqOcrQueuePort },
+          OcrProcessor,
+        ]),
     ListConversationsUseCase,
     GetConversationUseCase,
     GetDailyUsageUseCase,
