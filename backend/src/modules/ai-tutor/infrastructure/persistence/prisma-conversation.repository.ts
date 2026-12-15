@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { Prisma } from '../../../../generated/prisma-client/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import { AiTutorDomainError } from '../../domain/ai-tutor.errors';
 import { dateToDayKey } from '../../domain/quota-day';
@@ -363,35 +364,39 @@ export class PrismaConversationRepository implements ConversationRepository {
     };
   }
 
+  // Atomic guard (#20): the check and increment happen in one statement
+  // under the row lock, so parallel requests can never push usage past the
+  // limit. No RETURNING row means the cap was already reached.
   private async consumeQuota(
-    tx: Pick<PrismaService, 'usageQuota'>,
+    tx: Prisma.TransactionClient,
     quota: QuotaConsumeInput,
   ): Promise<void> {
-    const existing = await tx.usageQuota.findUnique({
-      where: { userId_day: { userId: quota.userId, day: quota.day } },
-    });
-    const used = existing?.aiQuestionsUsed ?? 0;
     const limit = quota.limit;
-    if (used >= limit) {
+    if (limit < 1) {
       throw new AiTutorDomainError(
         'DAILY_LIMIT',
         dailyLimitMessage(limit, quota.canUpgrade),
       );
     }
 
-    await tx.usageQuota.upsert({
-      where: { userId_day: { userId: quota.userId, day: quota.day } },
-      create: {
-        userId: quota.userId,
-        day: quota.day,
-        aiQuestionsUsed: 1,
-        aiQuestionsLimit: quota.limit,
-      },
-      update: {
-        aiQuestionsUsed: { increment: 1 },
-        aiQuestionsLimit: quota.limit,
-      },
-    });
+    const rows = await tx.$queryRaw<Array<{ ai_questions_used: number }>>`
+      INSERT INTO "usage_quotas"
+        ("user_id", "day", "ai_questions_used", "ai_questions_limit", "updated_at")
+      VALUES
+        (CAST(${quota.userId} AS UUID), CAST(${dateToDayKey(quota.day)} AS DATE), 1, ${limit}, now())
+      ON CONFLICT ("user_id", "day") DO UPDATE
+        SET "ai_questions_used" = "usage_quotas"."ai_questions_used" + 1,
+            "ai_questions_limit" = EXCLUDED."ai_questions_limit",
+            "updated_at" = now()
+      WHERE "usage_quotas"."ai_questions_used" < EXCLUDED."ai_questions_limit"
+      RETURNING "ai_questions_used"
+    `;
+    if (rows.length === 0) {
+      throw new AiTutorDomainError(
+        'DAILY_LIMIT',
+        dailyLimitMessage(limit, quota.canUpgrade),
+      );
+    }
   }
 
   async updateConversation(

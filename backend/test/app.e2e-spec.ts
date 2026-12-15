@@ -1031,6 +1031,73 @@ describe('Novis API (e2e)', () => {
     config.set('app.rag.enabled', originalRag);
   }, 60_000);
 
+  it('never exceeds the daily question quota under parallel messages (#20)', async () => {
+    // Reuses the suite user (no extra register: the suite is near the
+    // register rate limit) and seeds its quota row directly. Later tests
+    // do not send tutor messages as this user, so the spent quota is inert.
+    const conversation = await inject('POST', `${API}/conversations`, {
+      token: accessToken,
+      payload: { subject: 'math' },
+    });
+    expect(conversation.statusCode).toBe(201);
+    const conversationId = (JSON.parse(conversation.payload) as { id: string })
+      .id;
+
+    const prisma = app.get(PrismaService);
+    const todayKey = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Tehran',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+    const day = new Date(`${todayKey}T00:00:00.000Z`);
+    // The suite user may hold a paid entitlement by now; seed relative to
+    // the limit the API actually reports for them.
+    const quotaResponse = await inject('GET', `${API}/conversations/quota`, {
+      token: accessToken,
+    });
+    expect(quotaResponse.statusCode).toBe(200);
+    const limit = (JSON.parse(quotaResponse.payload) as { limit: number })
+      .limit;
+    await prisma.usageQuota.upsert({
+      where: { userId_day: { userId: createdUserId, day } },
+      create: {
+        userId: createdUserId,
+        day,
+        aiQuestionsUsed: limit - 1,
+        aiQuestionsLimit: limit,
+      },
+      update: { aiQuestionsUsed: limit - 1, aiQuestionsLimit: limit },
+    });
+
+    try {
+      const responses = await Promise.all(
+        Array.from({ length: 5 }, () =>
+          inject('POST', `${API}/conversations/${conversationId}/messages`, {
+            token: accessToken,
+            payload: { content: 'سوال هم‌زمان' },
+          }),
+        ),
+      );
+      expect(responses.filter((r) => r.statusCode === 200)).toHaveLength(1);
+      expect(responses.filter((r) => r.statusCode === 429)).toHaveLength(4);
+
+      const row = await prisma.usageQuota.findUnique({
+        where: { userId_day: { userId: createdUserId, day } },
+      });
+      expect(row?.aiQuestionsLimit).toBe(limit);
+      expect(row?.aiQuestionsUsed).toBe(limit);
+      expect(row?.aiQuestionsUsed).toBeLessThanOrEqual(
+        row?.aiQuestionsLimit ?? 0,
+      );
+    } finally {
+      // Restore the shared suite user so later tests can spend quota again.
+      await prisma.usageQuota.deleteMany({
+        where: { userId: createdUserId, day },
+      });
+    }
+  }, 60_000);
+
   it('generates, edits and applies a study plan idempotently', async () => {
     const today = new Intl.DateTimeFormat('en-CA', {
       timeZone: 'Asia/Tehran',
