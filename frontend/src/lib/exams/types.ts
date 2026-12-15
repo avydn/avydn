@@ -201,6 +201,7 @@ export type StudentExamAnalytics = {
   trend: Array<{
     attemptId: string;
     examTitle: string;
+    subject: string;
     date: string;
     score: number;
     maxScore: number;
