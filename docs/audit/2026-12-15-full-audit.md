@@ -56,7 +56,7 @@
 | P3 | کاوِریج خط ۶۲٪ (شاخه ۴۴٪)، تست فرانت‌اند وجود ندارد، e2e یک فایل ۱۶ تستی است | رکورد تست (بخش ز)؛ «تست واحد فرانت‌اند» پیش‌تر در `issues-mapping` به‌عنوان بدهی فنی (#۲۸) ردیابی شده |
 | — | بررسی امنیتی نقطه‌ای **سالم**: ‏`ValidationPipe(whitelist, forbidNonWhitelisted)`، دور زدن UUID فقط dev/test، سندباکس پرداخت در پروداکشن مسدود (با تست)، ردکشن `authorization`/`cookie` در Pino، سکرت هاردکد یا TODO/FIXME در سورس پیدا نشد | گرپ + تست‌های موجود |
 
-هم‌گام‌سازی کوریکولوم (`frontend/src/lib/curriculum/subjects.ts` ↔ `backend/.../subjects.ts`، ۴۰ درس) و وجود فونت PDF فارسی در سورس و خروجی بیلد (`dist/assets/NotoNaskhArabic-Regular.ttf`) **تأیید** شدند.
+هم‌گام‌سازی کوریکولوم (`frontend/src/lib/curriculum/subjects.ts` ↔ `backend/.../subjects.ts`، ۳۹ درس) و وجود فونت PDF فارسی در سورس و خروجی بیلد (`dist/assets/NotoNaskhArabic-Regular.ttf`) **تأیید** شدند.
 
 ## و) بهبودهای اعمال‌شده در این برنچ (`fix/audit-2026-12-15`)
 
