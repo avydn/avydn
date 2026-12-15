@@ -66,13 +66,13 @@ export function Header() {
 
         <nav className="hidden items-center gap-1 md:flex" aria-label="ناوبری اصلی">
           {links.map((link) => (
-            <a
+            <Link
               key={link.href}
               href={link.href}
               className="cursor-pointer rounded-xl px-3.5 py-2 text-sm font-medium text-muted-fg transition-colors duration-200 hover:bg-soft/60 hover:text-foreground"
             >
               {link.label}
-            </a>
+            </Link>
           ))}
         </nav>
 
@@ -123,14 +123,14 @@ export function Header() {
           >
             <nav className="flex flex-col gap-1 p-3" aria-label="منوی موبایل">
               {links.map((link) => (
-                <a
+                <Link
                   key={link.href}
                   href={link.href}
                   className="cursor-pointer rounded-xl px-3 py-3 text-base font-medium text-foreground hover:bg-soft/50"
                   onClick={() => setOpen(false)}
                 >
                   {link.label}
-                </a>
+                </Link>
               ))}
               {signedIn ? (
                 <Link
