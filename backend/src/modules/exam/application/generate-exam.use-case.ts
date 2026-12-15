@@ -18,7 +18,10 @@ import {
 } from '../infrastructure/persistence/question-bank.repository';
 import { ConsumeExamQuotaUseCase } from './consume-exam-quota';
 import { browseAccessFor } from '../domain/question-access';
-import { resolveExamOwner } from './resolve-exam-owner';
+import {
+  assertCanIncludeAnswerKey,
+  resolveExamOwner,
+} from './resolve-exam-owner';
 
 @Injectable()
 export class GenerateExamUseCase {
@@ -35,6 +38,7 @@ export class GenerateExamUseCase {
     input: GenerateExamInput,
   ): Promise<ExamRecord> {
     const valid = validateGenerateExam(input);
+    assertCanIncludeAnswerKey(authUser.role, valid.includeAnswerKey);
     const owner = await resolveExamOwner(
       this.profiles,
       authUser,

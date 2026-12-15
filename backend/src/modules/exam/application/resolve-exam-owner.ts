@@ -99,3 +99,40 @@ export function canSeeAnswerKey(role: AuthUser['role']): boolean {
     role === 'teacher' || role === 'school_admin' || role === 'platform_admin'
   );
 }
+
+/**
+ * Single decision for persisting `includeAnswerKey` (#54): only staff roles
+ * may set it. Learner-created exams must never carry the flag, so a later
+ * PDF export cannot disclose the key pre-submit (#13 policy).
+ */
+export function assertCanIncludeAnswerKey(
+  role: AuthUser['role'],
+  includeAnswerKey: boolean | undefined,
+): void {
+  if (includeAnswerKey && !canSeeAnswerKey(role)) {
+    throw new ExamDomainError(
+      'FORBIDDEN',
+      'قرار دادن کلید پاسخ در آزمون فقط برای کارکنان مجاز است.',
+    );
+  }
+}
+
+/**
+ * Single decision for disclosing the key in a downloaded PDF (#54):
+ * staff requesters always see it; otherwise the persisted flag is honored
+ * only when the exam creator is staff. There is no creator-role snapshot on
+ * the exam, so `creatorRole` is the creator's current role (fail-closed when
+ * unknown) — this also neutralizes legacy learner-set `true` rows.
+ */
+export function shouldShowAnswerKeyInPdf(input: {
+  requesterRole: AuthUser['role'];
+  creatorRole: AuthUser['role'] | null;
+  includeAnswerKey: boolean;
+}): boolean {
+  return (
+    canSeeAnswerKey(input.requesterRole) ||
+    (input.includeAnswerKey &&
+      input.creatorRole != null &&
+      canSeeAnswerKey(input.creatorRole))
+  );
+}
