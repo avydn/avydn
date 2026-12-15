@@ -8,6 +8,7 @@ import {
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { isSwaggerEnabled } from './common/config/swagger-policy';
 import { registerMultipart } from './common/http/register-multipart';
 import { initErrorReporting } from './common/logging/error-report';
 
@@ -61,15 +62,18 @@ async function bootstrap() {
     }),
   );
 
-  const swaggerConfig = new DocumentBuilder()
-    .setTitle('Novis API')
-    .setDescription('Edu Smart / Novis modular monolith API (Scope 1)')
-    .setVersion('0.1.0')
-    .addBearerAuth()
-    .build();
+  // Swagger stays a dev/test aid only; never exposed in production (issue #3).
+  if (isSwaggerEnabled(nodeEnv)) {
+    const swaggerConfig = new DocumentBuilder()
+      .setTitle('Novis API')
+      .setDescription('Edu Smart / Novis modular monolith API (Scope 1)')
+      .setVersion('0.1.0')
+      .addBearerAuth()
+      .build();
 
-  const document = SwaggerModule.createDocument(app, swaggerConfig);
-  SwaggerModule.setup('docs', app, document);
+    const document = SwaggerModule.createDocument(app, swaggerConfig);
+    SwaggerModule.setup('docs', app, document);
+  }
 
   await registerMultipart(app);
 
@@ -77,7 +81,9 @@ async function bootstrap() {
   logger.log(
     `Novis API listening on http://localhost:${port}/${apiPrefix} (${nodeEnv})`,
   );
-  logger.log(`Swagger docs at http://localhost:${port}/docs`);
+  if (isSwaggerEnabled(nodeEnv)) {
+    logger.log(`Swagger docs at http://localhost:${port}/docs`);
+  }
 }
 
 void bootstrap();
