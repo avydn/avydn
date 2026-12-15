@@ -9,8 +9,8 @@
 #   RETENTION_DAYS    local retention (default: 7)
 #   MINIO_BACKUP_BUCKET  Object-storage bucket for off-server backup (default: novis-backups)
 #   MINIO_ENDPOINT       Object-storage endpoint (default: storage:9000)
-#   MINIO_ROOT_USER      MinIO access key
-#   MINIO_ROOT_PASSWORD  MinIO secret key
+#   MINIO_ROOT_USER      Object-storage access key
+#   MINIO_ROOT_PASSWORD  Object-storage secret key
 #   MINIO_USE_SSL        Use HTTPS for MinIO (default: false)
 #   ALERT_EMAIL          Email for failure alerts (optional, requires sendmail)
 #   ALERT_WEBHOOK        Webhook URL for failure alerts (optional)
@@ -95,7 +95,10 @@ log "Local retention applied (keep $RETENTION_DAYS days)"
 # and the default BACKUP_DIR (./backups) is relative.
 # Image digest pinned 2026-12-15 (same pin as compose storage-init).
 BACKUP_DIR_ABS="$(cd "$BACKUP_DIR" && pwd)"
-AWS_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR_ABS}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=storage,minio,localhost,127.0.0.1 -e AWS_ACCESS_KEY_ID=$MINIO_ROOT_USER -e AWS_SECRET_ACCESS_KEY=$MINIO_ROOT_PASSWORD -e AWS_DEFAULT_REGION=us-east-1 amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce"
+export AWS_ACCESS_KEY_ID="$MINIO_ROOT_USER"
+export AWS_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
+export AWS_DEFAULT_REGION=us-east-1
+AWS_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR_ABS}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=storage,minio,localhost,127.0.0.1 -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce"
 # Determine protocol: only use https if MINIO_USE_SSL=true (case-insensitive)
 case "${MINIO_USE_SSL}" in
   [Tt][Rr][Uu][Ee]) MINIO_PROTO="https" ;;

@@ -437,9 +437,9 @@ PDF با PDFKit و فونت `NotoNaskhArabic-Regular.ttf` (asset ماژول anal
 
 ### ۷.۷ Media
 
-**مسئولیت:** ذخیره شیء روی MinIO؛ AI Tutor مستقیم S3 صدا نمی‌زند.
+**مسئولیت:** ذخیره شیء روی RustFS (S3-compatible)؛ AI Tutor مستقیم S3 صدا نمی‌زند.
 
-`MediaFacade`: `putObject`, `getObject`, `getSignedGetUrl` (~۱۵ دقیقه), `deleteObject`. کلاینت داخلی با `MINIO_ENDPOINT` (در Docker: `minio`) و URL مرورگر با `MINIO_PUBLIC_ENDPOINT` (پیش‌فرض `localhost:9000`) و `forcePathStyle: true`. در `test`، `InMemoryObjectStorage`. کلید عکس تکلیف: `homework/{userId}/{conversationId}/{attachmentId}.{ext}`.
+`MediaFacade`: `putObject`, `getObject`, `getSignedGetUrl` (~۱۵ دقیقه), `deleteObject`. کلاینت داخلی با `MINIO_ENDPOINT` (در Docker: `storage`) و URL مرورگر با `MINIO_PUBLIC_ENDPOINT` (پیش‌فرض `localhost:9000`) و `forcePathStyle: true`. در `test`، `InMemoryObjectStorage`. کلید عکس تکلیف: `homework/{userId}/{conversationId}/{attachmentId}.{ext}`.
 
 ---
 
@@ -744,7 +744,7 @@ PaymentStatus:       pending | paid | failed
 ### ۱۰.۶ Redis و MinIO
 
 - Redis: AOF روشن در Compose؛ **کد اپ هنوز وصل نیست**. نشست refresh در Postgres است. مناسب آینده برای rate limit / کش.
-- MinIO: باکت `novis`؛ **MediaModule** آپلود jpeg/png/webp تا ۵ MiB و URL امضاشده برای مرورگر. `MINIO_ENDPOINT` برای اتصال API و `MINIO_PUBLIC_ENDPOINT` برای امضای URL مرورگر (هاست داخلی Docker در مرورگر کار نمی‌کند).
+- RustFS: باکت `novis`؛ **MediaModule** آپلود jpeg/png/webp تا ۵ MiB و URL امضاشده برای مرورگر. `MINIO_ENDPOINT` برای اتصال API و `MINIO_PUBLIC_ENDPOINT` برای امضای URL مرورگر (هاست داخلی Docker در مرورگر کار نمی‌کند).
 
 ---
 
