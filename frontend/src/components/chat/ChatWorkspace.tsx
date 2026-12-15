@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { History } from "lucide-react";
 import { SUBJECTS, getSubjectsForGrade, type SubjectId } from "@/lib/auth/types";
@@ -57,6 +57,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [pending, setPending] = useState(false);
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
+  const ocrPollRef = useRef<AbortController | null>(null);
   const [toolStatus, setToolStatus] = useState<ChatToolStatus | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -139,7 +140,42 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     };
   }, [conversationId, router]);
 
+  // Cancel any background OCR poll on thread change / unmount, mirroring
+  // the thread-load `cancelled` pattern above: no setState after leaving.
+  useEffect(() => {
+    return () => {
+      ocrPollRef.current?.abort();
+      ocrPollRef.current = null;
+    };
+  }, [conversationId]);
+
   const limitReached = Boolean(usage && usage.used >= usage.limit);
+
+  function cancelOcrPoll() {
+    ocrPollRef.current?.abort();
+    ocrPollRef.current = null;
+  }
+
+  /** Background OCR poll (#7 review): updates the notice without ever
+   * blocking the send; superseded polls are aborted first. */
+  function startOcrBackgroundPoll(
+    targetConversationId: string,
+    attachmentId: string,
+  ) {
+    cancelOcrPoll();
+    const controller = new AbortController();
+    ocrPollRef.current = controller;
+    setOcrNotice(ocrStatusLabel("pending"));
+    void pollOcrStatus(() => getOcrStatus(targetConversationId, attachmentId), {
+      signal: controller.signal,
+    })
+      .then((settled) => {
+        if (controller.signal.aborted) return;
+        if (settled?.status === "ok") setOcrNotice(null);
+        else if (settled) setOcrNotice(ocrStatusLabel(settled.status));
+      })
+      .catch(() => undefined);
+  }
 
   async function sendTurn(
     conversationId: string,
@@ -150,18 +186,10 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     if (file) {
       const uploaded = await uploadAttachment(conversationId, file);
       attachmentIds = [uploaded.id];
-      // Async OCR (#7): poll the job status until it settles (bounded);
-      // on timeout/failure we still send — the server continues with the
-      // student's own text and reports pending/failed over the stream.
-      setOcrNotice(ocrStatusLabel("pending"));
-      const settled = await pollOcrStatus(() =>
-        getOcrStatus(conversationId, uploaded.id),
-      );
-      if (settled?.status === "ok") {
-        setOcrNotice(null);
-      } else if (settled) {
-        setOcrNotice(ocrStatusLabel(settled.status));
-      }
+      // Async OCR (#7): never block the send on OCR. The server continues
+      // with the student's text and reports pending/failed over SSE; a
+      // background poll only keeps the notice up to date until it settles.
+      startOcrBackgroundPoll(conversationId, uploaded.id);
     }
 
     setStreamingText("");
@@ -169,8 +197,13 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       { conversationId, content, attachmentIds },
       {
         onOcr: (status, message) => {
-          if (status === "ok") setOcrNotice(null);
-          else setOcrNotice(message || ocrStatusLabel(status));
+          if (status === "ok") {
+            cancelOcrPoll();
+            setOcrNotice(null);
+          } else {
+            if (status === "failed") cancelOcrPoll();
+            setOcrNotice(message || ocrStatusLabel(status));
+          }
         },
         onToken: (text) => {
           setStreamingText((current) => `${current ?? ""}${text}`);
@@ -183,6 +216,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   async function handleStart(payload: ChatComposerPayload) {
     setError(null);
     setErrorCode(null);
+    cancelOcrPoll();
     setOcrNotice(null);
     setToolStatus(null);
     setPending(true);
@@ -228,6 +262,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     if (!conversation) return;
     setError(null);
     setErrorCode(null);
+    cancelOcrPoll();
     setOcrNotice(null);
     setToolStatus(null);
     setPending(true);

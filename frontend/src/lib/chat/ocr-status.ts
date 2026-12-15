@@ -16,15 +16,32 @@ export type PollOcrStatusOptions = {
   maxAttempts?: number;
   delayMs?: number;
   sleep?: (ms: number) => Promise<void>;
+  /** Aborts polling promptly (unmount / thread change / superseded poll). */
+  signal?: AbortSignal;
 };
 
-const defaultSleep = (ms: number) =>
-  new Promise<void>((resolve) => setTimeout(resolve, ms));
+const defaultSleep = (ms: number, signal?: AbortSignal) =>
+  new Promise<void>((resolve) => {
+    if (signal?.aborted) {
+      resolve();
+      return;
+    }
+    const timer = setTimeout(() => {
+      signal?.removeEventListener("abort", onAbort);
+      resolve();
+    }, ms);
+    const onAbort = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
 
 /**
  * Polls the OCR status endpoint until the job settles (ok/failed), the
- * attempt budget runs out, or a fetch fails — in every case the last seen
- * status (or null) is returned so the chat can continue either way.
+ * attempt budget runs out, a fetch fails, or `signal` aborts — in every
+ * case the last seen status (or null) is returned so the chat can
+ * continue either way. Intended for background (non-blocking) use.
  */
 export async function pollOcrStatus(
   fetchStatus: () => Promise<OcrStatusView>,
@@ -33,13 +50,16 @@ export async function pollOcrStatus(
   const maxAttempts = options.maxAttempts ?? 45;
   const delayMs = options.delayMs ?? 1000;
   const sleep = options.sleep ?? defaultSleep;
+  const { signal } = options;
   let last: OcrStatusView | null = null;
   for (let attempt = 0; attempt < maxAttempts; attempt += 1) {
+    if (signal?.aborted) return last;
     try {
       last = await fetchStatus();
     } catch {
       return last;
     }
+    if (signal?.aborted) return last;
     if (last.status === "ok" || last.status === "failed") return last;
     if (attempt < maxAttempts - 1) await sleep(delayMs);
   }

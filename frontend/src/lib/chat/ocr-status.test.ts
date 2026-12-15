@@ -63,6 +63,35 @@ describe("pollOcrStatus", () => {
     expect(fetchStatus).toHaveBeenCalledTimes(3);
   });
 
+  it("does not fetch at all when the signal is already aborted", async () => {
+    const controller = new AbortController();
+    controller.abort();
+    const fetchStatus = vi
+      .fn<() => Promise<OcrStatusView>>()
+      .mockResolvedValue(view("pending"));
+    const result = await pollOcrStatus(fetchStatus, {
+      sleep: noSleep,
+      signal: controller.signal,
+    });
+    expect(result).toBeNull();
+    expect(fetchStatus).not.toHaveBeenCalled();
+  });
+
+  it("stops polling when aborted during the delay between fetches", async () => {
+    const controller = new AbortController();
+    const fetchStatus = vi
+      .fn<() => Promise<OcrStatusView>>()
+      .mockResolvedValue(view("processing"));
+    const result = await pollOcrStatus(fetchStatus, {
+      sleep: async () => {
+        controller.abort();
+      },
+      signal: controller.signal,
+    });
+    expect(result?.status).toBe("processing");
+    expect(fetchStatus).toHaveBeenCalledTimes(1);
+  });
+
   it("returns the last seen status when a fetch fails", async () => {
     const fetchStatus = vi
       .fn<() => Promise<OcrStatusView>>()
