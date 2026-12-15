@@ -112,6 +112,39 @@ describe('Novis API (e2e)', () => {
     expect(body.checks.database).toBe('up');
   });
 
+  // #18: the HNSW index lives only in raw migrations (schema.prisma cannot
+  // declare it) and was once dropped as drift. Guard `migrate deploy`.
+  it('keeps the knowledge_chunks HNSW index after migrate deploy (#18)', async () => {
+    const prisma = app.get(PrismaService);
+    const indexes = await prisma.$queryRaw<
+      Array<{ indexname: string; indexdef: string }>
+    >`
+      SELECT indexname, indexdef FROM pg_indexes
+      WHERE tablename = 'knowledge_chunks'
+        AND indexname = 'knowledge_chunks_embedding_hnsw'
+    `;
+    expect(indexes).toHaveLength(1);
+    expect(indexes[0].indexdef).toContain('USING hnsw');
+    expect(indexes[0].indexdef).toContain('vector_cosine_ops');
+
+    // Planner proof for the core RAG shape (ORDER BY <=> ... LIMIT).
+    // enable_seqscan=off (transaction-local) keeps this deterministic on
+    // the tiny CI table, where cost alone might pick a sort over the index.
+    const vector = `[1${',0'.repeat(1535)}]`;
+    const plan = await prisma.$transaction(async (tx) => {
+      await tx.$executeRaw`SET LOCAL enable_seqscan = off`;
+      const rows = await tx.$queryRaw<Array<{ 'QUERY PLAN': string }>>`
+        EXPLAIN SELECT c.id FROM knowledge_chunks c
+        WHERE c.embedding IS NOT NULL
+        ORDER BY c.embedding <=> ${vector}::vector
+        LIMIT 5
+      `;
+      return rows.map((row) => row['QUERY PLAN']).join('\n');
+    });
+    expect(plan).toContain('knowledge_chunks_embedding_hnsw');
+    expect(plan).not.toMatch(/Seq Scan on knowledge_chunks/);
+  });
+
   it('rejects unauthenticated profile access', async () => {
     const response = await inject('GET', `${API}/me`);
     expect(response.statusCode).toBe(401);
