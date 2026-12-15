@@ -40,6 +40,7 @@ enum MessageRole {
 
 enum OcrStatus {
   pending
+  processing
   ok
   failed
 }
@@ -201,7 +202,15 @@ model MessageAttachment {
   sizeBytes      Int       @map("size_bytes")
   ocrText        String?   @map("ocr_text")
   ocrStatus      OcrStatus @default(pending) @map("ocr_status")
+  // Async OCR job bookkeeping (#7): BullMQ jobId equals the attachment id;
+  // attempts/errorCode are sanitized codes only, never file contents.
+  ocrAttempts    Int       @default(0) @map("ocr_attempts")
+  ocrErrorCode   String?   @map("ocr_error_code")
+  ocrJobId       String?   @unique @map("ocr_job_id")
+  ocrStartedAt   DateTime? @map("ocr_started_at")
+  ocrFinishedAt  DateTime? @map("ocr_finished_at")
   createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
 
   conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
   message      Message?     @relation(fields: [messageId], references: [id], onDelete: SetNull)

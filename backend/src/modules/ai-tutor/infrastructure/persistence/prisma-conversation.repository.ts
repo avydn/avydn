@@ -33,6 +33,11 @@ type AttachmentRow = {
   sizeBytes: number;
   ocrText: string | null;
   ocrStatus: OcrStatus;
+  ocrAttempts: number;
+  ocrErrorCode: string | null;
+  ocrJobId: string | null;
+  ocrStartedAt: Date | null;
+  ocrFinishedAt: Date | null;
   createdAt: Date;
 };
 
@@ -268,6 +273,19 @@ export class PrismaConversationRepository implements ConversationRepository {
       data: {
         ocrText: input.ocrText,
         ocrStatus: input.ocrStatus,
+        ...(input.ocrAttempts !== undefined
+          ? { ocrAttempts: input.ocrAttempts }
+          : {}),
+        ...(input.ocrErrorCode !== undefined
+          ? { ocrErrorCode: input.ocrErrorCode }
+          : {}),
+        ...(input.ocrJobId !== undefined ? { ocrJobId: input.ocrJobId } : {}),
+        ...(input.ocrStartedAt !== undefined
+          ? { ocrStartedAt: input.ocrStartedAt }
+          : {}),
+        ...(input.ocrFinishedAt !== undefined
+          ? { ocrFinishedAt: input.ocrFinishedAt }
+          : {}),
       },
     });
     return this.mapAttachment(row);
@@ -462,6 +480,11 @@ export class PrismaConversationRepository implements ConversationRepository {
       sizeBytes: row.sizeBytes,
       ocrText: row.ocrText,
       ocrStatus: row.ocrStatus,
+      ocrAttempts: row.ocrAttempts,
+      ocrErrorCode: row.ocrErrorCode,
+      ocrJobId: row.ocrJobId,
+      ocrStartedAt: row.ocrStartedAt,
+      ocrFinishedAt: row.ocrFinishedAt,
       createdAt: row.createdAt,
     };
   }

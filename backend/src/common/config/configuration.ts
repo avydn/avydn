@@ -42,6 +42,9 @@ export default registerAs('app', () => ({
       process.env.OCR_PROVIDER ??
       (process.env.NODE_ENV === 'test' ? 'fake' : 'tesseract'),
     googleVisionApiKey: process.env.GOOGLE_VISION_API_KEY ?? '',
+    // Async OCR queue (#7): bounded BullMQ retries with exponential backoff.
+    maxAttempts: Number(process.env.OCR_MAX_ATTEMPTS ?? 3),
+    backoffMs: Number(process.env.OCR_BACKOFF_MS ?? 1000),
   },
   jwt: {
     accessSecret: process.env.JWT_ACCESS_SECRET,

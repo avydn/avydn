@@ -320,6 +320,70 @@ describe('AiTutorController (http)', () => {
     expect(streamed.payload).toContain('اول دو طرف');
   });
 
+  it('exposes async OCR status for the owner only', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { subject: 'math' },
+    });
+    const conversation = JSON.parse(created.payload) as { id: string };
+    const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xd9]);
+    const boundary = '----ocrstatus';
+    const payload = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="hw.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+      ),
+      jpeg,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+    const uploaded = await app.inject({
+      method: 'POST',
+      url: `/conversations/${conversation.id}/attachments`,
+      headers: {
+        authorization: STUDENT_HEADER,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload,
+    });
+    expect(uploaded.statusCode).toBe(201);
+    const attachment = JSON.parse(uploaded.payload) as {
+      id: string;
+      ocrStatus: string;
+    };
+    expect(attachment.ocrStatus).toBe('pending');
+
+    const status = await app.inject({
+      method: 'GET',
+      url: `/conversations/${conversation.id}/attachments/${attachment.id}/ocr-status`,
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(status.statusCode).toBe(200);
+    expect(JSON.parse(status.payload)).toMatchObject({
+      attachmentId: attachment.id,
+      conversationId: conversation.id,
+      status: 'pending',
+      attempts: 0,
+      errorCode: null,
+    });
+
+    const other = await app.inject({
+      method: 'GET',
+      url: `/conversations/${conversation.id}/attachments/${attachment.id}/ocr-status`,
+      headers: {
+        authorization: 'Bearer 44444444-4444-4444-4444-444444444444:student',
+      },
+    });
+    expect(other.statusCode).toBe(404);
+
+    const parent = await app.inject({
+      method: 'GET',
+      url: `/conversations/${conversation.id}/attachments/${attachment.id}/ocr-status`,
+      headers: { authorization: PARENT_HEADER },
+    });
+    expect(parent.statusCode).toBe(403);
+  });
+
   it('rejects a non-image homework upload', async () => {
     const created = await app.inject({
       method: 'POST',

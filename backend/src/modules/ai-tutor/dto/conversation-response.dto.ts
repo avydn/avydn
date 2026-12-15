@@ -13,8 +13,14 @@ export class MessageAttachmentResponseDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   signedUrl!: string | null;
 
-  @ApiProperty({ enum: ['pending', 'ok', 'failed'] })
+  @ApiProperty({ enum: ['pending', 'processing', 'ok', 'failed'] })
   ocrStatus!: string;
+
+  @ApiProperty()
+  ocrAttempts!: number;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  ocrErrorCode!: string | null;
 }
 
 export class ChatMessageResponseDto {
@@ -118,4 +124,39 @@ export class UploadedAttachmentResponseDto {
 
   @ApiProperty()
   signedUrl!: string;
+
+  @ApiProperty({ enum: ['pending', 'processing', 'ok', 'failed'] })
+  ocrStatus!: string;
+
+  @ApiProperty()
+  ocrAttempts!: number;
+}
+
+export class OcrStatusResponseDto {
+  @ApiProperty()
+  attachmentId!: string;
+
+  @ApiProperty()
+  conversationId!: string;
+
+  @ApiProperty({ enum: ['pending', 'processing', 'ok', 'failed'] })
+  status!: string;
+
+  @ApiProperty()
+  attempts!: number;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  errorCode!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  jobId!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  startedAt!: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  finishedAt!: string | null;
+
+  @ApiProperty()
+  createdAt!: string;
 }

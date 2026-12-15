@@ -26,6 +26,10 @@ import {
   type OcrProvider,
 } from '../infrastructure/ocr/ocr.provider';
 import {
+  OCR_QUEUE_PORT,
+  type OcrQueuePort,
+} from '../infrastructure/ocr/ocr-queue';
+import {
   CONVERSATION_REPOSITORY,
   assertQuotaAvailable,
   type ConversationRecord,
@@ -39,6 +43,8 @@ import { assertStudent } from './student-access';
 const MAX_MESSAGE_LENGTH = 8000;
 const OCR_FAILED_MESSAGE =
   'متن عکس خوانده نشد. اگر می‌توانی صورت مسئله را بنویس؛ گفتگو ادامه دارد.';
+const OCR_PENDING_MESSAGE =
+  'متن عکس هنوز در صف خواندن است؛ پاسخ بر اساس توضیحات تو ادامه پیدا می‌کند.';
 
 const TUTOR_ERROR_CODES: AiTutorErrorCode[] = [
   'UNAUTHORIZED',
@@ -62,7 +68,10 @@ export type SendMessageInput = {
 };
 
 export type TutorStreamEvent =
-  | { event: 'ocr'; data: { status: 'ok' | 'failed'; message: string } }
+  | {
+      event: 'ocr';
+      data: { status: 'ok' | 'failed' | 'pending'; message: string };
+    }
   | { event: 'tool'; data: { name: string; status: 'start' | 'done' } }
   | { event: 'citations'; data: { items: Citation[] } }
   | { event: 'token'; data: { text: string } }
@@ -84,6 +93,9 @@ export class SendMessageUseCase {
     @Optional() private readonly agent?: AgentRunner,
     @Optional() @Inject(TUTOR_TOOLS) private readonly tools?: AgentTool[],
     @Optional() private readonly config?: ConfigService,
+    @Optional()
+    @Inject(OCR_QUEUE_PORT)
+    private readonly ocrQueue?: OcrQueuePort,
   ) {}
 
   async execute(
@@ -157,6 +169,7 @@ export class SendMessageUseCase {
     assertQuotaAvailable({ ...usage, limit }, canUpgrade);
 
     const recognized = await this.recognizeAttachments(
+      authUser.id,
       attachments,
       options.emit,
     );
@@ -344,6 +357,7 @@ export class SendMessageUseCase {
   }
 
   private async recognizeAttachments(
+    userId: string,
     attachments: MessageAttachmentRecord[],
     emit: (event: TutorStreamEvent) => void | Promise<void>,
   ): Promise<MessageAttachmentRecord[]> {
@@ -357,6 +371,37 @@ export class SendMessageUseCase {
         });
         continue;
       }
+      if (attachment.ocrStatus === 'failed') {
+        next.push(attachment);
+        await emit({
+          event: 'ocr',
+          data: { status: 'failed', message: OCR_FAILED_MESSAGE },
+        });
+        continue;
+      }
+      // Async OCR (#7): pending/processing attachments are NOT waited on
+      // here. Re-enqueue (deduped by job id; recovers jobs lost while Redis
+      // was down at upload) and continue with the student's own text.
+      if (this.ocrQueue) {
+        try {
+          await this.ocrQueue.enqueue({
+            attachmentId: attachment.id,
+            conversationId: attachment.conversationId,
+            userId,
+          });
+        } catch {
+          // Queue unavailable: the row stays pending for a later retry.
+        }
+        next.push(attachment);
+        await emit({
+          event: 'ocr',
+          data: { status: 'pending', message: OCR_PENDING_MESSAGE },
+        });
+        continue;
+      }
+      // No queue wired (direct unit-test instantiation only; the module
+      // always provides BullMQ or the test fake): keep the legacy inline
+      // recognition so those callers keep their previous behavior.
       try {
         const bytes = await this.media.getObject(attachment.objectKey);
         const result = await this.ocr.recognize({

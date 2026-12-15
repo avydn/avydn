@@ -27,6 +27,7 @@ import {
 } from './send-message.use-case';
 import {
   UploadAttachmentUseCase,
+  type OcrStatusView,
   type UploadedAttachment,
 } from './upload-attachment.use-case';
 
@@ -146,6 +147,18 @@ export class AiTutorFacade {
       conversationId,
       ...file,
     });
+  }
+
+  ocrStatus(
+    authUser: AuthUser,
+    conversationId: string,
+    attachmentId: string,
+  ): Promise<OcrStatusView> {
+    return this.uploadAttachment.getOcrStatus(
+      authUser,
+      conversationId,
+      attachmentId,
+    );
   }
 
   remove(authUser: AuthUser, id: string): Promise<void> {
