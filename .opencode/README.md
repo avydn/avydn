@@ -3,7 +3,7 @@
 ## Project recap
 
 NestJS modular monolith (`backend/`: identity, profile, media, billing,
-ai-tutor, analytics, workspace, exam, health, mail; Fastify; Prisma 7 +
+ai-tutor, analytics, workspace, exam, knowledge, messaging, health, mail; Fastify; Prisma 7 +
 Postgres pgvector) + Next.js 16 app (`frontend/`: `lib/`, `stores/`,
 `app/`) behind `nginx/` as the only public port. No root workspace.
 Launch-gate issues (epic #4) run in number order; manual-verification /
@@ -22,14 +22,14 @@ agent prompts only add role-specific deltas.
 | `novis-orchestrator` | primary (default) | opencode-go/muse-spark-1.3-contributor | plan, decompose, dispatch, conflict resolution, final gate |
 | `novis-backend` | subagent | opencode-go/muse-spark-1.3-contributor | `backend/**`, `prisma/**` |
 | `novis-frontend` | subagent | opencode-go/muse-spark-1.3-contributor | `frontend/**` |
-| `novis-explorer` | subagent, read-only | opencode-go/beam-free | recon, `file:line` findings |
+| `novis-explorer` | subagent, read-only | opencode-go/beam-contributor | recon, `file:line` findings |
 | `novis-reviewer` | subagent, read-only | opencode-go/muse-spark-1.3-contributor | standards + security gate |
-| `novis-ops` | subagent, read-only | opencode-go/beam-free | CI-parity verification |
-| `novis-deploy` | subagent, no edits | opencode-go/beam-free | staging deploy on server (backup-first), handoff print on local |
+| `novis-ops` | subagent, read-only | opencode-go/beam-contributor | CI-parity verification |
+| `novis-deploy` | subagent, no edits | opencode-go/beam-contributor | staging deploy on server (backup-first), handoff print on local |
 
 Model rationale: strong model (Spark) where reasoning matters
 (decomposition, NestJS/Next.js implementation, security review); fast
-model (Bunny) where work is mechanical (scouting, running lint/test/
+model (beam-contributor) where work is mechanical (scouting, running lint/test/
 build). `subagent_depth: 1` prevents nested spawning. Directory-scoped
 edit permissions give each implementer exactly one tree, so parallel
 subagents cannot clobber each other; the curriculum pair
@@ -62,14 +62,15 @@ open questions) — never full file dumps.
 ## Files
 
 - `opencode.json` — default model `opencode-go/muse-spark-1.3-contributor`,
-  `small_model: opencode-go/beam-free`, `default_agent: novis-orchestrator`,
+  `small_model: opencode-go/beam-contributor`, `default_agent: novis-orchestrator`,
   `instructions: [AGENTS.md]`, safe bash baseline (`ask` default, allowlist for
   lint/test/build/prisma/compose, `rm -rf` denied).
 - Model policy (owner decision, 2026-10-27): every request runs on one of
-  `opencode-go/muse-spark-1.3-contributor`, `opencode-go/beam-free`, or (last
+  `opencode-go/muse-spark-1.3-contributor`, `opencode-go/beam-contributor`, or (last
   resort, e.g. both unavailable) `opencode-go/deepseek-v4.1-flash`. Heavy/editing
   roles (orchestrator, backend, frontend, reviewer) → muse-spark; light roles
-  (explorer, ops, deploy) and `small_model` → beam-free. IDs are verified against
+  (explorer, ops, deploy) and `small_model` → beam-contributor (2026-12-15 audit:
+  `beam-free` was removed from the live catalog). IDs are verified against
   the live model catalog — never use the retired `opencode/muse-spark-1.3-contributor-free`
   or `opencode/space-bunny-free`.
 - `.opencode/agents/novis-*.md` — role prompts with scoped permissions.

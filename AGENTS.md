@@ -2,11 +2,11 @@
 
 NestJS modular monolith (`backend/`) + Next.js app (`frontend/`) behind `nginx/` as the only public port. No root workspace; each package has its own `package-lock.json`.
 
-GitHub issues (#4 epic) are the work-order source of truth. **Only technical / implementation work is tracked there.** On 2026-10-06 the owner deleted every manual-verification / human-test issue (#5–#12, #21 — the `ops-verify` label): do not recreate them, and do not wait on them as acceptance criteria. Open items run in number order; do not start the next early unless the issue marks it parallel-safe ("قابل موازی"), do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues. Issue numbers are the only valid handle now — the old `item N = issue N+4` mapping is dead, so refer to issues directly.
+GitHub issues (#4 epic) are the work-order source of truth. ⚠️ Verified 2026-12-15: live remote `avydn/avydn` had **zero** issues — epic #4 and items #13–#28 belong to predecessor `mohammad-fazeli/novis`; confirm the tracker home before acting on a number. **Only technical / implementation work is tracked there.** On 2026-10-06 the owner deleted every manual-verification / human-test issue (#5–#12, #21 — the `ops-verify` label): do not recreate them, and do not wait on them as acceptance criteria. Open items run in number order; do not start the next early unless the issue marks it parallel-safe ("قابل موازی"), do not rebuild "done" sections, and do not build the explicitly out-of-scope list (teacher plans, `schools`/`classrooms`, SMS/push, microservices, etc.). Former `TASK.md` was removed 2026-10-01; its content lives in the issues. Issue numbers are the only valid handle now — the old `item N = issue N+4` mapping is dead, so refer to issues directly.
 
 ## Layout
 
-- `backend/src/main.ts` (Fastify, `trustProxy:true`) → `app.module.ts`: `identity profile media billing ai-tutor analytics workspace exam health mail`.
+- `backend/src/main.ts` (Fastify, `trustProxy:true`) → `app.module.ts`: `identity profile media billing ai-tutor analytics workspace exam knowledge messaging health mail` (+ `PrismaModule`).
 - `backend/prisma/schema.prisma`; generated client at `backend/src/generated/prisma-client` (`moduleFormat: cjs`, gitignored + eslint-ignored). Never edit generated output.
 - `frontend/src/lib/{api,auth,curriculum,dashboard,chat,billing,exams,tasks}` + `stores/` (Zustand) + `app/`. Curriculum is duplicated: `frontend/src/lib/curriculum` and `backend/src/modules/ai-tutor/domain/subjects.ts` — keep in sync.
 - `nginx/default.conf`: `/health`, `/ready`, `/docs*`, `/api/` → `api:3001` (do not strip `/api/v1`); `/novis/` → MinIO path-style signed URLs; `/` → `web:3000`. SSE needs buffering off / long timeouts.
@@ -64,7 +64,7 @@ docker compose -f docker-compose.yml config --quiet
 docker compose -f docker-compose.dev.yml config --quiet
 docker compose -f backend/docker-compose.yml config --quiet
 ```
-CI on GitHub Actions is being restored (job parity: backend, frontend, integration, docker — all required). `.gitlab-ci.yml` + `ops/ci/README.md` are kept as reference until the Actions workflow lands.
+GitHub Actions workflow `.github/workflows/ci.yml` mirrors `.gitlab-ci.yml` job-for-job (backend, frontend, integration, docker — all required; enable them as required status checks in branch protection). `.gitlab-ci.yml` + `ops/ci/README.md` remain as reference for the former self-hosted GitLab runner.
 
 ## API / auth conventions
 

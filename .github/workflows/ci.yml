@@ -1,0 +1,218 @@
+# Novis CI — GitHub Actions.
+#
+# Mirrors `.gitlab-ci.yml` job-for-job (backend / frontend / integration /
+# docker). The GitLab file stays as the reference for the former self-hosted
+# runner; production stays OUT of CI on purpose: it needs human
+# `CONFIRM_PROD=yes` per deploy (AGENTS.md), same as the `novis-staging` skill.
+# All values below are fake/test-only; the pipeline needs no secret variables.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  TZ: Asia/Tehran
+
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      NODE_ENV: test
+      PORT: '3001'
+      API_PREFIX: api/v1
+      CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+      DATABASE_URL: postgresql://novis:novis@127.0.0.1:5432/novis?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+      REDIS_URL: redis://localhost:6379
+      MINIO_ENDPOINT: localhost
+      MINIO_API_PORT: '9000'
+      MINIO_BUCKET: novis
+      MINIO_ROOT_USER: novisminio
+      MINIO_ROOT_PASSWORD: ci_minio_secret
+      MINIO_USE_SSL: 'false'
+      OCR_PROVIDER: fake
+      GOOGLE_VISION_API_KEY: ''
+      JWT_ACCESS_SECRET: ci-access-secret-16
+      JWT_REFRESH_SECRET: ci-refresh-secret-16
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+      LLM_API_KEY: ''
+      LLM_BASE_URL: https://api.openai.com/v1
+      LLM_MODEL: gpt-4o-mini
+      LLM_TIMEOUT_MS: '60000'
+      PAYMENT_PROVIDER: fake
+      ZARINPAL_MERCHANT_ID: ''
+      ZARINPAL_SANDBOX: 'true'
+      API_PUBLIC_URL: http://localhost:3001
+      APP_PUBLIC_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      # AGENTS.md invariant: the Persian PDF font must exist in source AND build output.
+      - run: test -f src/modules/analytics/assets/NotoNaskhArabic-Regular.ttf
+      - run: npx prisma validate
+      - run: npx prisma generate
+      - run: npm run lint:check
+      - run: npm run test:ci
+      - run: npm run build
+      - run: test -f dist/modules/analytics/assets/NotoNaskhArabic-Regular.ttf
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: backend-coverage
+          path: backend/coverage/
+          retention-days: 7
+
+  frontend:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    env:
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_API_STREAM_URL: /api/v1
+      API_PROXY_TARGET: http://localhost:3001
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: backend
+    services:
+      postgres:
+        image: pgvector/pgvector:pg16
+        env:
+          POSTGRES_USER: novis
+          POSTGRES_PASSWORD: novis
+          POSTGRES_DB: novis
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U novis -d novis"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      NODE_ENV: test
+      PORT: '3001'
+      API_PREFIX: api/v1
+      CORS_ORIGIN: http://localhost:3000,http://127.0.0.1:3000
+      DATABASE_URL: postgresql://novis:novis@127.0.0.1:5432/novis?schema=public
+      REDIS_HOST: localhost
+      REDIS_PORT: '6379'
+      REDIS_URL: redis://localhost:6379
+      MINIO_ENDPOINT: localhost
+      MINIO_API_PORT: '9000'
+      MINIO_BUCKET: novis
+      MINIO_ROOT_USER: novisminio
+      MINIO_ROOT_PASSWORD: ci_minio_secret
+      MINIO_USE_SSL: 'false'
+      OCR_PROVIDER: fake
+      GOOGLE_VISION_API_KEY: ''
+      JWT_ACCESS_SECRET: ci-access-secret-16
+      JWT_REFRESH_SECRET: ci-refresh-secret-16
+      JWT_ACCESS_TTL: 15m
+      JWT_REFRESH_TTL: 7d
+      LLM_API_KEY: ''
+      LLM_BASE_URL: https://api.openai.com/v1
+      LLM_MODEL: gpt-4o-mini
+      LLM_TIMEOUT_MS: '60000'
+      PAYMENT_PROVIDER: fake
+      ZARINPAL_MERCHANT_ID: ''
+      ZARINPAL_SANDBOX: 'true'
+      API_PUBLIC_URL: http://localhost:3001
+      APP_PUBLIC_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npx prisma generate
+      - run: npx prisma migrate deploy
+      - run: npx prisma migrate status
+      - run: npm run test:e2e -- --runInBand --forceExit
+
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      NEXT_PUBLIC_API_URL: /api/v1
+      NEXT_PUBLIC_API_STREAM_URL: /api/v1
+      API_PROXY_TARGET: http://api:3001
+    steps:
+      - uses: actions/checkout@v4
+      - uses: docker/setup-buildx-action@v3
+      # Compose parity gate (AGENTS.md): all three compose files must parse.
+      - run: docker compose -f docker-compose.yml config --quiet
+      - run: docker compose -f docker-compose.dev.yml config --quiet
+      - run: docker compose -f backend/docker-compose.yml config --quiet
+      # Upstream names (api/web/minio) only exist on the Compose network, so map
+      # them to loopback to let `nginx -t` parse the real gateway config.
+      - name: Validate nginx config
+        run: |
+          docker run --rm -i \
+            --entrypoint sh \
+            --add-host=api:127.0.0.1 \
+            --add-host=web:127.0.0.1 \
+            --add-host=minio:127.0.0.1 \
+            nginx:1.27-alpine \
+            -c 'cat > /etc/nginx/conf.d/default.conf && nginx -t' \
+            < nginx/default.conf
+      - name: Build API image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: backend/Dockerfile
+          tags: novis-api:ci
+          load: true
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+      - name: Build web image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: frontend/Dockerfile
+          tags: novis-web:ci
+          load: true
+          build-args: |
+            NEXT_PUBLIC_API_URL=${{ env.NEXT_PUBLIC_API_URL }}
+            NEXT_PUBLIC_API_STREAM_URL=${{ env.NEXT_PUBLIC_API_STREAM_URL }}
+            API_PROXY_TARGET=${{ env.API_PROXY_TARGET }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max

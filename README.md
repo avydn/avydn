@@ -8,7 +8,7 @@
 
 - ثبت‌نام و ورود دانش‌آموز و والد با ایمیل و گذرواژه
 - صدور access token و refresh token، نوسازی نشست، خروج و ابطال refresh token
-- درخواست بازیابی گذرواژه در سطح MVP (بدون ارسال ایمیل)
+- درخواست بازیابی گذرواژه و تأیید ایمیل با توکن یک‌بارمصرف و ارسال ایمیل تراکنشی (درایور کنسول در توسعه، SMTP در پروداکشن)
 - احراز هویت Bearer JWT برای مسیرهای محافظت‌شده
 - مشاهده و ویرایش پروفایل کاربر و تکمیل فرایند آغاز به‌کار دانش‌آموز
 - ثبت پایه، رشته، دروس، شماره تلفن و کد دعوت دانش‌آموز
@@ -37,10 +37,15 @@
 | حوزه | مسیرهای اصلی |
 |---|---|
 | سلامت | `GET /health`، `GET /ready` |
-| احراز هویت | `POST /api/v1/auth/register`، `/login`، `/refresh`، `/logout`، `/password/reset` |
-| پروفایل | `GET/PATCH /api/v1/me`، `GET /api/v1/me/children` |
-| معلم هوشمند | `GET/POST /api/v1/conversations`، `GET /api/v1/conversations/quota`، `GET/DELETE /api/v1/conversations/:id`، `POST /api/v1/conversations/:id/messages` |
-| تحلیل و گزارش | `GET /api/v1/dashboard/student`، `GET /api/v1/dashboard/parent/:studentId`، `GET /api/v1/reports/weekly/:studentId` |
+| احراز هویت | `POST /api/v1/auth/register`، `/login`، `/refresh`، `/logout`، `/password/reset`، `/password/reset/confirm`، `/email/verify`، `/email/resend` |
+| پروفایل | `GET/PATCH /api/v1/me`، `GET /api/v1/me/children`، `PATCH /api/v1/me/study-target` |
+| پرداخت | `GET /api/v1/billing/plans`، `POST /api/v1/billing/checkout`، `GET /api/v1/billing/subscription`، `/quota`، `/receipt`، `GET /api/v1/billing/callback/zarinpal`، `POST /api/v1/billing/webhooks/zarinpal` (سندباکس فقط غیرپروداکشن) |
+| معلم هوشمند | `GET/POST /api/v1/conversations`، `GET /api/v1/conversations/quota`، `GET/PATCH/DELETE /api/v1/conversations/:id`، `POST /api/v1/conversations/:id/messages`، `POST /api/v1/conversations/:id/attachments`، `GET /api/v1/conversations/:id/export` |
+| دانش (RAG) | `POST /api/v1/knowledge/documents`، `/documents/text`، `GET /api/v1/knowledge/documents`، `GET/DELETE /api/v1/knowledge/documents/:id`، `POST /api/v1/knowledge/documents/:id/reindex`، `POST /api/v1/knowledge/search` |
+| آزمون و بانک سؤال | `GET/POST /api/v1/exams`، `POST /api/v1/exams/generate`، `GET /api/v1/exams/quota`، `GET/PATCH/DELETE /api/v1/exams/:id`، `GET /api/v1/exams/:id/pdf`، تلاش‌ها (`POST /exams/:id/attempts`، ذخیره خودکار، `submit`، `result`، `analysis`، `analytics`) و `CRUD /api/v1/question-bank` |
+| مطالعه، وظایف و برنامه | `GET/POST /api/v1/tasks`، `GET /api/v1/tasks/calendar`، `GET/PATCH/DELETE /api/v1/tasks/:id`، `POST/GET/PATCH/DELETE /api/v1/study/sessions`، `GET /api/v1/study/stats`، `POST /api/v1/study/plans/generate`، `GET/PATCH/DELETE /api/v1/study/plans/:id`، `POST /api/v1/study/plans/:id/apply` |
+| پیام‌رسانی | `GET/POST /api/v1/messaging/threads`، `GET /api/v1/messaging/threads/:id`، `GET/POST /api/v1/messaging/threads/:id/messages`، `POST /api/v1/messaging/threads/:id/read` |
+| تحلیل و گزارش | `GET /api/v1/dashboard/student`، `GET /api/v1/dashboard/parent/:studentId`، `/student/estimate`، `/desktop`، `GET/PUT /api/v1/dashboard/prefs`، `GET /api/v1/reports/weekly/:studentId`، `GET /api/v1/reports/report-card/:studentId` (+ `pdf`) |
 
 بیشتر مسیرهای پروفایل، معلم هوشمند، تحلیل و گزارش به هدر `Authorization: Bearer <access-jwt>` نیاز دارند.
 
@@ -80,9 +85,10 @@ docker compose up --build
 
 ## CI/CD
 
-مخزن روی GitHub میزبانی می‌شود. ورک‌فلو GitHub Actions در حال بازگردانی است
-(برابری جاب‌ها: `backend`، `frontend`، `docker` و `integration`)؛ تا آن زمان
-`.gitlab-ci.yml` و `ops/ci/README.md` فقط مرجع شکل پایپلاین‌اند و اجرا نمی‌شوند.
+مخزن روی GitHub میزبانی می‌شود. ورک‌فلو GitHub Actions (`.github/workflows/ci.yml`)
+جاب‌های `backend`، `frontend`، `docker` و `integration` را عیناً از `.gitlab-ci.yml`
+بازتاب می‌دهد؛ فایل GitLab و `ops/ci/README.md` مرجع رانر خودمیزبان سابق‌اند.
+برای سخت‌گیری، همین چهار جاب را در branch protection به‌عنوان required check فعال کنید.
 استقرار استیجینگ با همان ترتیب backup → up → migrate → seed → بررسی سلامت،
 از چک‌اوت سرور با `sh ops/staging/deploy.sh` انجام می‌شود. استقرار پروداکشن
 خودکار نیست. جزئیات: `ops/staging/README.md`.
