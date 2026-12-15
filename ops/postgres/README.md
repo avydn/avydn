@@ -2,14 +2,14 @@
 
 ## Overview
 
-Automated daily backups with off-server storage (MinIO), validated dumps, and
+Automated daily backups with off-server storage (object storage), validated dumps, and
 repeatable restore verification on a throwaway database.
 
 ## Components
 
 | File | Purpose |
 |------|---------|
-| `backup.sh` | Create dump → validate → local retention → upload to MinIO |
+| `backup.sh` | Create dump → validate → local retention → upload to object storage |
 | `restore.sh` | Restore to production DB (`CONFIRM_RESTORE=yes`) or verify on throwaway DB (`--verify`) |
 | `ops/systemd/novis-backup.service` | systemd service (runs `backup.sh`) |
 | `ops/systemd/novis-backup.timer` | systemd timer (daily 02:00 server local time, persistent) |
@@ -44,7 +44,7 @@ a missed run (e.g., server down at 02:00) executes on next boot.
 **Environment for the service** (sourced from `/srv/novis-staging/.env.staging`):
 
 - `POSTGRES_USER`, `POSTGRES_DB`, `POSTGRES_PASSWORD` — DB credentials
-- `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_ENDPOINT` — MinIO credentials
+- `MINIO_ROOT_USER`, `MINIO_ROOT_PASSWORD`, `MINIO_ENDPOINT` — object storage credentials
 - `MINIO_BACKUP_BUCKET` — off-server bucket (default: `novis-backups`)
 - `RETENTION_DAYS` — local retention (default: `7`)
 - `BACKUP_DIR` — overridden by service to `/var/backups/novis` (persistent, outside git)
@@ -66,15 +66,15 @@ The same env vars apply; `BACKUP_DIR` defaults to `./backups` in the checkout.
 `RETENTION_DAYS` (default `7`) prunes `novis-*.dump` files older than N days
 from `BACKUP_DIR`. It must be a non-negative integer — any other value fails
 the backup loudly (with `ALERT_EMAIL`/`ALERT_WEBHOOK` notification) instead of
-silently changing pruning semantics. MinIO lifecycle is managed separately (bucket versioning or
+silently changing pruning semantics. object storage lifecycle is managed separately (bucket versioning or
 ILM policy recommended).
 
-## Off-server backup (MinIO)
+## Off-server backup (object storage)
 
 - Bucket: `MINIO_BACKUP_BUCKET` (default `novis-backups`)
-- **Private by default**: `mc anonymous set none` enforced on every upload
-- No public access; only MinIO credentials can read
-- Upload uses `mc cp` (streaming, no local temp copy beyond the dump itself)
+- **Private by default**: buckets are created private; a best-effort private ACL is re-asserted on every upload
+- No public access; only object storage credentials can read
+- Upload uses aws-cli `s3 cp` from a digest-pinned container on the compose network
 
 ## Restore
 
@@ -110,7 +110,7 @@ Use this in CI or as a periodic cron to prove backups are restorable.
 `novis-YYYYMMDD-HHMMSS.dump` (e.g., `novis-20260115-020000.dump`)
 
 - Local: `BACKUP_DIR/novis-<stamp>.dump` (default `./backups/`, systemd uses `/var/backups/novis/`)
-- MinIO: `MINIO_BACKUP_BUCKET/novis-<stamp>.dump`
+- object storage: `MINIO_BACKUP_BUCKET/novis-<stamp>.dump`
 
 ## Adding a new environment (production)
 
@@ -124,16 +124,16 @@ Use this in CI or as a periodic cron to prove backups are restorable.
 
 - No secrets in git: `.env.staging` / `.env` are gitignored
 - Backup files never committed (gitignore `backups/` and `/var/backups/novis/`)
-- MinIO bucket is private; no public download links
+- object storage bucket is private; no public download links
 - `restore.sh` refuses production target without explicit confirmation
-- PII in dumps: treat backup files as sensitive data (encryption at rest in MinIO recommended)
+- PII in dumps: treat backup files as sensitive data (encryption at rest in object storage recommended)
 
 ## Troubleshooting
 
 | Symptom | Check |
 |---------|-------|
 | `pg_dump` fails | `docker compose logs postgres`, check DB connectivity |
-| `mc cp` fails | `mc alias list`, verify MinIO creds and network |
+| upload fails | verify storage credentials and endpoint, and that the `novis_default` network exists |
 | Timer not firing | `systemctl status novis-backup.timer`, `journalctl -u novis-backup.service` |
 | Verify fails | Run manually with `--verify`, check table counts in throwaway DB |
 | Restore fails | Ensure no active connections to target DB; `pg_restore --clean` needs exclusive access |

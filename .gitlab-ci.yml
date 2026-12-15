@@ -187,7 +187,7 @@ docker:
     - docker compose -f docker-compose.yml config --quiet
     - docker compose -f docker-compose.dev.yml config --quiet
     - docker compose -f backend/docker-compose.yml config --quiet
-    # Upstream names (api/web/minio) only exist on the Compose network, so map
+    # Upstream names (api/web/storage) only exist on the Compose network, so map
     # them to loopback to let `nginx -t` parse the real gateway config.
     # Config is piped in (not volume-mounted) because this job talks to a dind
     # daemon that cannot see the job container's filesystem.
@@ -196,7 +196,7 @@ docker:
         --entrypoint sh \
         --add-host=api:127.0.0.1 \
         --add-host=web:127.0.0.1 \
-        --add-host=minio:127.0.0.1 \
+        --add-host=storage:127.0.0.1 \
         nginx:1.27-alpine \
         -c 'cat > /etc/nginx/conf.d/default.conf && nginx -t' \
         < nginx/default.conf

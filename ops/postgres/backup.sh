@@ -7,8 +7,8 @@
 # Env:
 #   BACKUP_DIR        local backup directory (default: ./backups, systemd overrides to /var/backups/novis)
 #   RETENTION_DAYS    local retention (default: 7)
-#   MINIO_BACKUP_BUCKET  MinIO bucket for off-server backup (default: novis-backups)
-#   MINIO_ENDPOINT       MinIO endpoint (default: minio:9000)
+#   MINIO_BACKUP_BUCKET  Object-storage bucket for off-server backup (default: novis-backups)
+#   MINIO_ENDPOINT       Object-storage endpoint (default: storage:9000)
 #   MINIO_ROOT_USER      MinIO access key
 #   MINIO_ROOT_PASSWORD  MinIO secret key
 #   MINIO_USE_SSL        Use HTTPS for MinIO (default: false)
@@ -21,9 +21,9 @@ RETENTION_DAYS="${RETENTION_DAYS:-7}"
 POSTGRES_USER_VAL="${POSTGRES_USER:-novis}"
 POSTGRES_DB_VAL="${POSTGRES_DB:-novis}"
 
-# MinIO off-server backup config
+# Off-server object-storage backup config
 MINIO_BACKUP_BUCKET="${MINIO_BACKUP_BUCKET:-novis-backups}"
-MINIO_ENDPOINT="${MINIO_ENDPOINT:-minio:9000}"
+MINIO_ENDPOINT="${MINIO_ENDPOINT:-storage:9000}"
 MINIO_ROOT_USER="${MINIO_ROOT_USER:-novisminio}"
 MINIO_ROOT_PASSWORD="${MINIO_ROOT_PASSWORD:-novis_minio_secret}"
 MINIO_USE_SSL="${MINIO_USE_SSL:-false}"
@@ -87,37 +87,37 @@ log "Backup validated: $(ls -lh "$OUT" | awk '{print $5}')"
 find "$BACKUP_DIR" -maxdepth 1 -name 'novis-*.dump' -mtime +"$RETENTION_DAYS" -delete
 log "Local retention applied (keep $RETENTION_DAYS days)"
 
-# --- 4. Off-server backup to MinIO ---
-# Run mc from a container on the Docker network since minio:9000 is not exposed on host.
-# Mount BACKUP_DIR so mc can read the dump file.
+# --- 4. Off-server backup to object storage (S3-compatible) ---
+# Run aws-cli from a container on the Docker network since storage:9000 is not exposed on host.
+# Mount BACKUP_DIR so aws-cli can read the dump file.
 # Unset proxy vars (uppercase) to bypass host proxy for internal Docker network.
 # Resolve to an absolute path: `docker run -v` rejects relative host paths,
 # and the default BACKUP_DIR (./backups) is relative.
+# Image digest pinned 2026-12-15 (same pin as compose storage-init).
 BACKUP_DIR_ABS="$(cd "$BACKUP_DIR" && pwd)"
-MC_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR_ABS}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=minio,localhost,127.0.0.1 minio/mc"
+AWS_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR_ABS}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=storage,minio,localhost,127.0.0.1 -e AWS_ACCESS_KEY_ID=$MINIO_ROOT_USER -e AWS_SECRET_ACCESS_KEY=$MINIO_ROOT_PASSWORD -e AWS_DEFAULT_REGION=us-east-1 amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce"
 # Determine protocol: only use https if MINIO_USE_SSL=true (case-insensitive)
 case "${MINIO_USE_SSL}" in
   [Tt][Rr][Uu][Ee]) MINIO_PROTO="https" ;;
   *) MINIO_PROTO="http" ;;
 esac
-log "Uploading to MinIO bucket: $MINIO_BACKUP_BUCKET"
-# Configure mc alias (idempotent)
-$MC_CMD alias set novis-minio "${MINIO_PROTO}://$MINIO_ENDPOINT" \
-  "$MINIO_ROOT_USER" "$MINIO_ROOT_PASSWORD" >/dev/null 2>&1 \
-  || fail "mc alias set failed"
+ENDPOINT_URL="${MINIO_PROTO}://$MINIO_ENDPOINT"
+log "Uploading to object-storage bucket: $MINIO_BACKUP_BUCKET"
 
-# Ensure bucket exists (private, no public access)
-$MC_CMD mb --ignore-existing "novis-minio/$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 \
-  || fail "mc mb failed"
+# Ensure bucket exists (created private by default; idempotent)
+if ! $AWS_CMD --endpoint-url "$ENDPOINT_URL" s3api head-bucket --bucket "$MINIO_BACKUP_BUCKET" >/dev/null 2>&1; then
+  $AWS_CMD --endpoint-url "$ENDPOINT_URL" s3 mb "s3://$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 \
+    || fail "bucket creation failed"
+fi
 
-# Remove any public policy if accidentally set
-$MC_CMD anonymous set none "novis-minio/$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 || true
+# Remove any public ACL if accidentally set (best-effort; storage may not support ACLs)
+$AWS_CMD --endpoint-url "$ENDPOINT_URL" s3api put-bucket-acl --bucket "$MINIO_BACKUP_BUCKET" --acl private >/dev/null 2>&1 || true
 
-# Upload with retention (MinIO governs its own lifecycle; we keep local retention only)
-$MC_CMD cp "/backup/novis-$STAMP.dump" "novis-minio/$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
-  || fail "mc cp to MinIO failed"
+# Upload with retention (storage governs its own lifecycle; we keep local retention only)
+$AWS_CMD --endpoint-url "$ENDPOINT_URL" s3 cp "/backup/novis-$STAMP.dump" "s3://$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
+  || fail "upload to object storage failed"
 
-log "Uploaded to MinIO: $MINIO_BACKUP_BUCKET/novis-$STAMP.dump"
+log "Uploaded to object storage: $MINIO_BACKUP_BUCKET/novis-$STAMP.dump"
 
 # --- 5. Output result ---
 ls -l "$OUT"

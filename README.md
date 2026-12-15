@@ -51,7 +51,7 @@
 
 ## Docker (development)
 
-وب، API، PostgreSQL، Redis و MinIO داخل Docker اجرا می‌شوند. Nginx تنها پورت منتشرشده روی میزبان است و فرانت‌اند و بک‌اند با watch به‌روز می‌شوند.
+وب، API، PostgreSQL، Redis و RustFS (ذخیره‌ساز اشیای S3-compatible) داخل Docker اجرا می‌شوند. Nginx تنها پورت منتشرشده روی میزبان است و فرانت‌اند و بک‌اند با watch به‌روز می‌شوند.
 
 ```bash
 cp .env.dev.example .env.dev
@@ -64,7 +64,7 @@ docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
 | http://localhost/api/v1/... | API |
 | http://localhost/docs | Swagger |
 | http://localhost/health | سلامت API |
-| http://localhost/novis/... | فایل‌های MinIO |
+| http://localhost/novis/... | فایل‌های ذخیره‌شده (RustFS) |
 
 اگر `HTTP_PORT` را در `.env.dev` عوض کردید، `CORS_ORIGIN`، `API_PUBLIC_URL`، `APP_PUBLIC_URL` و `MINIO_PUBLIC_PORT` را هم با همان پورت هم‌خوان کنید.
 
@@ -72,11 +72,11 @@ docker compose --env-file .env.dev -f docker-compose.dev.yml up --build
 
 ## Docker (production)
 
-وب، API، PostgreSQL، Redis و MinIO را با هم اجرا می‌کند. Nginx تنها ورودی عمومی است:
+وب، API، PostgreSQL، Redis و RustFS را با هم اجرا می‌کند. Nginx تنها ورودی عمومی است:
 
 - `http://localhost/` برای فرانت‌اند
 - `http://localhost/api/v1/...` برای بک‌اند
-- پورت‌های داخلی API، وب، PostgreSQL، Redis و MinIO روی میزبان منتشر نمی‌شوند.
+- پورت‌های داخلی API، وب، PostgreSQL، Redis و RustFS روی میزبان منتشر نمی‌شوند.
 
 ```bash
 cp .env.example .env

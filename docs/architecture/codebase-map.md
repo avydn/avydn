@@ -12,7 +12,7 @@ Evidence-backed module index. Commands, gates, and conventions live in the root 
 | `common/logging` | Pino, error reporting, redaction | `error-report.ts` | `pino-transport.spec.ts`, `error-report.spec.ts` |
 | `modules/identity` | register/login/refresh/logout, password reset, email verify | `application/`, `dto/`, `infrastructure/` | `testing/` + `*.spec.ts` |
 | `modules/profile` | user profile, student onboarding, invite codes, parent-child link, weekly study target | `application/`, `dto/` | `testing/` + `*.spec.ts` |
-| `modules/media` | uploads, MinIO signed URLs | `application/`, `infrastructure/` | `testing/` + `*.spec.ts` |
+| `modules/media` | uploads, RustFS (S3) signed URLs | `application/`, `infrastructure/` | `testing/` + `*.spec.ts` |
 | `modules/billing` | Zarinpal checkout/callback/webhook, fake gateway (non-prod only), plans | `application/`, `domain/`, `dto/` | `testing/` + `*.spec.ts` |
 | `modules/ai-tutor` | conversations (list/search/rename/archive/export), Socratic tutoring with tool-calling agent, quotas, OCR, SSE `tool`/`citations` events | `application/agent/{agent-runner,tutor-tools}.ts`, `application/{send-message,list-conversations,update-conversation}.use-case.ts`, `infrastructure/llm/`, `domain/{subjects,prompt-policy,conversation-title}.ts` | `testing/` + `*.spec.ts` |
 | `modules/knowledge` | document ingestion (PDF/text), chunking, OpenAI-compatible/fake embeddings, pgvector retrieval + citations, admin CRUD/reindex/search | `application/`, `domain/chunking.ts`, `infrastructure/{embedding,extract,persistence}/`, `testing/` | `*.spec.ts` (chunking, ingest, search) |
@@ -42,7 +42,7 @@ Unit specs: co-located `*.spec.ts` under `backend/src` (rootDir `src`) across al
 
 ## Gateway — `nginx/default.conf`
 
-Single public listener: `/health`, `/ready`, `/docs*`, `/api/` (prefix preserved) → `api:3001`; `/novis/` → MinIO path-style; `/` → `web:3000`. SSE needs buffering off + long timeouts.
+Single public listener: `/health`, `/ready`, `/docs*`, `/api/` (prefix preserved) → `api:3001`; `/novis/` → RustFS path-style; `/` → `web:3000`. SSE needs buffering off + long timeouts.
 
 ## Sources of truth (do not duplicate)
 
