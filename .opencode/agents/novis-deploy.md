@@ -1,7 +1,7 @@
 ---
 description: Staging deploy executor. Owns no code trees; runs backup-first compose deploys and public-URL health gates on the server. Use only after reviewer APPROVE + ops green.
 mode: subagent
-model: opencode-go/beam-free
+model: opencode-go/beam-contributor
 steps: 25
 permission:
   edit: deny

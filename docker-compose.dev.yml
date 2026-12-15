@@ -36,6 +36,8 @@ services:
       timeout: 5s
       retries: 10
 
+  # AUDIT 2026-12-15: upstream minio/minio + minio/mc images return 404 on Docker Hub
+  # (see docs/audit/2026-12-15-full-audit.md). Fresh pulls fail until replacements are pinned.
   minio:
     image: minio/minio:latest
     restart: unless-stopped

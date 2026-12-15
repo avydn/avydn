@@ -1,5 +1,9 @@
 # Issue tracker move: GitHub → GitLab → GitHub
 
+> 2026-12-15 (full audit, `docs/audit/2026-12-15-full-audit.md`): the live git remote is
+> `github.com:avydn/avydn`. The `mohammad-fazeli/novis` references below are historical;
+> verify issue numbers against the live repo before acting on them.
+
 > 2026-10-13: the repository moved BACK to GitHub
 > (`github.com:mohammad-fazeli/novis`, issues #4 epic + #13–#28). The table
 > below is now history — GitHub numbers are the valid handles again, and
