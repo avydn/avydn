@@ -21,7 +21,7 @@ Novis امروز یک **مونولیت ماژولار (Modular Monolith)** اس�
 | دیتابیس | PostgreSQL ۱۶ (ایمیج `pgvector/pgvector:pg16`) + Prisma ۷ |
 | احراز هویت | JWT access (۱۵ دقیقه) + JWT refresh (۷ روز) |
 | هوش مصنوعی | Provider سازگار با OpenAI Chat Completions |
-| استقرار محلی | Docker Compose برای Postgres / Redis / MinIO؛ API و وب روی میزبان یا کانتینر |
+| استقرار محلی | Docker Compose برای Postgres / Redis / RustFS؛ API و وب روی میزبان یا کانتینر |
 
 نقش‌های فعال محصول در اسکوپ ۱: **دانش‌آموز** و **ولی**. نقش‌های `teacher`، `school_admin` و `platform_admin` در اسکیما وجود دارند ولی مسیر محصولی ندارند.
 
@@ -64,7 +64,7 @@ flowchart TB
   PG[(PostgreSQL 16)]
   LLM["LLM سازگار با OpenAI<br/>مثلاً GapGPT / OpenAI"]
   RD[(Redis 7 — آماده‌سازی)]
-  MN[(MinIO — باکت novis)]
+  MN[(RustFS — باکت novis)]
 
   S --> WEB
   P --> WEB
@@ -81,7 +81,7 @@ flowchart TB
   Backend -.-> RD
 ```
 
-مرورگر هرگز مستقیم به Postgres یا LLM وصل نمی‌شود. JSON روزمره از طریق بازنویسی Next به Nest می‌رود؛ استریم چت با `fetch` به origin API (`NEXT_PUBLIC_API_STREAM_URL`) می‌زند تا rewrite توکن‌ها را بافر نکند. عکس تکلیف از URL امضاشدهٔ MinIO خوانده می‌شود.
+مرورگر هرگز مستقیم به Postgres یا LLM وصل نمی‌شود. JSON روزمره از طریق بازنویسی Next به Nest می‌رود؛ استریم چت با `fetch` به origin API (`NEXT_PUBLIC_API_STREAM_URL`) می‌زند تا rewrite توکن‌ها را بافر نکند. عکس تکلیف از URL امضاشدهٔ RustFS خوانده می‌شود.
 
 ---
 
@@ -112,7 +112,7 @@ flowchart TB
 | PostgreSQL ۱۶ + pgvector | **در حال استفاده** — منبع حقیقت |
 | Prisma ۷ + `@prisma/adapter-pg` | **در حال استفاده** — migration در `backend/prisma/migrations` |
 | Redis ۷ | کانتینر و env آماده؛ **کد اپ هنوز به Redis وصل نیست** |
-| MinIO | باکت `novis`؛ **MediaModule** با URL امضاشده و آپلود jpeg/png/webp تا ۵ MiB |
+| RustFS | باکت `novis`؛ **MediaModule** با URL امضاشده و آپلود jpeg/png/webp تا ۵ MiB |
 | BullMQ / ioredis | در `package.json` هستند؛ **worker / صف در src نیست** (OCR هم‌زمان در HTTP) |
 | Refresh session | **PostgreSQL** `refresh_sessions` — چرخش jti، خانواده نشست، grace ۱۰ ثانیه؛ Redis هنوز به اپ وصل نیست |
 
@@ -228,7 +228,7 @@ flowchart TB
 | Swagger | ۳۰۰۱ `/docs` |
 | Postgres | ۵۴۳۲ |
 | Redis | ۶۳۷۹ |
-| MinIO API / Console | ۹۰۰۰ / ۹۰۰۱ |
+| RustFS API / Console | ۹۰۰۰ / ۹۰۰۱ |
 
 ---
 
@@ -270,7 +270,7 @@ flowchart TB
   UC --> REPO["Repository interface"]
   REPO --> PRISMA[Prisma adapter]
   PRISMA --> DB[(PostgreSQL)]
-  UC --> EXT[LLM / OCR / MinIO / درگاه پرداخت / PDFKit]
+  UC --> EXT[LLM / OCR / RustFS / درگاه پرداخت / PDFKit]
 ```
 
 ---
@@ -306,7 +306,7 @@ flowchart TB
   RTS --> PG[(PostgreSQL refresh_sessions)]
   A --> LLM[OpenAiCompatibleLlmProvider]
   A --> OCR[OcrProvider]
-  M --> S3[MinIO S3]
+  M --> S3[RustFS S3]
   B --> PAY[PaymentGateway]
 ```
 
@@ -735,13 +735,13 @@ PaymentStatus:       pending | paid | failed
 |---|---|
 | Identity | می‌نویسد `users` و `refresh_sessions` (+ ایجاد پوسته student/parent هنگام register) |
 | Profile | `users` (نام/تلفن/اعلان)، `students`, `parents`, `parent_student_links` |
-| Media | هیچ جدول — اشیاء در MinIO؛ متادیتا در `message_attachments` |
+| Media | هیچ جدول — اشیاء در RustFS؛ متادیتا در `message_attachments` |
 | Billing | `subscriptions`, `payments` |
 | AI Tutor | `conversations`, `messages`, `message_attachments`, `usage_quotas` |
 | Analytics | هیچ — فقط خواندن از طریق Facade |
 | Health | `SELECT 1` |
 
-### ۱۰.۶ Redis و MinIO
+### ۱۰.۶ Redis و RustFS
 
 - Redis: AOF روشن در Compose؛ **کد اپ هنوز وصل نیست**. نشست refresh در Postgres است. مناسب آینده برای rate limit / کش.
 - RustFS: باکت `novis`؛ **MediaModule** آپلود jpeg/png/webp تا ۵ MiB و URL امضاشده برای مرورگر. `MINIO_ENDPOINT` برای اتصال API و `MINIO_PUBLIC_ENDPOINT` برای امضای URL مرورگر (هاست داخلی Docker در مرورگر کار نمی‌کند).
@@ -967,7 +967,7 @@ GitHub Actions روی PR و `main`: lint و build هر دو سمت؛ تست وا
 | AI Tutor + سهمیه از پلن | پیاده شده؛ رایگان ۱۰ / پلن دانش‌آموز ۵۰؛ استریم SSE |
 | داشبورد + PDF | پیاده شده از سیگنال چت |
 | Redis session / quota cache | فقط کانتینر |
-| MinIO آپلود | پیاده شده — MediaModule + پیوست گفتگو |
+| RustFS آپلود | پیاده شده — MediaModule + پیوست گفتگو |
 | BullMQ گزارش/OCR | وابستگی نصب شده، بدون worker (OCR در همان HTTP) |
 | Billing / ZarinPal | پیاده شده؛ درگاه `fake` در توسعه |
 | OTP SMS / Kavenegar | نیست |
@@ -990,7 +990,7 @@ GitHub Actions روی PR و `main`: lint و build هر دو سمت؛ تست وا
 | ۲ | نشست روی Redis | بیش از یک اینستنس API |
 | ۳ | `notification-service` | SMS/Push واقعی |
 | ۴ | `billing-service` | اشتراک و درگاه |
-| ۵ | Media + MinIO | آپلود تکلیف |
+| ۵ | Media + RustFS | آپلود تکلیف |
 
 تا آن زمان یک فرآیند Nest، یک Postgres، و Facade به‌جای شبکه داخلی کافی است.
 
@@ -1000,7 +1000,7 @@ GitHub Actions روی PR و `main`: lint و build هر دو سمت؛ تست وا
 
 1. **یک زبان (TypeScript)** برای وب و API.
 2. **Modular Monolith** با Facade؛ Analytics خواننده خالص است.
-3. **Postgres تنها منبع حقیقت** برای هویت، خانواده، گفتگو، پیوست، سهمیه و اشتراک؛ باینری عکس در MinIO.
+3. **Postgres تنها منبع حقیقت** برای هویت، خانواده، گفتگو، پیوست، سهمیه و اشتراک؛ باینری عکس در RustFS.
 4. **امتیاز پیشرفت = تابع مشارکت در معلم هوشمند** تا وقتی آزمون جدا وجود ندارد.
 5. **روز تقویمی تهران** برای سهمیه و نمودار هفتگی.
 6. **LLM پشت interface** تا تعویض base URL/مدل بدون تغییر دامنه ممکن باشد.
@@ -1058,4 +1058,4 @@ GitHub Actions روی PR و `main`: lint و build هر دو سمت؛ تست وا
 - PDF کارنامه از همان فونت NotoNaskhArabic-Regular.ttf و RTL helper هفتگی استفاده میکند.
 
 ---
-**نگهداری این سند:** با هر ماژول جدید، جدول جدید، یا اتصال واقعی Redis/MinIO/Billing همین فایل را به‌روز کنید تا از سند پیشنهاد (`edusmart-backend-architecture.md`) جدا و قابل اتکا بماند.
+**نگهداری این سند:** با هر ماژول جدید، جدول جدید، یا اتصال واقعی Redis/RustFS/Billing همین فایل را به‌روز کنید تا از سند پیشنهاد (`edusmart-backend-architecture.md`) جدا و قابل اتکا بماند.
