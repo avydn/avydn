@@ -37,6 +37,15 @@ import { GetQuotaEntitlementUseCase } from './application/get-quota-entitlement.
 import { GetSubscriptionUseCase } from './application/get-subscription.use-case';
 import { ListPlansUseCase } from './application/list-plans.use-case';
 import { StartCheckoutUseCase } from './application/start-checkout.use-case';
+import {
+  ListMyRefundRequestsUseCase,
+  ListRefundRequestsForAdminUseCase,
+} from './application/list-refund-requests.use-cases';
+import { RequestRefundUseCase } from './application/request-refund.use-case';
+import {
+  ApproveRefundUseCase,
+  RejectRefundUseCase,
+} from './application/review-refund.use-cases';
 import { BillingSandboxController } from './billing-sandbox.controller';
 import { BillingWebhookController } from './billing-webhook.controller';
 import { BillingController } from './billing.controller';
@@ -144,6 +153,11 @@ describe('BillingController (http)', () => {
         CompletePaymentUseCase,
         CompleteSandboxPaymentUseCase,
         SendExpiryRemindersUseCase,
+        RequestRefundUseCase,
+        ListMyRefundRequestsUseCase,
+        ListRefundRequestsForAdminUseCase,
+        ApproveRefundUseCase,
+        RejectRefundUseCase,
         BillingFacade,
         { provide: MAILER, useClass: InMemoryMailer },
       ],
@@ -420,6 +434,11 @@ describe('BillingController (http)', () => {
         CompletePaymentUseCase,
         CompleteSandboxPaymentUseCase,
         SendExpiryRemindersUseCase,
+        RequestRefundUseCase,
+        ListMyRefundRequestsUseCase,
+        ListRefundRequestsForAdminUseCase,
+        ApproveRefundUseCase,
+        RejectRefundUseCase,
         BillingFacade,
         { provide: MAILER, useClass: InMemoryMailer },
       ],
@@ -441,6 +460,95 @@ describe('BillingController (http)', () => {
       payload: { paymentId: '11111111-1111-1111-1111-111111111111' },
     });
     expect(response.statusCode).toBe(404);
+  });
+
+  it('runs the refund flow over HTTP: request, admin approve, quota revoked', async () => {
+    const ADMIN_HEADER =
+      'Bearer 99999999-9999-9999-9999-999999999999:platform_admin';
+    const checkout = await app.inject({
+      method: 'POST',
+      url: '/billing/checkout',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { planCode: 'student_monthly', acceptedTerms: true },
+    });
+    const { paymentId } = JSON.parse(checkout.payload) as { paymentId: string };
+    await app.inject({
+      method: 'POST',
+      url: '/billing/sandbox/complete',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { paymentId },
+    });
+
+    // Non-payer cannot request a refund for this payment.
+    const forbidden = await app.inject({
+      method: 'POST',
+      url: '/billing/refunds',
+      headers: {
+        authorization: 'Bearer 44444444-4444-4444-4444-444444444444:student',
+      },
+      payload: { paymentId },
+    });
+    expect(forbidden.statusCode).toBe(403);
+
+    const requested = await app.inject({
+      method: 'POST',
+      url: '/billing/refunds',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { paymentId, reason: 'test' },
+    });
+    expect(requested.statusCode).toBe(201);
+    const refundBody = JSON.parse(requested.payload) as {
+      id: string;
+      status: string;
+      amountToman: number;
+    };
+    expect(refundBody).toMatchObject({
+      status: 'pending_review',
+      amountToman: 700_000,
+    });
+
+    // Student is not allowed to review (support = platform_admin).
+    const notAdmin = await app.inject({
+      method: 'GET',
+      url: '/billing/admin/refunds',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(notAdmin.statusCode).toBe(403);
+
+    const approved = await app.inject({
+      method: 'POST',
+      url: `/billing/admin/refunds/${refundBody.id}/approve`,
+      headers: { authorization: ADMIN_HEADER },
+    });
+    expect(approved.statusCode).toBe(201);
+    expect(JSON.parse(approved.payload)).toMatchObject({
+      status: 'refunded',
+    });
+    expect(
+      (JSON.parse(approved.payload) as { gatewayRefundRef: string | null })
+        .gatewayRefundRef,
+    ).toBeTruthy();
+
+    const mine = await app.inject({
+      method: 'GET',
+      url: '/billing/refunds',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(mine.statusCode).toBe(200);
+    expect(JSON.parse(mine.payload)).toEqual([
+      expect.objectContaining({ id: refundBody.id, status: 'refunded' }),
+    ]);
+
+    // Canceled subscription no longer grants the paid quota.
+    const subscription = await app.inject({
+      method: 'GET',
+      url: '/billing/subscription',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(JSON.parse(subscription.payload)).toMatchObject({
+      status: 'expired',
+      dailyQuestionLimit: 10,
+    });
   });
 
   it('rejects parent checkout without a linked child', async () => {

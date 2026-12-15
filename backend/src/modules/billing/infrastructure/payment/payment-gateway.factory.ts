@@ -9,6 +9,8 @@ export type PaymentGatewayConfig = {
   sandbox: boolean;
   apiPublicUrl: string;
   apiPrefix: string;
+  /** ZarinPal personal access token for refunds; optional (see gateway). */
+  accessToken?: string;
 };
 
 export function createPaymentGateway(
@@ -22,11 +24,11 @@ export function createPaymentGateway(
         'Production requires PAYMENT_PROVIDER=zarinpal and ZARINPAL_MERCHANT_ID',
       );
     }
-    return new ZarinpalGateway(merchantId, config.sandbox);
+    return new ZarinpalGateway(merchantId, config.sandbox, config.accessToken);
   }
 
   if (config.provider === 'zarinpal' && merchantId.length > 0) {
-    return new ZarinpalGateway(merchantId, config.sandbox);
+    return new ZarinpalGateway(merchantId, config.sandbox, config.accessToken);
   }
 
   return new FakePaymentGateway(config.apiPublicUrl, config.apiPrefix);

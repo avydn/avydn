@@ -23,6 +23,19 @@ export type VerifyGatewayPaymentResult = {
   raw: unknown;
 };
 
+export type RefundGatewayPaymentInput = {
+  /** Original payment authority (ZarinPal refund refunds the whole authority). */
+  authority: string;
+  amountRial: number;
+  /** Novis refund-request idempotency key, forwarded for traceability. */
+  idempotencyKey: string;
+};
+
+export type RefundGatewayPaymentResult = {
+  gatewayRefundRef: string;
+  raw: unknown;
+};
+
 export interface PaymentGateway {
   readonly providerName: string;
   createPayment(
@@ -31,4 +44,7 @@ export interface PaymentGateway {
   verifyPayment(
     input: VerifyGatewayPaymentInput,
   ): Promise<VerifyGatewayPaymentResult>;
+  refundPayment(
+    input: RefundGatewayPaymentInput,
+  ): Promise<RefundGatewayPaymentResult>;
 }

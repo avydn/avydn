@@ -117,6 +117,50 @@ export class BillingReceiptResponseDto {
   receipt!: PaymentReceiptResponseDto | null;
 }
 
+export const REFUND_REQUEST_STATUSES = [
+  'pending_review',
+  'approved',
+  'rejected',
+  'processing',
+  'refunded',
+  'failed',
+] as const;
+
+export class RefundRequestResponseDto {
+  @ApiProperty()
+  id!: string;
+
+  @ApiProperty()
+  paymentId!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  subscriptionId!: string | null;
+
+  @ApiProperty()
+  amountToman!: number;
+
+  @ApiPropertyOptional({ nullable: true })
+  reason!: string | null;
+
+  @ApiProperty({ enum: REFUND_REQUEST_STATUSES })
+  status!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  reviewReason!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  reviewedAt!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  gatewayRefundRef!: string | null;
+
+  @ApiProperty()
+  createdAt!: string;
+
+  @ApiProperty()
+  updatedAt!: string;
+}
+
 export class PaymentCompleteResponseDto {
   @ApiProperty()
   ok!: boolean;

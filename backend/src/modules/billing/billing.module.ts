@@ -11,6 +11,15 @@ import { GetLatestReceiptUseCase } from './application/get-latest-receipt.use-ca
 import { GetQuotaEntitlementUseCase } from './application/get-quota-entitlement.use-case';
 import { GetSubscriptionUseCase } from './application/get-subscription.use-case';
 import { ListPlansUseCase } from './application/list-plans.use-case';
+import {
+  ListMyRefundRequestsUseCase,
+  ListRefundRequestsForAdminUseCase,
+} from './application/list-refund-requests.use-cases';
+import { RequestRefundUseCase } from './application/request-refund.use-case';
+import {
+  ApproveRefundUseCase,
+  RejectRefundUseCase,
+} from './application/review-refund.use-cases';
 import { SendExpiryRemindersUseCase } from './application/send-expiry-reminders.use-case';
 import { StartCheckoutUseCase } from './application/start-checkout.use-case';
 import { billingHttpControllers } from './billing-http.controllers';
@@ -38,6 +47,9 @@ import { createPaymentGateway } from './infrastructure/payment/payment-gateway.f
         const merchantId = (
           config.get<string>('app.billing.zarinpal.merchantId') ?? ''
         ).trim();
+        const accessToken = (
+          config.get<string>('app.billing.zarinpal.accessToken') ?? ''
+        ).trim();
         const sandbox =
           config.get<boolean>('app.billing.zarinpal.sandbox') ??
           nodeEnv !== 'production';
@@ -53,6 +65,7 @@ import { createPaymentGateway } from './infrastructure/payment/payment-gateway.f
           sandbox,
           apiPublicUrl,
           apiPrefix,
+          accessToken,
         });
       },
     },
@@ -65,6 +78,11 @@ import { createPaymentGateway } from './infrastructure/payment/payment-gateway.f
     CompletePaymentUseCase,
     CompleteSandboxPaymentUseCase,
     SendExpiryRemindersUseCase,
+    RequestRefundUseCase,
+    ListMyRefundRequestsUseCase,
+    ListRefundRequestsForAdminUseCase,
+    ApproveRefundUseCase,
+    RejectRefundUseCase,
     ExpiryReminderWorker,
     BillingFacade,
   ],

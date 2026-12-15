@@ -1,7 +1,14 @@
 export const BILLING_REPOSITORY = Symbol('BILLING_REPOSITORY');
 
 export type SubscriptionStatus = 'active' | 'canceled' | 'expired' | 'pending';
-export type PaymentStatus = 'pending' | 'paid' | 'failed';
+export type PaymentStatus = 'pending' | 'paid' | 'failed' | 'refunded';
+export type RefundRequestStatus =
+  | 'pending_review'
+  | 'approved'
+  | 'rejected'
+  | 'processing'
+  | 'refunded'
+  | 'failed';
 
 export type SubscriptionRecord = {
   id: string;
@@ -58,6 +65,39 @@ export type CompletePaidPaymentResult = {
   subscription: SubscriptionRecord;
 };
 
+export type RefundRequestRecord = {
+  id: string;
+  paymentId: string;
+  subscriptionId: string | null;
+  requestedByUserId: string;
+  amountToman: number;
+  reason: string | null;
+  status: RefundRequestStatus;
+  reviewedByUserId: string | null;
+  reviewedAt: Date | null;
+  reviewReason: string | null;
+  gatewayRefundRef: string | null;
+  idempotencyKey: string;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+export type CreateRefundRequestInput = {
+  id: string;
+  paymentId: string;
+  subscriptionId: string | null;
+  requestedByUserId: string;
+  amountToman: number;
+  reason: string | null;
+  idempotencyKey: string;
+};
+
+export type CompleteRefundInput = {
+  refundRequestId: string;
+  gatewayRefundRef: string;
+  now: Date;
+};
+
 export interface BillingRepository {
   createPayment(input: CreatePaymentInput): Promise<PaymentRecord>;
   findPaymentById(id: string): Promise<PaymentRecord | null>;
@@ -83,4 +123,52 @@ export interface BillingRepository {
     until: Date,
   ): Promise<SubscriptionRecord[]>;
   markExpiryReminderSent(subscriptionId: string, endsAt: Date): Promise<void>;
+  // --- Refunds (#6) ---
+  createRefundRequest(
+    input: CreateRefundRequestInput,
+  ): Promise<RefundRequestRecord>;
+  findRefundRequestById(id: string): Promise<RefundRequestRecord | null>;
+  findRefundRequestByIdempotencyKey(
+    key: string,
+  ): Promise<RefundRequestRecord | null>;
+  /** Active = pending_review/approved/processing/refunded (blocks duplicates). */
+  findActiveRefundRequestForPayment(
+    paymentId: string,
+  ): Promise<RefundRequestRecord | null>;
+  listRefundRequestsForPayer(
+    payerUserId: string,
+  ): Promise<RefundRequestRecord[]>;
+  listRefundRequests(): Promise<RefundRequestRecord[]>;
+  /**
+   * Atomic pending_review -> processing claim. Returns the claimed record,
+   * or null when the request was not pending_review (already claimed/done) —
+   * this is what guarantees the gateway is called at most once.
+   */
+  claimRefundForProcessing(input: {
+    refundRequestId: string;
+    reviewedByUserId: string;
+    now: Date;
+  }): Promise<RefundRequestRecord | null>;
+  /** Atomic pending_review -> rejected. Null when not pending_review. */
+  rejectRefundRequest(input: {
+    refundRequestId: string;
+    reviewedByUserId: string;
+    reviewReason: string;
+    now: Date;
+  }): Promise<RefundRequestRecord | null>;
+  /** processing -> refunded; Payment paid -> refunded; Subscription -> canceled. */
+  completeRefund(input: CompleteRefundInput): Promise<RefundRequestRecord>;
+  /** processing -> failed (gateway error); Payment/Subscription untouched. */
+  failRefundRequest(input: {
+    refundRequestId: string;
+    now: Date;
+  }): Promise<RefundRequestRecord>;
+  /**
+   * Auditable post-payment use by the beneficiary: AI-tutor user messages,
+   * usage-quota consumption, exam attempts, or study sessions after `since`.
+   */
+  hasMeaningfulUseAfterPayment(
+    beneficiaryUserId: string,
+    since: Date,
+  ): Promise<boolean>;
 }

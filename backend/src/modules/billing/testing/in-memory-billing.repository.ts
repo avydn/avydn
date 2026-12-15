@@ -5,10 +5,21 @@ import type {
   BillingRepository,
   CompletePaidPaymentInput,
   CompletePaidPaymentResult,
+  CompleteRefundInput,
   CreatePaymentInput,
+  CreateRefundRequestInput,
   PaymentRecord,
+  RefundRequestRecord,
+  RefundRequestStatus,
   SubscriptionRecord,
 } from '../infrastructure/persistence/billing.repository';
+
+const ACTIVE_REFUND_STATUSES: RefundRequestStatus[] = [
+  'pending_review',
+  'approved',
+  'processing',
+  'refunded',
+];
 
 function clonePayment(row: PaymentRecord): PaymentRecord {
   return { ...row };
@@ -18,10 +29,17 @@ function cloneSubscription(row: SubscriptionRecord): SubscriptionRecord {
   return { ...row };
 }
 
+function cloneRefund(row: RefundRequestRecord): RefundRequestRecord {
+  return { ...row };
+}
+
 /** In-memory BillingRepository for unit tests. */
 export class InMemoryBillingRepository implements BillingRepository {
   payments = new Map<string, PaymentRecord>();
   subscriptions = new Map<string, SubscriptionRecord>();
+  refundRequests = new Map<string, RefundRequestRecord>();
+  /** Test seed: beneficiary activity after payment (chat/quota/exam/study). */
+  postPaymentUse: Array<{ beneficiaryUserId: string; at: Date }> = [];
 
   async createPayment(input: CreatePaymentInput): Promise<PaymentRecord> {
     const now = new Date();
@@ -227,5 +245,155 @@ export class InMemoryBillingRepository implements BillingRepository {
     if (!subscription) return;
     subscription.reminderSentForEndsAt = endsAt;
     subscription.updatedAt = new Date();
+  }
+
+  async createRefundRequest(
+    input: CreateRefundRequestInput,
+  ): Promise<RefundRequestRecord> {
+    if (
+      [...this.refundRequests.values()].some(
+        (item) => item.idempotencyKey === input.idempotencyKey,
+      )
+    ) {
+      throw new Error('duplicate idempotencyKey');
+    }
+    const now = new Date();
+    const record: RefundRequestRecord = {
+      id: input.id,
+      paymentId: input.paymentId,
+      subscriptionId: input.subscriptionId,
+      requestedByUserId: input.requestedByUserId,
+      amountToman: input.amountToman,
+      reason: input.reason,
+      status: 'pending_review',
+      reviewedByUserId: null,
+      reviewedAt: null,
+      reviewReason: null,
+      gatewayRefundRef: null,
+      idempotencyKey: input.idempotencyKey,
+      createdAt: now,
+      updatedAt: now,
+    };
+    this.refundRequests.set(record.id, record);
+    return cloneRefund(record);
+  }
+
+  async findRefundRequestById(id: string): Promise<RefundRequestRecord | null> {
+    const row = this.refundRequests.get(id);
+    return row ? cloneRefund(row) : null;
+  }
+
+  async findRefundRequestByIdempotencyKey(
+    key: string,
+  ): Promise<RefundRequestRecord | null> {
+    const row = [...this.refundRequests.values()].find(
+      (item) => item.idempotencyKey === key,
+    );
+    return row ? cloneRefund(row) : null;
+  }
+
+  async findActiveRefundRequestForPayment(
+    paymentId: string,
+  ): Promise<RefundRequestRecord | null> {
+    const matches = [...this.refundRequests.values()]
+      .filter(
+        (item) =>
+          item.paymentId === paymentId &&
+          ACTIVE_REFUND_STATUSES.includes(item.status),
+      )
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());
+    return matches[0] ? cloneRefund(matches[0]) : null;
+  }
+
+  async listRefundRequestsForPayer(
+    payerUserId: string,
+  ): Promise<RefundRequestRecord[]> {
+    return [...this.refundRequests.values()]
+      .filter((item) => item.requestedByUserId === payerUserId)
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map(cloneRefund);
+  }
+
+  async listRefundRequests(): Promise<RefundRequestRecord[]> {
+    return [...this.refundRequests.values()]
+      .sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime())
+      .map(cloneRefund);
+  }
+
+  async claimRefundForProcessing(input: {
+    refundRequestId: string;
+    reviewedByUserId: string;
+    now: Date;
+  }): Promise<RefundRequestRecord | null> {
+    const row = this.refundRequests.get(input.refundRequestId);
+    if (!row || row.status !== 'pending_review') return null;
+    row.status = 'processing';
+    row.reviewedByUserId = input.reviewedByUserId;
+    row.reviewedAt = input.now;
+    row.updatedAt = input.now;
+    return cloneRefund(row);
+  }
+
+  async rejectRefundRequest(input: {
+    refundRequestId: string;
+    reviewedByUserId: string;
+    reviewReason: string;
+    now: Date;
+  }): Promise<RefundRequestRecord | null> {
+    const row = this.refundRequests.get(input.refundRequestId);
+    if (!row || row.status !== 'pending_review') return null;
+    row.status = 'rejected';
+    row.reviewedByUserId = input.reviewedByUserId;
+    row.reviewedAt = input.now;
+    row.reviewReason = input.reviewReason;
+    row.updatedAt = input.now;
+    return cloneRefund(row);
+  }
+
+  async completeRefund(
+    input: CompleteRefundInput,
+  ): Promise<RefundRequestRecord> {
+    const row = this.refundRequests.get(input.refundRequestId);
+    if (!row || row.status !== 'processing') {
+      throw new Error('Refund request could not be completed');
+    }
+    row.status = 'refunded';
+    row.gatewayRefundRef = input.gatewayRefundRef;
+    row.updatedAt = input.now;
+    const payment = this.payments.get(row.paymentId);
+    if (payment && payment.status === 'paid') {
+      payment.status = 'refunded';
+      payment.updatedAt = input.now;
+    }
+    if (row.subscriptionId) {
+      const subscription = this.subscriptions.get(row.subscriptionId);
+      if (subscription && subscription.status === 'active') {
+        subscription.status = 'canceled';
+        subscription.updatedAt = input.now;
+      }
+    }
+    return cloneRefund(row);
+  }
+
+  async failRefundRequest(input: {
+    refundRequestId: string;
+    now: Date;
+  }): Promise<RefundRequestRecord> {
+    const row = this.refundRequests.get(input.refundRequestId);
+    if (!row) throw new Error('missing refund request');
+    row.status = 'failed';
+    row.updatedAt = input.now;
+    return cloneRefund(row);
+  }
+
+  async hasMeaningfulUseAfterPayment(
+    beneficiaryUserId: string,
+    since: Date,
+  ): Promise<boolean> {
+    return this.postPaymentUse.some(
+      (item) =>
+        item.beneficiaryUserId === beneficiaryUserId &&
+        item.at.getTime() > since.getTime(),
+    );
   }
 }

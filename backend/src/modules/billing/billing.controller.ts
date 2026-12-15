@@ -2,11 +2,14 @@ import {
   Body,
   Controller,
   Get,
+  Param,
+  ParseUUIDPipe,
   Post,
   Query,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
+import { Throttle } from '@nestjs/throttler';
 import {
   ApiBearerAuth,
   ApiCreatedResponse,
@@ -26,9 +29,15 @@ import {
   BillingQuotaResponseDto,
   BillingReceiptResponseDto,
   PlanResponseDto,
+  RefundRequestResponseDto,
   SubscriptionResponseDto,
 } from './dto/billing-response.dto';
-import { CheckoutDto } from './dto/billing.dto';
+import {
+  CheckoutDto,
+  RejectRefundDto,
+  RequestRefundDto,
+} from './dto/billing.dto';
+import type { RefundRequestRecord } from './infrastructure/persistence/billing.repository';
 
 @ApiTags('billing')
 @ApiBearerAuth()
@@ -98,6 +107,85 @@ export class BillingController {
     const receipt = await this.billing.getReceipt(user, studentId);
     return { receipt: receipt ? serializeReceipt(receipt) : null };
   }
+
+  @Post('refunds')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Request a refund for an eligible paid payment (within 7 days, no use after payment)',
+  })
+  @ApiCreatedResponse({ type: RefundRequestResponseDto })
+  async requestRefund(
+    @CurrentUser() user: AuthUser,
+    @Body() body: RequestRefundDto,
+  ) {
+    const refund = await this.billing.requestRefund(user, body);
+    return serializeRefund(refund);
+  }
+
+  @Get('refunds')
+  @ApiOperation({ summary: 'List the payer’s own refund requests' })
+  @ApiOkResponse({ type: [RefundRequestResponseDto] })
+  async listMyRefunds(@CurrentUser() user: AuthUser) {
+    const refunds = await this.billing.listMyRefundRequests(user);
+    return refunds.map(serializeRefund);
+  }
+
+  @Get('admin/refunds')
+  @ApiOperation({
+    summary: 'List all refund requests for support review (platform_admin)',
+  })
+  @ApiOkResponse({ type: [RefundRequestResponseDto] })
+  async listAdminRefunds(@CurrentUser() user: AuthUser) {
+    const refunds = await this.billing.listAdminRefundRequests(user);
+    return refunds.map(serializeRefund);
+  }
+
+  @Post('admin/refunds/:refundId/approve')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary:
+      'Approve a refund and execute the gateway refund exactly once (platform_admin)',
+  })
+  @ApiOkResponse({ type: RefundRequestResponseDto })
+  async approveRefund(
+    @CurrentUser() user: AuthUser,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+  ) {
+    const refund = await this.billing.approveRefund(user, refundId);
+    return serializeRefund(refund);
+  }
+
+  @Post('admin/refunds/:refundId/reject')
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  @ApiOperation({
+    summary: 'Reject a refund request with a mandatory reason (platform_admin)',
+  })
+  @ApiOkResponse({ type: RefundRequestResponseDto })
+  async rejectRefund(
+    @CurrentUser() user: AuthUser,
+    @Param('refundId', ParseUUIDPipe) refundId: string,
+    @Body() body: RejectRefundDto,
+  ) {
+    const refund = await this.billing.rejectRefund(user, refundId, body.reason);
+    return serializeRefund(refund);
+  }
+}
+
+export function serializeRefund(refund: RefundRequestRecord) {
+  return {
+    id: refund.id,
+    paymentId: refund.paymentId,
+    subscriptionId: refund.subscriptionId,
+    amountToman: refund.amountToman,
+    reason: refund.reason,
+    status: refund.status,
+    reviewReason: refund.reviewReason,
+    reviewedAt: refund.reviewedAt?.toISOString() ?? null,
+    gatewayRefundRef: refund.gatewayRefundRef,
+    createdAt: refund.createdAt.toISOString(),
+    updatedAt: refund.updatedAt.toISOString(),
+  };
 }
 
 function serializePlan(plan: PlanDefinition) {

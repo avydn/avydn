@@ -7,9 +7,13 @@ import type {
   BillingRepository,
   CompletePaidPaymentInput,
   CompletePaidPaymentResult,
+  CompleteRefundInput,
   CreatePaymentInput,
+  CreateRefundRequestInput,
   PaymentRecord,
   PaymentStatus,
+  RefundRequestRecord,
+  RefundRequestStatus,
   SubscriptionRecord,
   SubscriptionStatus,
 } from './billing.repository';
@@ -17,7 +21,15 @@ import type {
 type BillingTx = {
   payment: PrismaService['payment'];
   subscription: PrismaService['subscription'];
+  refundRequest: PrismaService['refundRequest'];
 };
+
+const ACTIVE_REFUND_STATUSES: RefundRequestStatus[] = [
+  'pending_review',
+  'approved',
+  'processing',
+  'refunded',
+];
 
 type PaymentRow = {
   id: string;
@@ -31,6 +43,23 @@ type PaymentRow = {
   refId: string | null;
   status: PaymentStatus;
   rawPayload: Prisma.JsonValue | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+type RefundRequestRow = {
+  id: string;
+  paymentId: string;
+  subscriptionId: string | null;
+  requestedByUserId: string;
+  amountToman: number;
+  reason: string | null;
+  status: RefundRequestStatus;
+  reviewedByUserId: string | null;
+  reviewedAt: Date | null;
+  reviewReason: string | null;
+  gatewayRefundRef: string | null;
+  idempotencyKey: string;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -248,6 +277,179 @@ export class PrismaBillingRepository implements BillingRepository {
     });
   }
 
+  async createRefundRequest(
+    input: CreateRefundRequestInput,
+  ): Promise<RefundRequestRecord> {
+    const row = await this.prisma.refundRequest.create({
+      data: {
+        id: input.id,
+        paymentId: input.paymentId,
+        subscriptionId: input.subscriptionId,
+        requestedByUserId: input.requestedByUserId,
+        amountToman: input.amountToman,
+        reason: input.reason,
+        status: 'pending_review',
+        idempotencyKey: input.idempotencyKey,
+      },
+    });
+    return this.mapRefundRequest(row);
+  }
+
+  async findRefundRequestById(id: string): Promise<RefundRequestRecord | null> {
+    const row = await this.prisma.refundRequest.findUnique({ where: { id } });
+    return row ? this.mapRefundRequest(row) : null;
+  }
+
+  async findRefundRequestByIdempotencyKey(
+    key: string,
+  ): Promise<RefundRequestRecord | null> {
+    const row = await this.prisma.refundRequest.findUnique({
+      where: { idempotencyKey: key },
+    });
+    return row ? this.mapRefundRequest(row) : null;
+  }
+
+  async findActiveRefundRequestForPayment(
+    paymentId: string,
+  ): Promise<RefundRequestRecord | null> {
+    const row = await this.prisma.refundRequest.findFirst({
+      where: { paymentId, status: { in: ACTIVE_REFUND_STATUSES } },
+      orderBy: { createdAt: 'desc' },
+    });
+    return row ? this.mapRefundRequest(row) : null;
+  }
+
+  async listRefundRequestsForPayer(
+    payerUserId: string,
+  ): Promise<RefundRequestRecord[]> {
+    const rows = await this.prisma.refundRequest.findMany({
+      where: { requestedByUserId: payerUserId },
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((row) => this.mapRefundRequest(row));
+  }
+
+  async listRefundRequests(): Promise<RefundRequestRecord[]> {
+    const rows = await this.prisma.refundRequest.findMany({
+      orderBy: { createdAt: 'desc' },
+    });
+    return rows.map((row) => this.mapRefundRequest(row));
+  }
+
+  async claimRefundForProcessing(input: {
+    refundRequestId: string;
+    reviewedByUserId: string;
+    now: Date;
+  }): Promise<RefundRequestRecord | null> {
+    const claimed = await this.prisma.refundRequest.updateMany({
+      where: { id: input.refundRequestId, status: 'pending_review' },
+      data: {
+        status: 'processing',
+        reviewedByUserId: input.reviewedByUserId,
+        reviewedAt: input.now,
+      },
+    });
+    if (claimed.count === 0) return null;
+    return this.findRefundRequestById(input.refundRequestId);
+  }
+
+  async rejectRefundRequest(input: {
+    refundRequestId: string;
+    reviewedByUserId: string;
+    reviewReason: string;
+    now: Date;
+  }): Promise<RefundRequestRecord | null> {
+    const rejected = await this.prisma.refundRequest.updateMany({
+      where: { id: input.refundRequestId, status: 'pending_review' },
+      data: {
+        status: 'rejected',
+        reviewedByUserId: input.reviewedByUserId,
+        reviewedAt: input.now,
+        reviewReason: input.reviewReason,
+      },
+    });
+    if (rejected.count === 0) return null;
+    return this.findRefundRequestById(input.refundRequestId);
+  }
+
+  async completeRefund(
+    input: CompleteRefundInput,
+  ): Promise<RefundRequestRecord> {
+    return this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.refundRequest.updateMany({
+        where: { id: input.refundRequestId, status: 'processing' },
+        data: {
+          status: 'refunded',
+          gatewayRefundRef: input.gatewayRefundRef,
+        },
+      });
+      if (claimed.count === 0) {
+        throw new Error('Refund request could not be completed');
+      }
+      const refund = await tx.refundRequest.findUnique({
+        where: { id: input.refundRequestId },
+      });
+      if (!refund) throw new Error('Refund request missing in transaction');
+
+      await tx.payment.updateMany({
+        where: { id: refund.paymentId, status: 'paid' },
+        data: { status: 'refunded' },
+      });
+      if (refund.subscriptionId) {
+        await tx.subscription.updateMany({
+          where: { id: refund.subscriptionId, status: 'active' },
+          data: { status: 'canceled' },
+        });
+      }
+      return this.mapRefundRequest(refund);
+    });
+  }
+
+  async failRefundRequest(input: {
+    refundRequestId: string;
+    now: Date;
+  }): Promise<RefundRequestRecord> {
+    const row = await this.prisma.refundRequest.update({
+      where: { id: input.refundRequestId },
+      data: { status: 'failed' },
+    });
+    return this.mapRefundRequest(row);
+  }
+
+  async hasMeaningfulUseAfterPayment(
+    beneficiaryUserId: string,
+    since: Date,
+  ): Promise<boolean> {
+    const [message, quota, attempt, session] = await Promise.all([
+      this.prisma.message.findFirst({
+        where: {
+          role: 'user',
+          createdAt: { gt: since },
+          conversation: { studentId: beneficiaryUserId },
+        },
+        select: { id: true },
+      }),
+      // updatedAt is bumped only when a question is consumed (upsert).
+      this.prisma.usageQuota.findFirst({
+        where: {
+          userId: beneficiaryUserId,
+          aiQuestionsUsed: { gt: 0 },
+          updatedAt: { gt: since },
+        },
+        select: { userId: true },
+      }),
+      this.prisma.examAttempt.findFirst({
+        where: { studentId: beneficiaryUserId, createdAt: { gt: since } },
+        select: { id: true },
+      }),
+      this.prisma.studySession.findFirst({
+        where: { studentId: beneficiaryUserId, startedAt: { gt: since } },
+        select: { id: true },
+      }),
+    ]);
+    return Boolean(message || quota || attempt || session);
+  }
+
   private async activateOrExtend(
     tx: BillingTx,
     userId: string,
@@ -324,6 +526,10 @@ export class PrismaBillingRepository implements BillingRepository {
       }
       throw error;
     }
+  }
+
+  private mapRefundRequest(row: RefundRequestRow): RefundRequestRecord {
+    return { ...row };
   }
 
   private mapPayment(row: PaymentRow): PaymentRecord {
