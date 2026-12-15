@@ -55,6 +55,9 @@ function redisConnection(config: ConfigService): RedisOptions {
       const connection: RedisOptions = {
         host: parsed.hostname,
         port: parsed.port ? Number(parsed.port) : 6379,
+        // BullMQ requirement (blocking worker commands must not be
+        // capped by ioredis' per-request retry limit).
+        maxRetriesPerRequest: null,
       };
       if (parsed.password) connection.password = parsed.password;
       if (parsed.username) connection.username = parsed.username;
@@ -68,6 +71,7 @@ function redisConnection(config: ConfigService): RedisOptions {
   return {
     host: config.get<string>('app.redis.host') ?? 'localhost',
     port: config.get<number>('app.redis.port') ?? 6379,
+    maxRetriesPerRequest: null,
   };
 }
 

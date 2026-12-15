@@ -44,6 +44,10 @@ export class BullMqOcrQueuePort implements OcrQueuePort {
       removeOnComplete: { count: 100 },
       removeOnFail: { count: 100 },
     });
+    // Attach the swallow handler immediately, before racing: if the
+    // timeout wins, a later rejection of `add` can never surface as an
+    // unhandled rejection. The race below still observes a fast failure.
+    add.catch(() => undefined);
     // Redis down must not hang the upload request: time out and let the
     // caller leave the attachment `pending` (send-message re-enqueues).
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -57,9 +61,6 @@ export class BullMqOcrQueuePort implements OcrQueuePort {
           );
         }),
       ]);
-      // The raced `add` may still reject later; swallow to avoid an
-      // unhandled rejection after a timeout.
-      add.catch(() => undefined);
     } finally {
       if (timer) clearTimeout(timer);
     }
