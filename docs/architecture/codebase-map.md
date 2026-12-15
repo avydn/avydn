@@ -30,6 +30,7 @@ Unit specs: co-located `*.spec.ts` under `backend/src` (rootDir `src`) across al
 
 - **Curriculum duplication**: `frontend/src/lib/curriculum/` (`grades.ts`, `subjects.ts`, `textbooks.ts`, `types.ts`, `index.ts`) ↔ `backend/src/modules/ai-tutor/domain/subjects.ts`.
 - **Persian PDF font** must exist in both `backend/src/modules/analytics/assets/` and `dist/...` after build (CI asserts).
+- **HNSW knowledge index** (`knowledge_chunks_embedding_hnsw`, hnsw / `vector_cosine_ops`) lives only in raw SQL migrations — `schema.prisma` cannot express it (`Unsupported("vector(1536)")`). `20261208134803_messaging` dropped it as drift; `20261216130000_restore_knowledge_hnsw_index` restored it (#18). If `prisma migrate dev` generates a DROP for it, delete that line before committing; the e2e suite asserts the index (and planner use) after `migrate deploy`.
 
 ## Frontend — `frontend/src/` (Next.js 16, RTL Persian UI)
 

@@ -699,6 +699,15 @@ model KnowledgeDocument {
   @@map("knowledge_documents")
 }
 
+/// WARNING (#18): the HNSW index `knowledge_chunks_embedding_hnsw`
+/// (hnsw / vector_cosine_ops on `embedding`) lives ONLY in raw migrations —
+/// `20261208133913_knowledge_rag` created it, `20261208134803_messaging`
+/// dropped it as drift, `20261216130000_restore_knowledge_hnsw_index`
+/// restored it — because `Unsupported("vector(1536)")` cannot declare it.
+/// `prisma migrate dev` will try to DROP it again: if generated SQL drops
+/// this index, delete that DROP line before committing. The e2e suite
+/// asserts the index exists after `migrate deploy`; never merge a
+/// migration that removes it.
 model KnowledgeChunk {
   id           String                      @id @default(uuid()) @db.Uuid
   documentId   String                      @map("document_id") @db.Uuid
