@@ -5,6 +5,7 @@ import { GetMyProfileUseCase } from './application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from './application/get-student-snapshot.use-case';
 import { GetStudyTargetUseCase } from './application/get-study-target.use-case';
 import { GetUserContactUseCase } from './application/get-user-contact.use-case';
+import { GetUserRoleUseCase } from './application/get-user-role.use-case';
 import { ListCohortStudentIdsUseCase } from './application/list-cohort-student-ids.use-case';
 import { ProfileFacade } from './application/profile.facade';
 import { RequireLinkedChildUseCase } from './application/require-linked-child.use-case';
@@ -29,6 +30,7 @@ import { ProfileController } from './profile.controller';
     ListCohortStudentIdsUseCase,
     RequireLinkedChildUseCase,
     GetUserContactUseCase,
+    GetUserRoleUseCase,
     GetStudyTargetUseCase,
     UpdateStudyTargetUseCase,
     ProfileFacade,
