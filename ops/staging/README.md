@@ -63,11 +63,15 @@ STAGING_HEALTH_URL=https://<staging-domain> DEPLOY_REF=$(git rev-parse HEAD) \
 # from the server checkout via the script above still work.
 ```
 
-Nginx config reload (#24 round 2): `nginx/default.conf` is **bind-mounted**
-into the gateway container, so a checkout updates the file on disk while a
-still-Running `novis-nginx-1` keeps serving its in-memory config — compose
-does not recreate it when only the bind-mounted file changed (that is how the
-#24 security headers missed staging despite a green deploy). Step 3 of
+Nginx config reload (#24 rounds 2–3): the `./nginx` **directory** is
+bind-mounted into the gateway's `conf.d` (`./nginx:/etc/nginx/conf.d:ro` in
+both composes — never a single-file bind: that pins the host inode at
+container creation, and `git checkout` replaces files by rename, so the
+running gateway would keep seeing the old inode's content forever, reload or
+not — round 3). Even with the directory mount, a checkout only updates the
+file on disk while a still-Running `novis-nginx-1` keeps serving its
+in-memory config — compose does not recreate it when only the file changed
+(round 2). Step 3 of
 `deploy.sh` therefore runs `nginx -t` inside the container and reloads only
 if valid (`docker compose exec -T nginx nginx -t`, then `nginx -s reload`),
 failing the deploy loudly otherwise; the previous config keeps serving until
@@ -78,7 +82,11 @@ Bootstrap caveat (same shape as #19): the workflow SSHes in and runs
 `sh ops/staging/deploy.sh` from the **server** checkout, so the deploy that
 checks out a changed `deploy.sh` still executes the old copy; the new reload
 step first runs on the *next* deploy trigger (any later merge, or a manual
-`workflow_dispatch` of the new main SHA).
+`workflow_dispatch` of the new main SHA). (Round 3's compose volume change is
+self-applying by comparison: the spec change alone forces gateway recreation
+on the auto-deploy's `up`, binding the directory with the checked-out files —
+headers can go live on that deploy; the dispatch rerun then proves the
+reload path.)
 
 The script refuses to run when `ops/staging/env-detect.sh` does not report
 `NOVIS_WHERE=server` + `NOVIS_ENV=staging` (so a local or unknown checkout can
