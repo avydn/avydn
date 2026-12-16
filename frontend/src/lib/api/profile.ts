@@ -7,6 +7,7 @@ import {
   mapApiProfileToUser,
   mapChildToUser,
   type ApiChildSummary,
+  type ApiPendingParentLink,
   type ApiProfile,
 } from "@/lib/api/types";
 import { readSession, patchSessionUser } from "@/lib/auth/storage";
@@ -64,6 +65,32 @@ export async function updateMyProfile(
     return next;
   } catch (error) {
     throw toAuthError(error, "ذخیره پروفایل ناموفق بود.");
+  }
+}
+
+export type PendingParentLinkInfo = ApiPendingParentLink;
+
+/** Parent links awaiting this student's approval (#23). */
+export async function fetchPendingParentLinks(): Promise<PendingParentLinkInfo[]> {
+  try {
+    const { data } = await api.get<ApiPendingParentLink[]>("/me/parent-requests");
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "دریافت درخواست‌های اتصال ولی ناموفق بود.");
+  }
+}
+
+/** Student approves a pending parent link (#23). */
+export async function approveParentLink(
+  linkId: string,
+): Promise<ApiChildSummary> {
+  try {
+    const { data } = await api.post<ApiChildSummary>(
+      `/me/children/${linkId}/approve`,
+    );
+    return data;
+  } catch (error) {
+    throw toAuthError(error, "تأیید اتصال ولی ناموفق بود.");
   }
 }
 

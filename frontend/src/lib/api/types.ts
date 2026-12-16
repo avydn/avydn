@@ -34,6 +34,7 @@ export type ApiProfile = {
 };
 
 export type ApiChildSummary = {
+  linkId: string;
   id: string;
   fullName: string | null;
   email: string | null;
@@ -43,6 +44,15 @@ export type ApiChildSummary = {
   inviteCode: string | null;
   relation: string;
   verifiedAt: string | null;
+  linkedAt: string;
+};
+
+/** Backend `/me/parent-requests` entry: a link awaiting student approval (#23). */
+export type ApiPendingParentLink = {
+  linkId: string;
+  parentId: string;
+  parentFullName: string | null;
+  parentEmail: string | null;
   linkedAt: string;
 };
 
@@ -101,6 +111,8 @@ export function mapChildToUser(child: ApiChildSummary): User {
       track: (child.track ?? undefined) as AcademicTrack | undefined,
       subjects: (child.subjects ?? []) as SubjectId[],
       inviteCode: child.inviteCode ?? undefined,
+      // #23: pending links (verifiedAt=null) grant no child-data access yet.
+      linkVerified: Boolean(child.verifiedAt),
       completed: true,
     },
   };

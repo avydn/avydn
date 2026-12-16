@@ -139,6 +139,9 @@ describe('Analytics use cases', () => {
       fullName: 'سارا محمدی',
       childInviteCode: 'NOVIS-9A2K',
     });
+    // #23: the link is pending until the student approves it.
+    const [link] = await profiles.listChildren(PARENT_ID);
+    await profiles.approveParentLink(link.linkId, STUDENT_ID);
 
     conversations.seed({
       id: 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',

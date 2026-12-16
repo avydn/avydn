@@ -238,6 +238,9 @@ describe('WorkspaceController (http)', () => {
       phone: null,
       childStudentId: STUDENT_ID,
     });
+    // #23: seeded links start pending; this test needs an approved link.
+    const [link] = await profiles.listChildren(PARENT_ID);
+    await profiles.approveParentLink(link.linkId, STUDENT_ID);
 
     const created = await app.inject({
       method: 'POST',

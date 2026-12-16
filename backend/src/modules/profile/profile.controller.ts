@@ -2,7 +2,11 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
+  Param,
+  ParseUUIDPipe,
   Patch,
+  Post,
   UseFilters,
   UseGuards,
 } from '@nestjs/common';
@@ -14,9 +18,14 @@ import {
 } from '@nestjs/swagger';
 import { AuthGuard, CurrentUser, type AuthUser } from '../../common/auth';
 import { ProfileFacade } from './application/profile.facade';
-import type { ChildSummary, UserProfileView } from './domain/profile.types';
+import type {
+  ChildSummary,
+  PendingParentLink,
+  UserProfileView,
+} from './domain/profile.types';
 import {
   ChildSummaryResponseDto,
+  PendingParentLinkResponseDto,
   ProfileResponseDto,
 } from './dto/profile-response.dto';
 import {
@@ -60,6 +69,28 @@ export class ProfileController {
     return children.map(serializeChild);
   }
 
+  @Get('parent-requests')
+  @ApiOperation({
+    summary: 'List parent links awaiting my approval (students only)',
+  })
+  @ApiOkResponse({ type: [PendingParentLinkResponseDto] })
+  async getParentRequests(@CurrentUser() user: AuthUser) {
+    const links = await this.profiles.listPendingParentLinks(user);
+    return links.map(serializePendingParentLink);
+  }
+
+  @Post('children/:linkId/approve')
+  @HttpCode(200)
+  @ApiOperation({ summary: 'Approve a pending parent link (students only)' })
+  @ApiOkResponse({ type: ChildSummaryResponseDto })
+  async approveParentLink(
+    @CurrentUser() user: AuthUser,
+    @Param('linkId', ParseUUIDPipe) linkId: string,
+  ) {
+    const child = await this.profiles.approveParentLink(user, linkId);
+    return serializeChild(child);
+  }
+
   @Patch('study-target')
   @ApiOperation({ summary: 'Set the weekly study target in minutes' })
   @ApiOkResponse({ type: StudyTargetResponseDto })
@@ -89,5 +120,12 @@ function serializeChild(child: ChildSummary) {
     ...child,
     verifiedAt: child.verifiedAt?.toISOString() ?? null,
     linkedAt: child.linkedAt.toISOString(),
+  };
+}
+
+function serializePendingParentLink(link: PendingParentLink) {
+  return {
+    ...link,
+    linkedAt: link.linkedAt.toISOString(),
   };
 }

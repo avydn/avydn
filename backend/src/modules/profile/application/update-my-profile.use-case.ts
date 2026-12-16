@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
 import { createInviteCode } from '../domain/invite-code';
 import { ProfileDomainError } from '../domain/profile.errors';
@@ -14,6 +14,11 @@ import type {
   UpdateProfileCommand,
   UserProfileView,
 } from '../domain/profile.types';
+import { InMemoryInviteAttemptStore } from '../infrastructure/invite-attempts/in-memory-invite-attempt-store';
+import {
+  INVITE_ATTEMPT_STORE,
+  type InviteAttemptStore,
+} from '../infrastructure/invite-attempts/invite-attempt-store';
 import {
   PROFILE_REPOSITORY,
   toProfileView,
@@ -25,6 +30,11 @@ export class UpdateMyProfileUseCase {
   constructor(
     @Inject(PROFILE_REPOSITORY)
     private readonly profiles: ProfileRepository,
+    // Optional so hand-built test doubles keep working; ProfileModule wires
+    // the Redis store (in-memory under NODE_ENV=test) — see profile.module.ts.
+    @Optional()
+    @Inject(INVITE_ATTEMPT_STORE)
+    private readonly inviteAttempts: InviteAttemptStore = new InMemoryInviteAttemptStore(),
   ) {}
 
   async execute(
@@ -153,11 +163,28 @@ export class UpdateMyProfileUseCase {
       return toProfileView(record);
     }
 
-    const inviteCode = assertParentChildInviteCode(command.childInviteCode);
+    // #23: per-account guessing lock. Checked before resolving the code so
+    // a locked parent gets TOO_MANY_ATTEMPTS on every further attempt, and
+    // every unsuccessful childInviteCode submission counts as a failure.
+    if (await this.inviteAttempts.isLocked(userId)) {
+      throw new ProfileDomainError(
+        'TOO_MANY_ATTEMPTS',
+        'Too many failed invite attempts; try again later',
+      );
+    }
+
+    let inviteCode: string;
+    try {
+      inviteCode = assertParentChildInviteCode(command.childInviteCode);
+    } catch (error) {
+      await this.inviteAttempts.recordFailure(userId);
+      throw error;
+    }
     const childStudentId =
       await this.profiles.findStudentIdByInviteCode(inviteCode);
 
     if (!childStudentId) {
+      await this.inviteAttempts.recordFailure(userId);
       throw new ProfileDomainError(
         'INVITE_NOT_FOUND',
         'No student found for this invite code',
@@ -165,11 +192,14 @@ export class UpdateMyProfileUseCase {
     }
 
     if (childStudentId === userId) {
+      await this.inviteAttempts.recordFailure(userId);
       throw new ProfileDomainError(
         'VALIDATION',
         'Cannot link your own account as a child',
       );
     }
+
+    await this.inviteAttempts.reset(userId);
 
     const record = await this.profiles.saveParentProfile({
       userId,

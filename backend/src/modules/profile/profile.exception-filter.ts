@@ -5,6 +5,8 @@ import {
   ConflictException,
   ExceptionFilter,
   ForbiddenException,
+  HttpException,
+  HttpStatus,
   NotFoundException,
 } from '@nestjs/common';
 import type { FastifyReply } from 'fastify';
@@ -34,6 +36,8 @@ export class ProfileExceptionFilter implements ExceptionFilter {
         return new NotFoundException(error.message);
       case 'FORBIDDEN':
         return new ForbiddenException(error.message);
+      case 'TOO_MANY_ATTEMPTS':
+        return new HttpException(error.message, HttpStatus.TOO_MANY_REQUESTS);
       case 'CONFLICT':
         return new ConflictException(error.message);
       case 'VALIDATION':

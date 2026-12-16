@@ -2,6 +2,7 @@ import type {
   AcademicTrack,
   ChildSummary,
   NotificationPreferences,
+  PendingParentLink,
   UserProfileView,
 } from '../../domain/profile.types';
 
@@ -36,6 +37,7 @@ export type ProfileUserRecord = {
 };
 
 export type LinkedChildRecord = {
+  linkId: string;
   studentId: string;
   fullName: string | null;
   email: string | null;
@@ -45,6 +47,14 @@ export type LinkedChildRecord = {
   inviteCode: string | null;
   relation: string;
   verifiedAt: Date | null;
+  linkedAt: Date;
+};
+
+export type PendingParentLinkRecord = {
+  linkId: string;
+  parentId: string;
+  parentFullName: string | null;
+  parentEmail: string | null;
   linkedAt: Date;
 };
 
@@ -99,6 +109,15 @@ export interface ProfileRepository {
     studentId: string,
   ): Promise<LinkedChildRecord | null>;
   findStudentSnapshot(studentId: string): Promise<StudentSnapshotRecord | null>;
+  listPendingParentLinks(studentId: string): Promise<PendingParentLinkRecord[]>;
+  /**
+   * Approving sets verifiedAt (#23). Returns null when no link with this id
+   * belongs to the student (approval of another student's link is NOT_FOUND).
+   */
+  approveParentLink(
+    linkId: string,
+    studentId: string,
+  ): Promise<LinkedChildRecord | null>;
   listCohortStudentIds(
     grade: number,
     track: string | null,
@@ -158,16 +177,29 @@ export function toProfileView(record: ProfileUserRecord): UserProfileView {
 }
 
 export function toChildSummary(record: LinkedChildRecord): ChildSummary {
+  // #23 (review fix): a pending link must not disclose the child's email or
+  // invite code to the linking parent before the student approves — only
+  // the minimal identity fields below. Single mapping point, so both the
+  // Prisma and in-memory repositories are scoped identically. Verified
+  // links keep the full summary.
+  const pending = record.verifiedAt == null;
   return {
+    linkId: record.linkId,
     id: record.studentId,
     fullName: record.fullName,
-    email: record.email,
+    email: pending ? null : record.email,
     grade: record.grade,
     track: (record.track as AcademicTrack | null) ?? null,
     subjects: record.subjects,
-    inviteCode: record.inviteCode,
+    inviteCode: pending ? null : record.inviteCode,
     relation: record.relation,
     verifiedAt: record.verifiedAt,
     linkedAt: record.linkedAt,
   };
+}
+
+export function toPendingParentLink(
+  record: PendingParentLinkRecord,
+): PendingParentLink {
+  return { ...record };
 }

@@ -109,7 +109,7 @@ export function assertParentChildInviteCode(raw: string | undefined): string {
   if (!isValidInviteCodeFormat(code)) {
     throw new ProfileDomainError(
       'VALIDATION',
-      'Invite code must look like NOVIS-XXXX',
+      'Invite code must look like NOVIS-XXXXXXXX',
     );
   }
   return code;

@@ -5,6 +5,7 @@ import type { NotificationPreferences } from '../../domain/profile.types';
 import { withProfileUniqueConflict } from './map-prisma-unique-error';
 import type {
   LinkedChildRecord,
+  PendingParentLinkRecord,
   PersistBasicProfileInput,
   PersistParentProfileInput,
   PersistStudentProfileInput,
@@ -93,18 +94,7 @@ export class PrismaProfileRepository implements ProfileRepository {
       orderBy: { createdAt: 'asc' },
     });
 
-    return links.map((link) => ({
-      studentId: link.studentId,
-      fullName: link.student.user.fullName,
-      email: link.student.user.email,
-      grade: link.student.grade,
-      track: link.student.track,
-      subjects: link.student.subjects,
-      inviteCode: link.student.inviteCode,
-      relation: link.relation,
-      verifiedAt: link.verifiedAt,
-      linkedAt: link.createdAt,
-    }));
+    return links.map((link) => this.mapLink(link));
   }
 
   async findLinkedChild(
@@ -122,18 +112,59 @@ export class PrismaProfileRepository implements ProfileRepository {
       },
     });
     if (!link) return null;
-    return {
-      studentId: link.studentId,
-      fullName: link.student.user.fullName,
-      email: link.student.user.email,
-      grade: link.student.grade,
-      track: link.student.track,
-      subjects: link.student.subjects,
-      inviteCode: link.student.inviteCode,
-      relation: link.relation,
-      verifiedAt: link.verifiedAt,
+    return this.mapLink(link);
+  }
+
+  async listPendingParentLinks(
+    studentId: string,
+  ): Promise<PendingParentLinkRecord[]> {
+    const links = await this.prisma.parentStudentLink.findMany({
+      where: { studentId, verifiedAt: null },
+      include: {
+        parent: {
+          include: {
+            user: { select: { fullName: true, email: true } },
+          },
+        },
+      },
+      orderBy: { createdAt: 'asc' },
+    });
+
+    return links.map((link) => ({
+      linkId: link.id,
+      parentId: link.parentId,
+      parentFullName: link.parent.user.fullName,
+      parentEmail: link.parent.user.email,
       linkedAt: link.createdAt,
-    };
+    }));
+  }
+
+  async approveParentLink(
+    linkId: string,
+    studentId: string,
+  ): Promise<LinkedChildRecord | null> {
+    const link = await this.prisma.parentStudentLink.findUnique({
+      where: { id: linkId },
+      include: {
+        student: {
+          include: {
+            user: { select: { fullName: true, email: true } },
+          },
+        },
+      },
+    });
+    if (!link || link.studentId !== studentId) return null;
+
+    const approved =
+      link.verifiedAt ??
+      (
+        await this.prisma.parentStudentLink.update({
+          where: { id: linkId },
+          data: { verifiedAt: new Date() },
+        })
+      ).verifiedAt;
+
+    return this.mapLink({ ...link, verifiedAt: approved });
   }
 
   async findStudentSnapshot(
@@ -270,11 +301,11 @@ export class PrismaProfileRepository implements ProfileRepository {
             parentId: input.userId,
             studentId: input.childStudentId,
             relation: 'parent',
-            verifiedAt: new Date(),
+            // #23: a link grants child-data access only after the student
+            // approves it (requireLinkedChild rejects verifiedAt=null).
+            verifiedAt: null,
           },
-          update: {
-            verifiedAt: new Date(),
-          },
+          update: {},
         });
       });
     });
@@ -338,6 +369,35 @@ export class PrismaProfileRepository implements ProfileRepository {
       throw new ProfileDomainError('NOT_FOUND', 'دانش‌آموز پیدا نشد.');
     }
     return minutes;
+  }
+
+  private mapLink(link: {
+    id: string;
+    studentId: string;
+    relation: string;
+    verifiedAt: Date | null;
+    createdAt: Date;
+    student: {
+      grade: number | null;
+      track: string | null;
+      subjects: string[];
+      inviteCode: string | null;
+      user: { fullName: string | null; email: string | null };
+    };
+  }): LinkedChildRecord {
+    return {
+      linkId: link.id,
+      studentId: link.studentId,
+      fullName: link.student.user.fullName,
+      email: link.student.user.email,
+      grade: link.student.grade,
+      track: link.student.track,
+      subjects: link.student.subjects,
+      inviteCode: link.student.inviteCode,
+      relation: link.relation,
+      verifiedAt: link.verifiedAt,
+      linkedAt: link.createdAt,
+    };
   }
 
   private userUpdateData(input: UserBasicsInput) {

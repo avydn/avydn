@@ -38,6 +38,11 @@ export type UserProfile = {
   inviteCode?: string;
   /** Parent-entered code that links to a child account. */
   childInviteCode?: string;
+  /**
+   * Parent-side mapped children only: false while the student has not yet
+   * approved the link (#23), true once approved.
+   */
+  linkVerified?: boolean;
   completed: boolean;
 };
 
@@ -90,7 +95,8 @@ export type AuthErrorCode =
   | "TOKEN_INVALID"
   | "EMAIL_NOT_VERIFIED"
   | "TERMS_NOT_ACCEPTED"
-  | "PARENTAL_CONSENT_REQUIRED";
+  | "PARENTAL_CONSENT_REQUIRED"
+  | "TOO_MANY_ATTEMPTS";
 
 export class AuthError extends Error {
   code: AuthErrorCode;

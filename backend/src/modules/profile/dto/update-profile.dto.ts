@@ -98,7 +98,7 @@ export class UpdateProfileDto {
   @IsInt()
   birthYear?: number | null;
 
-  @ApiPropertyOptional({ example: 'NOVIS-9A2K' })
+  @ApiPropertyOptional({ example: 'NOVIS-9A2K4B8C' })
   @IsOptional()
   @IsString()
   @MaxLength(32)
