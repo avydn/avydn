@@ -10,7 +10,7 @@ GitHub issues are the work-order source of truth. Tracker home is THIS repo (`av
 - `backend/prisma/schema.prisma`; generated client at `backend/src/generated/prisma-client` (`moduleFormat: cjs`, gitignored + eslint-ignored). Never edit generated output.
 - `frontend/src/lib/{api,auth,curriculum,dashboard,chat,billing,exams,tasks}` + `stores/` (Zustand) + `app/`. Curriculum is duplicated: `frontend/src/lib/curriculum` and `backend/src/modules/ai-tutor/domain/subjects.ts` — keep in sync.
 - `nginx/default.conf`: `/health`, `/ready`, `/docs*`, `/api/` → `api:3001` (do not strip `/api/v1`); `/novis/` → RustFS (S3-compatible) path-style signed URLs; `/` → `web:3000`. SSE needs buffering off / long timeouts.
-- Persian PDF font must exist in both places (CI asserts): `backend/src/modules/analytics/assets/NotoNaskhArabic-Regular.ttf` and `dist/...` after build.
+- Persian PDF font must exist in both places (CI asserts): `backend/src/modules/analytics/assets/NotoNaskhArabic-Regular.ttf` and `dist/...` after build. Same invariant for the bundled OCR tessdata (#22): `backend/src/modules/ai-tutor/infrastructure/ocr/tessdata/{fas,eng}.traineddata` (committed, Apache-2.0 — see its `LICENSE.txt`; never download language data at runtime) and `dist/...` after build; `nest-cli.json` assets copy them and the Docker image ships them via `dist`.
 
 ## Run (pick one stack)
 

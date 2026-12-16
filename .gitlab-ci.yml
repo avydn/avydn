@@ -118,14 +118,19 @@ backend:
   script:
     - cd backend
     - npm ci
-    # AGENTS.md invariant: the Persian PDF font must exist in source AND build output.
+    # AGENTS.md invariants: the Persian PDF font and the OCR tessdata (#22)
+    # must exist in source AND build output.
     - test -f src/modules/analytics/assets/NotoNaskhArabic-Regular.ttf
+    - test -f src/modules/ai-tutor/infrastructure/ocr/tessdata/fas.traineddata
+    - test -f src/modules/ai-tutor/infrastructure/ocr/tessdata/eng.traineddata
     - npx prisma validate
     - npx prisma generate
     - npm run lint:check
     - npm run test:ci
     - npm run build
     - test -f dist/modules/analytics/assets/NotoNaskhArabic-Regular.ttf
+    - test -f dist/modules/ai-tutor/infrastructure/ocr/tessdata/fas.traineddata
+    - test -f dist/modules/ai-tutor/infrastructure/ocr/tessdata/eng.traineddata
   artifacts:
     when: always
     expire_in: 1 week

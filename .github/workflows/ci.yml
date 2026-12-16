@@ -68,14 +68,19 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
-      # AGENTS.md invariant: the Persian PDF font must exist in source AND build output.
+      # AGENTS.md invariants: the Persian PDF font and the OCR tessdata (#22)
+      # must exist in source AND build output.
       - run: test -f src/modules/analytics/assets/NotoNaskhArabic-Regular.ttf
+      - run: test -f src/modules/ai-tutor/infrastructure/ocr/tessdata/fas.traineddata
+      - run: test -f src/modules/ai-tutor/infrastructure/ocr/tessdata/eng.traineddata
       - run: npx prisma validate
       - run: npx prisma generate
       - run: npm run lint:check
       - run: npm run test:ci
       - run: npm run build
       - run: test -f dist/modules/analytics/assets/NotoNaskhArabic-Regular.ttf
+      - run: test -f dist/modules/ai-tutor/infrastructure/ocr/tessdata/fas.traineddata
+      - run: test -f dist/modules/ai-tutor/infrastructure/ocr/tessdata/eng.traineddata
       - uses: actions/upload-artifact@v4
         if: always()
         with:
