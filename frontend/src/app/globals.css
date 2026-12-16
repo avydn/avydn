@@ -381,7 +381,7 @@ select.field-control {
 .btn-secondary.btn-compact,
 .btn-accent.btn-compact,
 .btn-danger.btn-compact {
-  min-height: 2.5rem;
+  min-height: 2.75rem;
   padding-inline: 1rem;
   font-size: 0.875rem;
   border-radius: 0.85rem;

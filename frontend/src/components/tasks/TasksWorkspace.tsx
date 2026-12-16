@@ -521,7 +521,7 @@ function TaskListView({
             <button
               type="button"
               onClick={() => onToggle(task)}
-              className={`mt-0.5 inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-xl border ${
+              className={`mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border ${
                 task.status === "done"
                   ? "border-primary bg-primary text-on-primary"
                   : "border-border bg-surface text-transparent"
@@ -558,7 +558,7 @@ function TaskListView({
               <button
                 type="button"
                 onClick={() => onDelete(task)}
-                className="inline-flex min-h-8 min-w-8 cursor-pointer items-center justify-center rounded-lg text-muted-fg hover:bg-soft hover:text-accent"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg hover:bg-soft hover:text-accent"
                 aria-label="حذف تسک"
               >
                 <Trash2 className="h-4 w-4" />

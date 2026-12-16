@@ -46,7 +46,7 @@ export function WidgetShell({
           href ? (
             <Link
               href={href}
-              className="inline-flex min-h-8 min-w-8 items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
+              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
               aria-label={`رفتن به ${label}`}
             >
               <ArrowUpRight className="h-4 w-4" aria-hidden />

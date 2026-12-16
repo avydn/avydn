@@ -52,7 +52,7 @@ export function Header() {
             : "nav-idle"
         }`}
       >
-        <Link href="/" className="group flex min-w-0 items-center gap-2 cursor-pointer sm:gap-2.5">
+        <Link href="/" className="group flex min-h-11 min-w-0 items-center gap-2 cursor-pointer sm:gap-2.5">
           <span className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary shadow-[0_8px_20px_rgba(13,148,136,0.35)]">
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>

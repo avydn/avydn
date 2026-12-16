@@ -69,10 +69,10 @@ export function StudyStats({
                 هدف هفتگی
               </p>
               {editing ? (
-                <form onSubmit={(event) => void submit(event)} className="mt-1 flex gap-1">
+                <form onSubmit={(event) => void submit(event)} className="mt-1 flex gap-2">
                   <input
                     type="number"
-                    className="field-control min-h-9 w-24"
+                    className="field-control min-h-11 w-24"
                     min={60}
                     max={10080}
                     value={draft}
