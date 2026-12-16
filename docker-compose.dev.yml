@@ -12,6 +12,10 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-novis}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-novis_dev_password}
@@ -27,6 +31,10 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    security_opt:
+      - no-new-privileges:true
     command: ['redis-server', '--appendonly', 'yes']
     volumes:
       - redis_data:/data
@@ -42,6 +50,10 @@ services:
   storage:
     image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
     command: server /data --console-address ":9001"
     environment:
       RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:-novisminio}
@@ -51,6 +63,8 @@ services:
 
   storage-init:
     image: amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       storage:
         condition: service_started
@@ -82,6 +96,8 @@ services:
     # + watch): this service exists solely to apply migrations.
     entrypoint: ["./node_modules/.bin/prisma", "migrate", "deploy"]
     restart: "no"
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       postgres:
         condition: service_healthy
@@ -99,6 +115,10 @@ services:
     # Graceful SIGTERM drain (#25) — see docker-compose.yml.
     stop_grace_period: 15s
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 2.0
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       postgres:
         condition: service_healthy
@@ -176,6 +196,10 @@ services:
       context: ./frontend
       dockerfile: Dockerfile.dev
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       api:
         condition: service_started
@@ -199,6 +223,10 @@ services:
   nginx:
     image: nginx:1.27-alpine
     restart: unless-stopped
+    mem_limit: 256m
+    cpus: 0.5
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       api:
         condition: service_started
@@ -209,6 +237,11 @@ services:
     volumes:
       # Directory mount, NOT single-file (#24) — see docker-compose.yml.
       - ./nginx:/etc/nginx/conf.d:ro
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1/']
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
 volumes:
   postgres_data:
