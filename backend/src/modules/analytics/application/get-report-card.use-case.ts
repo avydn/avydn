@@ -43,6 +43,24 @@ export type ReportCard = {
   generatedAt: string;
 };
 
+/**
+ * First-half vs second-half average of one subject's attempts.
+ * Fewer than two attempts cannot form both halves, so the trend is flat.
+ */
+function subjectTrend(percents: number[]): 'up' | 'down' | 'flat' {
+  if (percents.length < 2) return 'flat';
+  const midpoint = Math.floor(percents.length / 2);
+  const first = percents.slice(0, midpoint);
+  const second = percents.slice(midpoint);
+  const firstAvg = first.reduce((a, b) => a + b, 0) / first.length;
+  const secondAvg = second.reduce((a, b) => a + b, 0) / second.length;
+  return secondAvg > firstAvg + 2
+    ? 'up'
+    : secondAvg < firstAvg - 2
+      ? 'down'
+      : 'flat';
+}
+
 @Injectable()
 export class GetReportCardUseCase {
   constructor(
@@ -89,31 +107,20 @@ export class GetReportCardUseCase {
       this.estimate.forStudent(studentId).catch(() => null),
     ]);
 
-    const trends = analytics.trend as Array<{ percent: number }>;
+    // Trend per subject (#21): group the chronological attempt rows by the
+    // subject each row carries; never reuse the all-subjects series.
+    const percentsBySubject = new Map<string, number[]>();
+    for (const row of analytics.trend) {
+      if (row.percent == null) continue;
+      const rows = percentsBySubject.get(row.subject) ?? [];
+      rows.push(row.percent);
+      percentsBySubject.set(row.subject, rows);
+    }
     const subjects: ReportCard['subjects'] = analytics.subjects.map(
-      (subject) => {
-        const trend = trends
-          .filter((row) => row.percent != null)
-          .map((row) => row.percent);
-        const midpoint = Math.floor(trend.length / 2);
-        const first = trend.slice(0, midpoint);
-        const second = trend.slice(midpoint);
-        const firstAvg = first.length
-          ? first.reduce((a, b) => a + b, 0) / first.length
-          : 0;
-        const secondAvg = second.length
-          ? second.reduce((a, b) => a + b, 0) / second.length
-          : 0;
-        return {
-          ...subject,
-          trend:
-            secondAvg > firstAvg + 2
-              ? 'up'
-              : secondAvg < firstAvg - 2
-                ? 'down'
-                : 'flat',
-        };
-      },
+      (subject) => ({
+        ...subject,
+        trend: subjectTrend(percentsBySubject.get(subject.subject) ?? []),
+      }),
     );
 
     return {
@@ -127,7 +134,7 @@ export class GetReportCardUseCase {
       exams: analytics.trend.map((attempt) => ({
         attemptId: attempt.attemptId,
         title: attempt.examTitle,
-        subject: '',
+        subject: attempt.subject,
         score: attempt.score,
         maxScore: attempt.maxScore,
         percent: attempt.percent,

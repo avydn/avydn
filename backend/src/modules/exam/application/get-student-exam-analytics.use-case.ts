@@ -90,12 +90,17 @@ export class GetStudentExamAnalyticsUseCase {
       }
     }
 
+    // Same fallback everywhere so trend rows group with their subject row.
+    const subjectOf = (examId: string): string =>
+      examById.get(examId)?.subject ?? 'سایر';
+
     const trend = submitted
       .slice()
       .sort((a, b) => a.startedAt.getTime() - b.startedAt.getTime())
       .map((attempt) => ({
         attemptId: attempt.id,
         examTitle: examById.get(attempt.examId)?.title ?? 'آزمون',
+        subject: subjectOf(attempt.examId),
         date: tehranDayKey(attempt.startedAt),
         score: attempt.score ?? 0,
         maxScore: attempt.maxScore,
@@ -104,7 +109,7 @@ export class GetStudentExamAnalyticsUseCase {
 
     const bySubject = new Map<string, { total: number; count: number }>();
     for (const attempt of submitted) {
-      const subject = examById.get(attempt.examId)?.subject ?? 'سایر';
+      const subject = subjectOf(attempt.examId);
       const row = bySubject.get(subject) ?? { total: 0, count: 0 };
       row.total += attemptPercent(attempt);
       row.count += 1;
