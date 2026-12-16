@@ -14,24 +14,38 @@ export function ResetPasswordForm() {
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     token ? null : "پیوند بازیابی ناقص است. دوباره از صفحهٔ فراموشی رمز درخواست کنید.",
   );
   const [success, setSuccess] = useState<string | null>(null);
 
+  const passwordError = attempted
+    ? !password
+      ? "رمز جدید را وارد کنید."
+      : password.length < 8
+        ? "رمز جدید باید حداقل ۸ کاراکتر باشد."
+        : undefined
+    : undefined;
+  const confirmError = attempted
+    ? !confirm
+      ? "تکرار رمز را وارد کنید."
+      : confirm !== password
+        ? "تکرار رمز با رمز جدید یکی نیست."
+        : undefined
+    : undefined;
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setSuccess(null);
+    setAttempted(true);
     if (!token) {
       setError("پیوند بازیابی ناقص است.");
       return;
     }
-    if (password !== confirm) {
-      setError("تکرار رمز با رمز جدید یکی نیست.");
-      return;
-    }
+    if (password.length < 8 || confirm !== password) return;
     setLoading(true);
     try {
       await confirmPasswordResetApi(token, password);
@@ -49,7 +63,7 @@ export function ResetPasswordForm() {
       <FormError message={error} />
       <FormSuccess message={success} />
 
-      <Field label="رمز جدید" hint="حداقل ۸ کاراکتر">
+      <Field label="رمز جدید" error={passwordError} hint="حداقل ۸ کاراکتر">
         <TextInput
           type="password"
           name="password"
@@ -63,7 +77,7 @@ export function ResetPasswordForm() {
         />
       </Field>
 
-      <Field label="تکرار رمز جدید">
+      <Field label="تکرار رمز جدید" error={confirmError}>
         <TextInput
           type="password"
           name="confirm"

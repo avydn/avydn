@@ -66,6 +66,12 @@ export function TaskForm({
     initial?.priority ?? "normal",
   );
   const [kind, setKind] = useState<TaskKind>(initial?.kind ?? "study");
+  const [attempted, setAttempted] = useState(false);
+
+  const titleError =
+    attempted && !title.trim() ? "عنوان تسک را وارد کنید." : undefined;
+  const subjectError =
+    attempted && !subject ? "درس مرتبط را انتخاب کنید." : undefined;
 
   const subjects = useMemo(() => {
     const source = user.role === "parent" ? child : user;
@@ -82,6 +88,8 @@ export function TaskForm({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    setAttempted(true);
+    if (!title.trim() || !subject) return;
     const minutes = Number(estimatedMinutes);
     await onSubmit({
       title: title.trim(),
@@ -109,6 +117,7 @@ export function TaskForm({
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}
+        noValidate
         tabIndex={-1}
         className="relative z-[1] max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] border border-border bg-surface p-5 shadow-[var(--shadow-lift)] outline-none sm:rounded-[1.75rem] sm:p-6"
       >
@@ -130,7 +139,7 @@ export function TaskForm({
         </div>
 
         <div className="space-y-4">
-          <Field label="عنوان">
+          <Field label="عنوان" error={titleError}>
             <TextInput
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -150,7 +159,7 @@ export function TaskForm({
             />
           </Field>
 
-          <Field label="درس مرتبط">
+          <Field label="درس مرتبط" error={subjectError}>
             <select
               className="field-control"
               value={subject}
@@ -195,6 +204,7 @@ export function TaskForm({
                 <button
                   key={item}
                   type="button"
+                  aria-pressed={priority === item}
                   onClick={() => setPriority(item)}
                   className={`min-h-11 cursor-pointer rounded-xl border text-sm font-bold transition ${
                     priority === item
@@ -215,6 +225,7 @@ export function TaskForm({
                 <button
                   key={item}
                   type="button"
+                  aria-pressed={kind === item}
                   onClick={() => setKind(item)}
                   className={`min-h-11 cursor-pointer rounded-xl border text-sm font-bold transition ${
                     kind === item

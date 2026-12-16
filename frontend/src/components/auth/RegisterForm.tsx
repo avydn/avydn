@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
 import { AuthError, isStaffRole, type UserRole } from "@/lib/auth/types";
 import { LegalInlineLinks } from "@/components/legal/LegalLinks";
@@ -24,12 +24,26 @@ export function RegisterForm() {
   const [password, setPassword] = useState("");
   const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [parentalConsent, setParentalConsent] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const submitHintId = useId();
 
   const needsParentalConsent = role === "student";
   const canSubmit =
     acceptedTerms && (!needsParentalConsent || parentalConsent);
+
+  const fullNameError =
+    attempted && !fullName.trim() ? "نام و نام خانوادگی را وارد کنید." : undefined;
+  const emailError =
+    attempted && !email.trim() ? "ایمیل را وارد کنید." : undefined;
+  const passwordError = attempted
+    ? !password
+      ? "رمز عبور را وارد کنید."
+      : password.length < 8
+        ? "رمز عبور باید حداقل ۸ کاراکتر باشد."
+        : undefined
+    : undefined;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -42,6 +56,8 @@ export function RegisterForm() {
       setError("برای حساب دانش‌آموز باید تأیید کنید که ولی از حساب مطلع است.");
       return;
     }
+    setAttempted(true);
+    if (!fullName.trim() || !email.trim() || password.length < 8) return;
     setLoading(true);
     try {
       await register({
@@ -67,7 +83,7 @@ export function RegisterForm() {
 
       <RoleToggle value={role} onChange={setRole} />
 
-      <Field label="نام و نام خانوادگی">
+      <Field label="نام و نام خانوادگی" error={fullNameError}>
         <TextInput
           name="fullName"
           autoComplete="name"
@@ -80,6 +96,7 @@ export function RegisterForm() {
 
       <Field
         label="ایمیل"
+        error={emailError}
         hint="لینک تأیید به این نشانی می‌آید. تا تأیید، خرید اشتراک ممکن نیست."
       >
         <TextInput
@@ -95,7 +112,7 @@ export function RegisterForm() {
         />
       </Field>
 
-      <Field label="رمز عبور" hint="حداقل ۸ کاراکتر">
+      <Field label="رمز عبور" error={passwordError} hint="حداقل ۸ کاراکتر">
         <TextInput
           type="password"
           name="password"
@@ -121,9 +138,20 @@ export function RegisterForm() {
         ) : null}
       </div>
 
-      <SubmitButton loading={loading} disabled={!canSubmit}>
+      <SubmitButton
+        loading={loading}
+        disabled={!canSubmit}
+        aria-describedby={!canSubmit ? submitHintId : undefined}
+      >
         ساخت حساب
       </SubmitButton>
+      {!canSubmit ? (
+        <p id={submitHintId} className="text-center text-xs text-muted-fg">
+          {needsParentalConsent
+            ? "برای ادامه باید هر دو مورد را تأیید کنید."
+            : "برای ادامه باید قوانین استفاده و حریم خصوصی را بپذیرید."}
+        </p>
+      ) : null}
     </form>
   );
 }

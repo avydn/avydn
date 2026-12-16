@@ -15,14 +15,20 @@ import {
 export function ForgotPasswordForm() {
   const { requestPasswordReset } = useAuth();
   const [email, setEmail] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
+
+  const emailError =
+    attempted && !email.trim() ? "ایمیل را وارد کنید." : undefined;
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    setAttempted(true);
+    if (!email.trim()) return;
     setLoading(true);
     try {
       await requestPasswordReset(email);
@@ -41,7 +47,7 @@ export function ForgotPasswordForm() {
       <FormError message={error} />
       <FormSuccess message={success} />
 
-      <Field label="ایمیل حساب">
+      <Field label="ایمیل حساب" error={emailError}>
         <TextInput
           type="email"
           name="email"

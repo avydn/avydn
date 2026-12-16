@@ -277,6 +277,7 @@ function ProfileEditForm({ user }: { user: User }) {
     user.profile.childInviteCode ?? "",
   );
   const [loading, setLoading] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -335,10 +336,31 @@ function ProfileEditForm({ user }: { user: User }) {
     );
   }
 
+  const fullNameError =
+    attempted && !fullName.trim() ? "نام و نام خانوادگی را وارد کنید." : undefined;
+  const gradeError =
+    attempted && isStudent && !grade ? "پایه تحصیلی را انتخاب کنید." : undefined;
+  const trackError =
+    attempted && isStudent && grade && requiresTrack(grade) && !track
+      ? "رشته تحصیلی را انتخاب کنید."
+      : undefined;
+  const inviteCodeError =
+    attempted && isParent && !childInviteCode.trim()
+      ? "کد دعوت فرزند را وارد کنید."
+      : undefined;
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    setAttempted(true);
+    if (
+      !fullName.trim() ||
+      (isStudent && (!grade || (requiresTrack(grade) && !track))) ||
+      (isParent && !childInviteCode.trim())
+    ) {
+      return;
+    }
     setLoading(true);
     try {
       await updateProfile({
@@ -383,7 +405,7 @@ function ProfileEditForm({ user }: { user: User }) {
           <FormSuccess message={success} />
         </div>
 
-        <Field label="نام و نام خانوادگی">
+        <Field label="نام و نام خانوادگی" error={fullNameError}>
           <TextInput
             name="fullName"
             autoComplete="name"
@@ -411,6 +433,7 @@ function ProfileEditForm({ user }: { user: User }) {
             <div className={grade && requiresTrack(grade) ? undefined : "sm:col-span-2"}>
               <Field
                 label="پایه تحصیلی"
+                error={gradeError}
                 hint={`${GRADE_COVERAGE_LABEL} — ابتدایی، متوسطه اول و متوسطه دوم`}
               >
               <select
@@ -441,7 +464,7 @@ function ProfileEditForm({ user }: { user: User }) {
             </div>
 
             {grade && requiresTrack(grade) ? (
-              <Field label="رشته تحصیلی">
+              <Field label="رشته تحصیلی" error={trackError}>
                 <select
                   name="track"
                   value={track ?? ""}
@@ -526,6 +549,7 @@ function ProfileEditForm({ user }: { user: User }) {
           <div className="sm:col-span-2">
             <Field
               label="کد دعوت فرزند"
+              error={inviteCodeError}
               hint="کد را از پروفایل دانش‌آموز بگیرید — کدهای جدید ۸ نویسه‌ای‌اند و کدهای قدیمی ۴ نویسه‌ای هم پذیرفته می‌شوند"
             >
             <TextInput
