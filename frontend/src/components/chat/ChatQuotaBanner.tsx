@@ -13,12 +13,15 @@ type ChatQuotaBannerProps = {
   usage: DailyUsage | null;
   error: string | null;
   errorCode: ChatErrorCode | null;
+  /** Resends the failed chat turn (#38); rendered only on generic errors. */
+  onRetry?: () => void;
 };
 
 export function ChatQuotaBanner({
   usage,
   error,
   errorCode,
+  onRetry,
 }: ChatQuotaBannerProps) {
   const limitReached = Boolean(usage && usage.used >= usage.limit);
   const dailyLimit = errorCode === "DAILY_LIMIT" || limitReached;
@@ -115,7 +118,18 @@ export function ChatQuotaBanner({
       role="alert"
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
-      <p>{error}</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <p>{error}</p>
+        {onRetry ? (
+          <button
+            type="button"
+            onClick={onRetry}
+            className="btn-secondary min-h-10 px-4 text-sm"
+          >
+            تلاش دوباره
+          </button>
+        ) : null}
+      </div>
     </div>
   );
 }
