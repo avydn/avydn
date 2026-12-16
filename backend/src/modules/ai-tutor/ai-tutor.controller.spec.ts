@@ -50,6 +50,8 @@ import { FakeLlmProvider } from './testing/fake-llm.provider';
 import { FakeOcrProvider } from './testing/fake-ocr.provider';
 import { AiTutorController } from './ai-tutor.controller';
 import { registerMultipart } from '../../common/http/register-multipart';
+import { MAX_HOMEWORK_IMAGE_BYTES } from '../media/domain/file-rules';
+import { MAX_KNOWLEDGE_FILE_BYTES } from '../knowledge/domain/file-rules';
 
 class TestAuthGuard implements CanActivate {
   canActivate(context: ExecutionContext): boolean {
@@ -464,6 +466,52 @@ describe('AiTutorController (http)', () => {
     expect(uploaded.statusCode).toBe(400);
     expect(JSON.parse(uploaded.payload)).toMatchObject({ code: 'VALIDATION' });
   });
+
+  // #27: raising the global multipart cap to the 20MB knowledge limit must
+  // not relax the 5MB homework cap (enforced in the media domain layer and
+  // by the controller's truncated check above the global cap).
+  it.each([
+    ['larger than 5MB', MAX_HOMEWORK_IMAGE_BYTES + 1],
+    ['larger than the 20MB global cap', MAX_KNOWLEDGE_FILE_BYTES + 1],
+  ])(
+    'rejects a homework photo %s with a validation error',
+    async (_label, size) => {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/conversations',
+        headers: { authorization: STUDENT_HEADER },
+        payload: { subject: 'math' },
+      });
+      const conversation = JSON.parse(created.payload) as { id: string };
+      const jpeg = Buffer.alloc(size, 0x61);
+      jpeg[0] = 0xff;
+      jpeg[1] = 0xd8;
+      jpeg[2] = 0xff;
+      const boundary = '----bigfile';
+      const payload = Buffer.concat([
+        Buffer.from(
+          `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="hw.jpg"\r\nContent-Type: image/jpeg\r\n\r\n`,
+        ),
+        jpeg,
+        Buffer.from(`\r\n--${boundary}--\r\n`),
+      ]);
+
+      const uploaded = await app.inject({
+        method: 'POST',
+        url: `/conversations/${conversation.id}/attachments`,
+        headers: {
+          authorization: STUDENT_HEADER,
+          'content-type': `multipart/form-data; boundary=${boundary}`,
+        },
+        payload,
+      });
+      expect(uploaded.statusCode).toBe(400);
+      expect(JSON.parse(uploaded.payload)).toMatchObject({
+        code: 'VALIDATION',
+      });
+      expect(uploaded.payload).toContain('۵ مگابایت');
+    },
+  );
 
   it('forbids a parent from uploading a homework photo', async () => {
     const created = await app.inject({

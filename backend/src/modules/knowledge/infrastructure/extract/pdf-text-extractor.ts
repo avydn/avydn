@@ -8,7 +8,11 @@ export async function extractTextFromPdf(
   bytes: Uint8Array,
 ): Promise<ExtractedPage[]> {
   try {
-    const result = await extractText(bytes, { mergePages: false });
+    // unpdf rejects Node Buffers ("provide binary data as Uint8Array");
+    // upload controllers hand us the Buffer from `part.toBuffer()` (#27).
+    const result = await extractText(new Uint8Array(bytes), {
+      mergePages: false,
+    });
     return result.text
       .map((text, index) => ({ page: index + 1, text }))
       .filter((item) => item.text.trim().length > 0);

@@ -91,6 +91,15 @@ export class KnowledgeController {
     for await (const part of request.parts()) {
       if (part.type === 'file') {
         bytes = await part.toBuffer();
+        // #27: `throwFileSizeLimit: false` (register-multipart) makes an
+        // oversized upload arrive truncated at the global 20MB cap instead
+        // of throwing — never ingest a partial file.
+        if (part.file.truncated) {
+          throw new KnowledgeDomainError(
+            'VALIDATION',
+            'حجم فایل باید حداکثر ۲۰ مگابایت باشد.',
+          );
+        }
         declaredMime = part.mimetype;
       } else {
         fields[part.fieldname] = String(part.value);
