@@ -1,7 +1,7 @@
 # Novis CI/CD — GitLab (self-hosted: git.poorteghal.ir)
 #
 # Replaces the former `.github/workflows/ci.yml` after the GitHub -> GitLab move.
-# Job parity is intentional: backend / frontend / integration / docker + a staging
+# Job parity is intentional: backend / frontend / integration / docker / security + a staging
 # deploy job. Production stays OUT of CI on purpose: it needs human
 # `CONFIRM_PROD=yes` per deploy (AGENTS.md), same as the `novis-staging` skill.
 #
@@ -146,6 +146,27 @@ frontend:
     - npm run lint
     - npm run test
     - npm run build
+
+# Mirror of the `security` job's audit gate in `.github/workflows/ci.yml`
+# (#34): production deps only (`--omit=dev`), blocking at high+ — the same
+# bar as #15/#16 acceptance (zero high/critical production vulnerabilities).
+# CodeQL and SHA-pinning are GitHub-only and have no GitLab equivalent.
+# `npm audit` reads the lockfiles, so no `npm ci` is needed.
+security:
+  extends: .backend_node
+  stage: verify
+  timeout: 10m
+  script:
+    - |
+      status=0
+      for pkg in backend frontend; do
+        echo "=== npm audit --omit=dev --audit-level=high ($pkg) ==="
+        (cd "$pkg" && npm audit --omit=dev --audit-level=high) || status=1
+      done
+      if [ "$status" -ne 0 ]; then
+        echo "npm audit found high/critical production vulnerabilities"
+        exit 1
+      fi
 
 docker:
   stage: verify

@@ -1,0 +1,80 @@
+# Dependabot configuration for Novis (#34).
+#
+# Weekly update PRs for npm (both packages), GitHub Actions (the SHA pins in
+# .github/workflows/ carry their version in a trailing comment, which
+# Dependabot rewrites on bump), and the Docker base images.
+#
+# Docker limitation (#34, out of scope there): backend/Dockerfile and
+# frontend/Dockerfile use floating base-image tags (node:22-alpine) without
+# @sha256 digests. Dependabot's docker ecosystem can only propose updates
+# once the base images are digest-pinned, so the docker entries below stay
+# quiet until that happens — digest-pinning the images is not part of #34.
+
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Tehran"
+    labels:
+      - "priority:low"
+      - "technical-debt"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "npm"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Tehran"
+    labels:
+      - "priority:low"
+      - "technical-debt"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Tehran"
+    labels:
+      - "priority:low"
+      - "technical-debt"
+    groups:
+      minor-and-patch:
+        patterns: ["*"]
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: "docker"
+    directory: "/backend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Tehran"
+    labels:
+      - "priority:low"
+      - "technical-debt"
+
+  - package-ecosystem: "docker"
+    directory: "/frontend"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "06:00"
+      timezone: "Asia/Tehran"
+    labels:
+      - "priority:low"
+      - "technical-debt"

@@ -17,6 +17,7 @@ Source of truth for CI is `.gitlab-ci.yml` at the repo root. The former
 | --- | --- | --- |
 | `verify` | `backend` | Persian-font check, `prisma validate/generate`, `lint:check`, unit tests + coverage artifact, build, font in `dist/` |
 | `verify` | `frontend` | `npm run lint`, production build |
+| `verify` | `security` | `npm audit --omit=dev --audit-level=high` for both packages (#34 audit gate; mirrors the GitHub `security` job minus CodeQL, which is GitHub-only) |
 | `verify` | `docker` | 3× `docker compose config --quiet`, `nginx -t` on the real gateway config, buildx builds of the API + web images |
 | `integration` | `integration` | pgvector/pgvector:pg16 service, `migrate deploy` + `migrate status`, e2e suite |
 | `deploy` | `deploy_staging` | manual, `main` only, `tags: [staging]` → `sh ops/staging/deploy.sh` |
@@ -50,7 +51,7 @@ docker exec -it gitlab-runner gitlab-runner register \
   --runner-tag-list "novis,dind"
 ```
 
-The four verify jobs carry `tags: [novis]`, so a runner registered with
+The verify jobs (backend, frontend, docker, security) plus `integration` carry `tags: [novis]`, so a runner registered with
 `--run-untagged=false` picks them up; `deploy_staging` carries `tags: [staging]`.
 If privileged (dind) runners are separated later, add the extra tag to the
 `docker` job only.
@@ -87,7 +88,7 @@ Settings → Merge requests: enable **Pipelines must succeed**. This is the hard
 requirement — GitLab (unlike Actions) has no aggregator job that re-checks the
 other jobs' results, so if this switch is ever turned off, a red `main` can pass
 review. As a second layer, require these checks in Settings → Repository →
-Protected branches for `main`: `backend`, `frontend`, `docker`, `integration`.
+Protected branches for `main`: `backend`, `frontend`, `docker`, `integration`, `security`.
 
 The `staging` environment (already declared in the pipeline) is created on first
 deploy; its deploy protection can stay at *everyone* — the job is manual and

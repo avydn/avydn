@@ -59,13 +59,13 @@ npm run prisma:seed:questions  # idempotent (skips dupes); rebuilt into API imag
 Single test: `npx jest src/<path>/<file>.spec.ts` (unit) — e2e suite is one file (`test/app.e2e-spec.ts`).
 Frontend (`frontend/`, Node >=20.9): `npm run lint`, `npm run test` (Vitest, `frontend/src/**/*.test.ts`), `npm run build`.
 Known flake: `npm run build` can die with `TurbopackInternalError: Failed to write app endpoint /page` (`ModuleGraph::from_graphs was canceled`) from a stale `frontend/.next`. Clear that directory (the assistant's `rm -rf` is denied → ask the human) and rebuild; CI builds clean and is unaffected.
-Docker/CI parity (`ci.yml` jobs: backend, frontend, integration, docker — all required):
+Docker/CI parity (`ci.yml` jobs: backend, frontend, integration, docker, security — first four are required status checks; `security` (#34 CodeQL + `npm audit --omit=dev --audit-level=high` gate) must still be added to branch protection):
 ```bash
 docker compose -f docker-compose.yml config --quiet
 docker compose -f docker-compose.dev.yml config --quiet
 docker compose -f backend/docker-compose.yml config --quiet
 ```
-GitHub Actions workflow `.github/workflows/ci.yml` mirrors `.gitlab-ci.yml` job-for-job (backend, frontend, integration, docker — all required; enable them as required status checks in branch protection). `.gitlab-ci.yml` + `ops/ci/README.md` remain as reference for the former self-hosted GitLab runner.
+GitHub Actions workflow `.github/workflows/ci.yml` mirrors `.gitlab-ci.yml` job-for-job (backend, frontend, integration, docker, security). All `uses:` are SHA-pinned (`#34`; Dependabot `.github/dependabot.yml` proposes bumps) and the `security` job's audit gate (`--omit=dev`, blocking at high+) is mirrored in GitLab — CodeQL/SHA-pinning are GitHub-only. `.gitlab-ci.yml` + `ops/ci/README.md` remain as reference for the former self-hosted GitLab runner.
 
 ## API / auth conventions
 
