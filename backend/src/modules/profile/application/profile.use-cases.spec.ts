@@ -519,6 +519,46 @@ describe('Profile use cases', () => {
         getStudentSnapshot.execute('22222222-2222-2222-2222-222222222222'),
       ).rejects.toMatchObject({ code: 'NOT_FOUND' });
     });
+
+    it('executeMany batches deduped ids in one query and omits non-students (#28)', async () => {
+      repo.seed(makeStudentUser({ fullName: 'آوا محمدی' }));
+      repo.seed(
+        makeStudentUser({
+          id: '33333333-3333-3333-3333-333333333333',
+          email: 'peer@novis.app',
+          fullName: 'بهار احمدی',
+        }),
+      );
+      repo.seed(makeParentUser());
+      const findMany = jest.spyOn(repo, 'findStudentSnapshots');
+
+      const snapshots = await getStudentSnapshot.executeMany([
+        '11111111-1111-1111-1111-111111111111',
+        '33333333-3333-3333-3333-333333333333',
+        '11111111-1111-1111-1111-111111111111',
+        '22222222-2222-2222-2222-222222222222',
+        '99999999-9999-9999-9999-999999999999',
+      ]);
+
+      expect(findMany).toHaveBeenCalledTimes(1);
+      expect(findMany).toHaveBeenCalledWith([
+        '11111111-1111-1111-1111-111111111111',
+        '33333333-3333-3333-3333-333333333333',
+        '22222222-2222-2222-2222-222222222222',
+        '99999999-9999-9999-9999-999999999999',
+      ]);
+      expect([...snapshots.keys()]).toEqual([
+        '11111111-1111-1111-1111-111111111111',
+        '33333333-3333-3333-3333-333333333333',
+      ]);
+      expect(
+        snapshots.get('33333333-3333-3333-3333-333333333333'),
+      ).toMatchObject({ fullName: 'بهار احمدی' });
+      await expect(getStudentSnapshot.executeMany([])).resolves.toEqual(
+        new Map(),
+      );
+      expect(findMany).toHaveBeenCalledTimes(1);
+    });
   });
 
   describe('ListCohortStudentIdsUseCase', () => {

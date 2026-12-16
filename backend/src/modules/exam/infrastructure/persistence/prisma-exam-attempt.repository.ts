@@ -240,6 +240,24 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
     return rows.map((row) => mapAttempt(row));
   }
 
+  async listForExamPaged(
+    examId: string,
+    options: { skip: number; take: number },
+  ): Promise<ExamAttemptRecord[]> {
+    const rows = await this.prisma.examAttempt.findMany({
+      where: { examId },
+      orderBy: { startedAt: 'desc' },
+      skip: options.skip,
+      take: options.take,
+      include: ATTEMPT_INCLUDE,
+    });
+    return rows.map((row) => mapAttempt(row));
+  }
+
+  async countForExam(examId: string): Promise<number> {
+    return this.prisma.examAttempt.count({ where: { examId } });
+  }
+
   async listForStudent(
     studentId: string,
     from?: Date,

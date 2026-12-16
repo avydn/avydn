@@ -122,6 +122,20 @@ export class PrismaExamRepository implements ExamRepository {
     return row ? this.map(row) : null;
   }
 
+  async findByIds(ids: string[]): Promise<ExamRecord[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.prisma.exam.findMany({
+      where: { id: { in: [...new Set(ids)] } },
+      include: {
+        questions: {
+          include: { question: true },
+          orderBy: { sortOrder: 'asc' },
+        },
+      },
+    });
+    return rows.map((row) => this.map(row));
+  }
+
   async list(query: ListExamsQuery): Promise<ExamRecord[]> {
     const rows = await this.prisma.exam.findMany({
       where: {

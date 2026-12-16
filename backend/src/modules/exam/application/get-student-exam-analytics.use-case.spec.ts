@@ -70,11 +70,17 @@ describe('GetStudentExamAnalyticsUseCase trend subjects (#21)', () => {
       ['exam-math', examRecord('exam-math', 'آزمون ریاضی', 'math')],
       ['exam-science', examRecord('exam-science', 'آزمون علوم', 'science')],
     ]);
-    const exams = {
-      findById: jest.fn((id: string) =>
-        Promise.resolve(examsById.get(id) ?? null),
+    const findById = jest.fn((id: string) =>
+      Promise.resolve(examsById.get(id) ?? null),
+    );
+    const findByIds = jest.fn((ids: string[]) =>
+      Promise.resolve(
+        ids
+          .map((id) => examsById.get(id))
+          .filter((exam): exam is ExamRecord => Boolean(exam)),
       ),
-    } as unknown as ExamRepository;
+    );
+    const exams = { findById, findByIds } as unknown as ExamRepository;
     const attempts = new InMemoryExamAttemptRepository();
     attempts.seed(attempt('a1', 'exam-math', '2026-01-10T08:00:00.000Z', 40));
     attempts.seed(
@@ -107,5 +113,54 @@ describe('GetStudentExamAnalyticsUseCase trend subjects (#21)', () => {
         expect.objectContaining({ subject: 'سایر', attempts: 1 }),
       ]),
     );
+    // #28: one batch query for all distinct exams — no per-exam findById.
+    expect(findByIds).toHaveBeenCalledTimes(1);
+    expect(findByIds.mock.calls[0][0]).toEqual(
+      expect.arrayContaining(['exam-math', 'exam-science', 'exam-gone']),
+    );
+    expect(findByIds.mock.calls[0][0]).toHaveLength(3);
+    expect(findById).not.toHaveBeenCalled();
+  });
+
+  it('fetches a repeated exam once via a single findByIds call (#28)', async () => {
+    const examsById = new Map([
+      ['exam-math', examRecord('exam-math', 'آزمون ریاضی', 'math')],
+    ]);
+    const findByIds = jest.fn((ids: string[]) =>
+      Promise.resolve(
+        ids
+          .map((id) => examsById.get(id))
+          .filter((exam): exam is ExamRecord => Boolean(exam)),
+      ),
+    );
+    const exams = {
+      findById: jest.fn(() => Promise.resolve(null)),
+      findByIds,
+    } as unknown as ExamRepository;
+    const attempts = new InMemoryExamAttemptRepository();
+    attempts.seed(attempt('a1', 'exam-math', '2026-01-10T08:00:00.000Z', 40));
+    attempts.seed(attempt('a2', 'exam-math', '2026-01-12T08:00:00.000Z', 80));
+    const profiles = {} as unknown as ProfileFacade;
+    const useCase = new GetStudentExamAnalyticsUseCase(
+      exams,
+      attempts,
+      profiles,
+    );
+
+    const analytics = await useCase.execute(student, {
+      studentId: STUDENT_ID,
+      from: '2026-01-01',
+      to: '2026-03-31',
+    });
+
+    expect(findByIds).toHaveBeenCalledTimes(1);
+    expect(findByIds).toHaveBeenCalledWith(['exam-math']);
+    expect(analytics.trend.map((point) => point.subject)).toEqual([
+      'math',
+      'math',
+    ]);
+    expect(analytics.subjects).toEqual([
+      { subject: 'math', averagePercent: 60, attempts: 2 },
+    ]);
   });
 });

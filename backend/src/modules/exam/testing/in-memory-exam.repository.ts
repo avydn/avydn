@@ -188,6 +188,13 @@ export class InMemoryExamRepository implements ExamRepository {
     return exam ? structuredClone(exam) : null;
   }
 
+  async findByIds(ids: string[]): Promise<ExamRecord[]> {
+    return [...new Set(ids)]
+      .map((id) => this.exams.get(id))
+      .filter((exam): exam is ExamRecord => Boolean(exam))
+      .map((exam) => structuredClone(exam));
+  }
+
   async list(query: ListExamsQuery): Promise<ExamRecord[]> {
     return [...this.exams.values()]
       .filter((exam) => exam.creatorUserId === query.creatorUserId)

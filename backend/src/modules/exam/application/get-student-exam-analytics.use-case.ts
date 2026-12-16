@@ -82,11 +82,13 @@ export class GetStudentExamAnalyticsUseCase {
       (attempt) => attempt.status !== 'in_progress',
     );
 
+    // One batch query for every distinct exam in range (#28), replacing
+    // the per-exam findById loop. Deleted exams stay absent from the map.
     const examById = new Map<string, ExamRecord>();
-    for (const attempt of submitted) {
-      if (!examById.has(attempt.examId)) {
-        const exam = await this.exams.findById(attempt.examId);
-        if (exam) examById.set(attempt.examId, exam);
+    const examIds = [...new Set(submitted.map((attempt) => attempt.examId))];
+    if (examIds.length > 0) {
+      for (const exam of await this.exams.findByIds(examIds)) {
+        examById.set(exam.id, exam);
       }
     }
 

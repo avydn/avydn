@@ -185,6 +185,24 @@ export class PrismaProfileRepository implements ProfileRepository {
     };
   }
 
+  async findStudentSnapshots(
+    studentIds: string[],
+  ): Promise<StudentSnapshotRecord[]> {
+    if (studentIds.length === 0) return [];
+    const students = await this.prisma.student.findMany({
+      where: { userId: { in: [...new Set(studentIds)] } },
+      include: { user: { select: { fullName: true } } },
+    });
+    return students.map((student) => ({
+      id: student.userId,
+      fullName: student.user.fullName,
+      grade: student.grade,
+      track: student.track,
+      subjects: student.subjects,
+      inviteCode: student.inviteCode,
+    }));
+  }
+
   async listCohortStudentIds(
     grade: number,
     track: string | null,

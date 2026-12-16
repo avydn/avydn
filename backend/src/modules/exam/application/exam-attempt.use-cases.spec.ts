@@ -53,6 +53,23 @@ function makeProfiles(): ProfileFacade {
       }),
     ),
     requireLinkedChild: jest.fn(() => Promise.resolve({ id: STUDENT_ID })),
+    studentSnapshots: jest.fn((ids: string[]) =>
+      Promise.resolve(
+        new Map(
+          ids.map((id) => [
+            id,
+            {
+              id,
+              fullName: 'آوا محمدی',
+              grade: 9,
+              track: null,
+              subjects: ['math'],
+              inviteCode: 'NOVIS-9A2K',
+            },
+          ]),
+        ),
+      ),
+    ),
   } as unknown as ProfileFacade;
 }
 
@@ -218,6 +235,14 @@ describe('exam attempt use cases', () => {
       studentName: 'آوا محمدی',
       percent: 40,
     });
+  });
+
+  it('findByIds returns each found exam once, with questions, omitting unknown ids (#28)', async () => {
+    const found = await exams.findByIds([exam.id, 'missing-exam', exam.id]);
+    expect(found).toHaveLength(1);
+    expect(found[0]).toMatchObject({ id: exam.id, questionCount: 2 });
+    expect(found[0]?.questions).toHaveLength(2);
+    await expect(exams.findByIds([])).resolves.toEqual([]);
   });
 
   it('feeds additive exam signals without leaking answers', async () => {
