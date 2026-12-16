@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
+import { hasFieldErrors, loginFieldErrors } from "@/lib/forms/validation";
 import { AuthError } from "@/lib/auth/types";
 import {
   Field,
@@ -26,12 +27,18 @@ export function LoginForm() {
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const fieldErrors = loginFieldErrors({ email, password });
+  const visibleErrors = attempted ? fieldErrors : {};
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+    setAttempted(true);
+    if (hasFieldErrors(fieldErrors)) return;
     setLoading(true);
     try {
       const session = await login({ email, password });
@@ -47,7 +54,7 @@ export function LoginForm() {
     <form onSubmit={onSubmit} className="space-y-4" noValidate>
       <FormError message={error} />
 
-      <Field label="ایمیل">
+      <Field label="ایمیل" error={visibleErrors.email}>
         <TextInput
           type="email"
           name="email"
@@ -61,7 +68,7 @@ export function LoginForm() {
         />
       </Field>
 
-      <Field label="رمز عبور">
+      <Field label="رمز عبور" error={visibleErrors.password}>
         <TextInput
           type="password"
           name="password"

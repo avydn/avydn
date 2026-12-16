@@ -39,6 +39,7 @@ import {
   SubmitButton,
   TextInput,
 } from "@/components/auth/FormFields";
+import { hasFieldErrors, profileFieldErrors } from "@/lib/forms/validation";
 import { DashboardPage, DashboardPanel } from "@/components/dashboard/ui";
 
 function roleLabel(role: User["role"]) {
@@ -277,6 +278,7 @@ function ProfileEditForm({ user }: { user: User }) {
     user.profile.childInviteCode ?? "",
   );
   const [loading, setLoading] = useState(false);
+  const [attempted, setAttempted] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -335,10 +337,23 @@ function ProfileEditForm({ user }: { user: User }) {
     );
   }
 
+  const fieldErrors = profileFieldErrors({
+    fullName,
+    isStudent,
+    isParent,
+    completed: user.profile.completed,
+    grade,
+    track,
+    childInviteCode,
+  });
+  const visibleErrors = attempted ? fieldErrors : {};
+
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
+    setAttempted(true);
+    if (hasFieldErrors(fieldErrors)) return;
     setLoading(true);
     try {
       await updateProfile({
@@ -383,7 +398,7 @@ function ProfileEditForm({ user }: { user: User }) {
           <FormSuccess message={success} />
         </div>
 
-        <Field label="نام و نام خانوادگی">
+        <Field label="نام و نام خانوادگی" error={visibleErrors.fullName}>
           <TextInput
             name="fullName"
             autoComplete="name"
@@ -411,6 +426,7 @@ function ProfileEditForm({ user }: { user: User }) {
             <div className={grade && requiresTrack(grade) ? undefined : "sm:col-span-2"}>
               <Field
                 label="پایه تحصیلی"
+                error={visibleErrors.grade}
                 hint={`${GRADE_COVERAGE_LABEL} — ابتدایی، متوسطه اول و متوسطه دوم`}
               >
               <select
@@ -441,7 +457,7 @@ function ProfileEditForm({ user }: { user: User }) {
             </div>
 
             {grade && requiresTrack(grade) ? (
-              <Field label="رشته تحصیلی">
+              <Field label="رشته تحصیلی" error={visibleErrors.track}>
                 <select
                   name="track"
                   value={track ?? ""}
@@ -526,6 +542,7 @@ function ProfileEditForm({ user }: { user: User }) {
           <div className="sm:col-span-2">
             <Field
               label="کد دعوت فرزند"
+              error={visibleErrors.childInviteCode}
               hint="کد را از پروفایل دانش‌آموز بگیرید — کدهای جدید ۸ نویسه‌ای‌اند و کدهای قدیمی ۴ نویسه‌ای هم پذیرفته می‌شوند"
             >
             <TextInput
@@ -535,7 +552,7 @@ function ProfileEditForm({ user }: { user: User }) {
               placeholder="NOVIS-XXXXXXXX"
               value={childInviteCode}
               onChange={(e) => setChildInviteCode(e.target.value.toUpperCase())}
-              required
+              required={!user.profile.completed}
             />
             </Field>
           </div>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { confirmPasswordResetApi } from "@/lib/api/auth";
+import { hasFieldErrors, resetPasswordFieldErrors } from "@/lib/forms/validation";
 import { AuthError } from "@/lib/auth/types";
 import { Field, FormError, FormSuccess, SubmitButton, TextInput } from "./FormFields";
 
@@ -14,24 +15,26 @@ export function ResetPasswordForm() {
 
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
+  const [attempted, setAttempted] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(
     token ? null : "پیوند بازیابی ناقص است. دوباره از صفحهٔ فراموشی رمز درخواست کنید.",
   );
   const [success, setSuccess] = useState<string | null>(null);
 
+  const fieldErrors = resetPasswordFieldErrors({ password, confirm });
+  const visibleErrors = attempted ? fieldErrors : {};
+
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     setError(null);
     setSuccess(null);
+    setAttempted(true);
     if (!token) {
       setError("پیوند بازیابی ناقص است.");
       return;
     }
-    if (password !== confirm) {
-      setError("تکرار رمز با رمز جدید یکی نیست.");
-      return;
-    }
+    if (hasFieldErrors(fieldErrors)) return;
     setLoading(true);
     try {
       await confirmPasswordResetApi(token, password);
@@ -49,7 +52,7 @@ export function ResetPasswordForm() {
       <FormError message={error} />
       <FormSuccess message={success} />
 
-      <Field label="رمز جدید" hint="حداقل ۸ کاراکتر">
+      <Field label="رمز جدید" error={visibleErrors.password} hint="حداقل ۸ کاراکتر">
         <TextInput
           type="password"
           name="password"
@@ -63,7 +66,7 @@ export function ResetPasswordForm() {
         />
       </Field>
 
-      <Field label="تکرار رمز جدید">
+      <Field label="تکرار رمز جدید" error={visibleErrors.confirm}>
         <TextInput
           type="password"
           name="confirm"
