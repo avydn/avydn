@@ -22,7 +22,7 @@ import {
 } from "@/lib/api/tasks";
 import { getSubjectLabel } from "@/lib/curriculum";
 import type { SubjectId, User } from "@/lib/auth/types";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { TaskForm } from "@/components/tasks/TaskForm";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
@@ -92,6 +92,7 @@ export function TasksWorkspace() {
   const [formError, setFormError] = useState<string | null>(null);
   const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
   const [deletingTask, setDeletingTask] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
   const [jalaliMonth, setJalaliMonth] = useState(() => {
     const today = tehranJalaliToday();
     return { jy: today.jy, jm: today.jm };
@@ -117,7 +118,7 @@ export function TasksWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof TaskError ? err.message : "بارگذاری فرزندان ناموفق بود.",
+            err instanceof TaskError ? err.message : "بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -127,7 +128,7 @@ export function TasksWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, reloadKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -158,7 +159,7 @@ export function TasksWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof TaskError ? err.message : "بارگذاری تسک‌ها ناموفق بود.",
+            err instanceof TaskError ? err.message : "بارگذاری تسک‌ها ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -168,7 +169,7 @@ export function TasksWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, isParent, studentId, status, jalaliMonth]);
+  }, [user, isParent, studentId, status, jalaliMonth, reloadKey]);
 
   const summary = list?.summary ?? calendar?.summary ?? emptySummary();
   const items = list?.items ?? [];
@@ -221,7 +222,7 @@ export function TasksWorkspace() {
       setEditing(null);
       await reload();
     } catch (err) {
-      setFormError(err instanceof TaskError ? err.message : "ذخیره تسک ناموفق بود.");
+      setFormError(err instanceof TaskError ? err.message : "ذخیره تسک ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setSubmitting(false);
     }
@@ -234,7 +235,7 @@ export function TasksWorkspace() {
       });
       await reload();
     } catch (err) {
-      setError(err instanceof TaskError ? err.message : "تغییر وضعیت ناموفق بود.");
+      setError(err instanceof TaskError ? err.message : "تغییر وضعیت ناموفق بود. دوباره تلاش کنید.");
     }
   }
 
@@ -255,7 +256,7 @@ export function TasksWorkspace() {
       }
       await reload();
     } catch (err) {
-      setError(err instanceof TaskError ? err.message : "حذف تسک ناموفق بود.");
+      setError(err instanceof TaskError ? err.message : "حذف تسک ناموفق بود. دوباره تلاش کنید.");
       setPendingDeleteTask(null);
     } finally {
       setDeletingTask(false);
@@ -276,7 +277,7 @@ export function TasksWorkspace() {
 
   if (!user) return null;
 
-  if (isParent && childrenReady && children.length === 0) {
+  if (isParent && childrenReady && children.length === 0 && !error) {
     return (
       <DashboardPage>
         <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
@@ -363,9 +364,11 @@ export function TasksWorkspace() {
       </div>
 
       {error ? (
-        <div className="mt-4">
-          <FormError message={error} />
-        </div>
+        <ErrorState
+          message={error}
+          onRetry={() => setReloadKey((key) => key + 1)}
+          className="mt-4"
+        />
       ) : null}
 
       {isParent && !childrenReady ? (

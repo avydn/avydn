@@ -24,7 +24,8 @@ import {
   type PaymentReceipt,
 } from "@/lib/billing/types";
 import type { User } from "@/lib/auth/types";
-import { FormError, ConsentCheckbox } from "@/components/auth/FormFields";
+import { ConsentCheckbox } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { LegalInlineLinks } from "@/components/legal/LegalLinks";
 import { PaymentReceiptCard } from "@/components/billing/PaymentReceiptCard";
 import { RefundPanel } from "@/components/billing/RefundPanel";
@@ -46,6 +47,7 @@ export function BillingWorkspace() {
   const [loading, setLoading] = useState(true);
   const [pendingCode, setPendingCode] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const isParent = user?.role === "parent";
@@ -107,7 +109,7 @@ export function BillingWorkspace() {
           setError(
             err instanceof BillingError
               ? err.message
-              : "بارگذاری اشتراک ناموفق بود.",
+              : "بارگذاری اشتراک ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -118,7 +120,7 @@ export function BillingWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, studentId]);
+  }, [user, studentId, reloadKey]);
 
   const active = subscription?.status === "active";
   const expired = subscription?.status === "expired";
@@ -174,7 +176,7 @@ export function BillingWorkspace() {
       }
       window.location.assign(checkout.paymentUrl);
     } catch (err) {
-      setError(err instanceof BillingError ? err.message : "پرداخت ناموفق بود.");
+      setError(err instanceof BillingError ? err.message : "پرداخت ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setPendingCode(null);
     }
@@ -262,9 +264,11 @@ export function BillingWorkspace() {
       ) : null}
 
       {error ? (
-        <div className="mt-3">
-          <FormError message={error} />
-        </div>
+        <ErrorState
+          message={error}
+          onRetry={() => setReloadKey((key) => key + 1)}
+          className="mt-3"
+        />
       ) : null}
 
       {expired ? (

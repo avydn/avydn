@@ -40,7 +40,7 @@ export async function listTasks(query: {
     const { data } = await api.get<TaskList>("/tasks", { params: query });
     return data;
   } catch (error) {
-    throw toTaskError(error, "بارگذاری تسک‌ها ناموفق بود.");
+    throw toTaskError(error, "بارگذاری تسک‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -56,7 +56,7 @@ export async function getTaskCalendar(query: {
     });
     return data;
   } catch (error) {
-    throw toTaskError(error, "بارگذاری تقویم تسک‌ها ناموفق بود.");
+    throw toTaskError(error, "بارگذاری تقویم تسک‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -66,7 +66,7 @@ export async function createTask(input: CreateTaskInput): Promise<Task> {
     const { data } = await api.post<Task>("/tasks", input);
     return data;
   } catch (error) {
-    throw toTaskError(error, "ثبت تسک ناموفق بود.");
+    throw toTaskError(error, "ثبت تسک ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -79,7 +79,7 @@ export async function updateTask(
     const { data } = await api.patch<Task>(`/tasks/${id}`, input);
     return data;
   } catch (error) {
-    throw toTaskError(error, "به‌روزرسانی تسک ناموفق بود.");
+    throw toTaskError(error, "به‌روزرسانی تسک ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -88,6 +88,6 @@ export async function deleteTask(id: string): Promise<void> {
   try {
     await api.delete(`/tasks/${id}`);
   } catch (error) {
-    throw toTaskError(error, "حذف تسک ناموفق بود.");
+    throw toTaskError(error, "حذف تسک ناموفق بود. دوباره تلاش کنید.");
   }
 }

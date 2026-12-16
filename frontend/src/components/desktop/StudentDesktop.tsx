@@ -98,7 +98,7 @@ export function StudentDesktop() {
       .then(() => reload())
       .catch((err: unknown) => {
         if (!cancelled) {
-          setError(err instanceof Error ? err.message : "بارگذاری خانه ناموفق بود.");
+          setError(err instanceof Error ? err.message : "بارگذاری خانه ناموفق بود. دوباره تلاش کنید.");
         }
       })
       .finally(() => {
@@ -132,7 +132,7 @@ export function StudentDesktop() {
           : current,
       );
       setSaveError(
-        err instanceof Error ? err.message : "ذخیره تنظیمات خانه ناموفق بود.",
+        err instanceof Error ? err.message : "ذخیره تنظیمات خانه ناموفق بود. دوباره تلاش کنید.",
       );
     } finally {
       setSaving(false);
@@ -162,7 +162,7 @@ export function StudentDesktop() {
                   setError(
                     err instanceof Error
                       ? err.message
-                      : "بارگذاری خانه ناموفق بود.",
+                      : "بارگذاری خانه ناموفق بود. دوباره تلاش کنید.",
                   ),
                 )
                 .finally(() => setLoading(false));
@@ -204,7 +204,13 @@ export function StudentDesktop() {
       <WidgetGrid className="mt-4">
         {visible.map((widget, index) =>
           renderWidget(widget.id, data, index * 0.04, () => {
-            void reload().catch(() => undefined);
+            void reload()
+              .catch((err: unknown) =>
+                setError(
+                  err instanceof Error ? err.message : "بارگذاری خانه ناموفق بود.",
+                ),
+              )
+              .finally(() => setLoading(false));
           }),
         )}
       </WidgetGrid>
@@ -294,7 +300,7 @@ function renderWidget(
                 }
               : undefined
           }
-          error={status === "error" ? "بارگذاری تسکها ناموفق بود." : null}
+          error={status === "error" ? "بارگذاری تسکها ناموفق بود. دوباره تلاش کنید." : null}
           onRetry={onRetry}
           className={SPANS[id]}
         />

@@ -7,7 +7,8 @@ import { Library, Pencil, Plus } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { listQuestionBank } from "@/lib/api/exams";
 import { GRADES, SUBJECTS, getSubjectLabel, isSubjectId } from "@/lib/curriculum";
-import { Field, FormError, TextInput } from "@/components/auth/FormFields";
+import { Field, TextInput } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
   DashboardPanel,
@@ -49,6 +50,7 @@ export function QuestionBankWorkspace() {
   const [pageSize, setPageSize] = useState(20);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const allowed = canManageQuestionBank(user?.role);
 
@@ -92,7 +94,7 @@ export function QuestionBankWorkspace() {
           setError(
             err instanceof ExamError
               ? err.message
-              : "بارگذاری بانک سوال ناموفق بود.",
+              : "بارگذاری بانک سوال ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -102,7 +104,7 @@ export function QuestionBankWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, allowed, scope, grade, subject, type, difficulty, q, includeInactive, page]);
+  }, [user, allowed, scope, grade, subject, type, difficulty, q, includeInactive, page, reloadKey]);
 
   if (!user || !allowed) return null;
 
@@ -242,7 +244,15 @@ export function QuestionBankWorkspace() {
         </label>
       </DashboardPanel>
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       <div className="mt-4 grid gap-3">
         {loading ? (

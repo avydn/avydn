@@ -44,7 +44,7 @@ export function LoginForm() {
       const session = await login({ email, password });
       router.replace(postAuthPath(session.user.profile.completed, next));
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "ورود ناموفق بود.");
+      setError(err instanceof AuthError ? err.message : "ورود ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setLoading(false);
     }

@@ -81,7 +81,7 @@ export function StudyWorkspace() {
     void Promise.resolve()
       .then(() => reload())
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری مطالعه ناموفق بود."));
+        if (!cancelled) setError(messageOf(err, "بارگذاری مطالعه ناموفق بود. دوباره تلاش کنید."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -111,7 +111,7 @@ export function StudyWorkspace() {
       setPrefill(null);
       await reload(true);
     } catch (err) {
-      setFormError(messageOf(err, "ذخیره جلسه ناموفق بود."));
+      setFormError(messageOf(err, "ذخیره جلسه ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setSubmitting(false);
     }
@@ -131,7 +131,7 @@ export function StudyWorkspace() {
       setNotice("جلسه مطالعه حذف شد.");
       await reload(true);
     } catch (err) {
-      setError(messageOf(err, "حذف جلسه ناموفق بود."));
+      setError(messageOf(err, "حذف جلسه ناموفق بود. دوباره تلاش کنید."));
       setPendingDeleteSession(null);
     } finally {
       setDeletingSession(false);
@@ -197,7 +197,7 @@ export function StudyWorkspace() {
               onClick={() => {
                 reload()
                   .catch((err: unknown) =>
-                    setError(messageOf(err, "بارگذاری مطالعه ناموفق بود.")),
+                    setError(messageOf(err, "بارگذاری مطالعه ناموفق بود. دوباره تلاش کنید.")),
                   )
                   .finally(() => setLoading(false));
               }}

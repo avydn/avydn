@@ -5,7 +5,7 @@ import {
   tokensToSession,
 } from "@/lib/api/client";
 import type { AuthTokensResponse } from "@/lib/api/types";
-import { clearSession, readSession, writeSession } from "@/lib/auth/storage";
+import { readSession, writeSession } from "@/lib/auth/storage";
 import {
   AuthError,
   type AuthCredentials,
@@ -51,7 +51,7 @@ export async function loginApi(input: AuthCredentials): Promise<Session> {
     });
     return persistAuth(data);
   } catch (error) {
-    throw toAuthError(error, "ورود ناموفق بود.");
+    throw toAuthError(error, "ورود ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -67,20 +67,25 @@ export async function registerApi(input: RegisterInput): Promise<Session> {
     });
     return persistAuth(data);
   } catch (error) {
-    throw toAuthError(error, "ثبت‌نام ناموفق بود.");
+    throw toAuthError(error, "ثبت‌نام ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
 export async function logoutApi(): Promise<void> {
   const session = readSession();
+  if (!session?.refreshToken) return;
   try {
-    if (session?.refreshToken) {
-      await api.post("/auth/logout", { refreshToken: session.refreshToken });
-    }
-  } catch {
-    // Always clear local session even if revoke fails.
-  } finally {
-    clearSession();
+    await api.post("/auth/logout", { refreshToken: session.refreshToken });
+  } catch (error) {
+    // #42: a failed revoke keeps the local session valid, so callers can
+    // explain the failure and offer a retry instead of pretending success.
+    // Keep the backend message when there is one; never the generic
+    // "please log in again" mapping, which would be misleading here.
+    const code = (getApiErrorCode(error) as AuthErrorCode | undefined) ?? "UNAUTHORIZED";
+    throw new AuthError(
+      code,
+      getApiErrorMessage(error) ?? "خروج از حساب ناموفق بود. دوباره تلاش کنید.",
+    );
   }
 }
 
@@ -91,7 +96,7 @@ export async function requestPasswordResetApi(email: string): Promise<{ ok: true
     });
     return data;
   } catch (error) {
-    throw toAuthError(error, "درخواست ناموفق بود.");
+    throw toAuthError(error, "درخواست ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -106,7 +111,7 @@ export async function confirmPasswordResetApi(
     });
     return data;
   } catch (error) {
-    throw toAuthError(error, "تغییر رمز ناموفق بود.");
+    throw toAuthError(error, "تغییر رمز ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -115,7 +120,7 @@ export async function verifyEmailApi(token: string): Promise<{ ok: true }> {
     const { data } = await api.post<{ ok: true }>("/auth/email/verify", { token });
     return data;
   } catch (error) {
-    throw toAuthError(error, "تأیید ایمیل ناموفق بود.");
+    throw toAuthError(error, "تأیید ایمیل ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -124,6 +129,6 @@ export async function resendVerificationApi(): Promise<{ ok: true }> {
     const { data } = await api.post<{ ok: true }>("/auth/email/resend");
     return data;
   } catch (error) {
-    throw toAuthError(error, "ارسال مجدد ناموفق بود.");
+    throw toAuthError(error, "ارسال مجدد ناموفق بود. دوباره تلاش کنید.");
   }
 }

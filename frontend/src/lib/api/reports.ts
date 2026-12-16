@@ -43,7 +43,7 @@ export async function getReportCard(
     );
     return data;
   } catch (error) {
-    throw toError(error, "بارگذاری کارنامه ناموفق بود.");
+    throw toError(error, "بارگذاری کارنامه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -72,11 +72,11 @@ export async function downloadReportCardPdf(
         const payload = JSON.parse(await error.response.data.text()) as {
           message?: string;
         };
-        throw new ReportsError("VALIDATION", payload.message ?? "دانلود ناموفق بود.");
+        throw new ReportsError("VALIDATION", payload.message ?? "دانلود ناموفق بود. دوباره تلاش کنید.");
       } catch (inner) {
         if (inner instanceof ReportsError) throw inner;
       }
     }
-    throw toError(error, "دانلود کارنامه ناموفق بود.");
+    throw toError(error, "دانلود کارنامه ناموفق بود. دوباره تلاش کنید.");
   }
 }

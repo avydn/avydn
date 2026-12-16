@@ -164,7 +164,7 @@ export function QuestionEditorWorkspace({
           setCanEdit(false);
           setReady(false);
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری سوال ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری سوال ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -254,7 +254,7 @@ export function QuestionEditorWorkspace({
       }
       router.replace("/question-bank");
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "ثبت سوال ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "ثبت سوال ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setSubmitting(false);
     }
@@ -274,7 +274,7 @@ export function QuestionEditorWorkspace({
       setConfirmDeleteOpen(false);
       router.replace("/question-bank");
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "حذف سوال ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "حذف سوال ناموفق بود. دوباره تلاش کنید.");
       setConfirmDeleteOpen(false);
     } finally {
       setDeletingQuestion(false);

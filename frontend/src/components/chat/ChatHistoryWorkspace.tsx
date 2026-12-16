@@ -18,6 +18,7 @@ import {
   PageHero,
 } from "@/components/dashboard/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof ChatError ? error.message : fallback;
@@ -55,7 +56,7 @@ export function ChatHistoryWorkspace() {
     void Promise.resolve()
       .then(() => load())
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری تاریخچه ناموفق بود."));
+        if (!cancelled) setError(messageOf(err, "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -64,6 +65,14 @@ export function ChatHistoryWorkspace() {
       cancelled = true;
     };
   }, [load]);
+
+  function retryLoad() {
+    setError(null);
+    setLoading(true);
+    void load()
+      .catch((err: unknown) => setError(messageOf(err, "بارگذاری تاریخچه ناموفق بود.")))
+      .finally(() => setLoading(false));
+  }
 
   const visible = items.filter((item) => {
     if (subject && item.subject !== subject) return false;
@@ -77,7 +86,7 @@ export function ChatHistoryWorkspace() {
       setRenaming(null);
       await load();
     } catch (err) {
-      setError(messageOf(err, "تغییر نام ناموفق بود."));
+      setError(messageOf(err, "تغییر نام ناموفق بود. دوباره تلاش کنید."));
     }
   }
 
@@ -86,7 +95,7 @@ export function ChatHistoryWorkspace() {
       await updateConversation(item.id, { archived: !archived });
       await load();
     } catch (err) {
-      setError(messageOf(err, "بایگانی ناموفق بود."));
+      setError(messageOf(err, "بایگانی ناموفق بود. دوباره تلاش کنید."));
     }
   }
 
@@ -103,7 +112,7 @@ export function ChatHistoryWorkspace() {
       setPendingDelete(null);
       await load();
     } catch (err) {
-      setError(messageOf(err, "حذف گفتگو ناموفق بود."));
+      setError(messageOf(err, "حذف گفتگو ناموفق بود. دوباره تلاش کنید."));
       setPendingDelete(null);
     } finally {
       setDeleting(false);
@@ -124,9 +133,7 @@ export function ChatHistoryWorkspace() {
       />
 
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-red-600">
-          {error}
-        </p>
+        <ErrorState message={error} onRetry={retryLoad} className="mt-4" />
       ) : null}
 
       <DashboardPanel className="mt-5">
@@ -235,7 +242,17 @@ export function ChatHistoryWorkspace() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void exportConversation(item.id)}
+                  onClick={() => {
+                    setError(null);
+                    void exportConversation(item.id).catch((err: unknown) => {
+                      setError(
+                        messageOf(
+                          err,
+                          "دریافت گفتگو ناموفق بود. دوباره تلاش کنید.",
+                        ),
+                      );
+                    });
+                  }}
                   aria-label={`دریافت متن ${item.title}`}
                   className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-soft"
                 >

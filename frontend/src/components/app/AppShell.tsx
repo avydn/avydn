@@ -165,6 +165,8 @@ export function AppShell({
   const [moreOpen, setMoreOpen] = useState(false);
   const moreSheetRef = useRef<HTMLDivElement>(null);
   const [polledUnread, setPolledUnread] = useState(0);
+  const [logoutError, setLogoutError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
   const unread = Math.max(messagesUnread, polledUnread);
 
   useEffect(() => {
@@ -226,8 +228,18 @@ export function AppShell({
   }
 
   async function handleLogout() {
-    await logout();
-    router.replace("/login");
+    if (loggingOut) return;
+    setLogoutError(null);
+    setLoggingOut(true);
+    try {
+      await logout();
+      router.replace("/login");
+    } catch {
+      // #42: the session was not revoked, so stay on the page and say why.
+      setLogoutError("خروج از حساب ناموفق بود. دوباره تلاش کنید.");
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   const title = pageTitle(pathname);
@@ -430,6 +442,23 @@ export function AppShell({
 
           <ThemeToggle />
         </header>
+
+        {logoutError ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/35 dark:bg-red-500/10 dark:text-red-300 sm:px-5"
+          >
+            <span className="min-w-0 flex-1">{logoutError}</span>
+            <button
+              type="button"
+              className="btn-secondary btn-compact"
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+            >
+              {loggingOut ? "در حال خروج…" : "تلاش دوباره"}
+            </button>
+          </div>
+        ) : null}
 
         <main
           id={MAIN_CONTENT_ID}

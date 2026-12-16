@@ -18,7 +18,7 @@ export function EmailVerifyBanner() {
       await resendVerification();
       setMessage("لینک تأیید دوباره ارسال شد.");
     } catch (error) {
-      setMessage(error instanceof AuthError ? error.message : "ارسال ناموفق بود.");
+      setMessage(error instanceof AuthError ? error.message : "ارسال ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setBusy(false);
     }

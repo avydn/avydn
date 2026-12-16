@@ -30,7 +30,7 @@ export async function fetchMyProfile(): Promise<User> {
     const { data } = await api.get<ApiProfile>("/me");
     return mapApiProfileToUser(data);
   } catch (error) {
-    throw toAuthError(error, "دریافت پروفایل ناموفق بود.");
+    throw toAuthError(error, "دریافت پروفایل ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -64,7 +64,7 @@ export async function updateMyProfile(
     }
     return next;
   } catch (error) {
-    throw toAuthError(error, "ذخیره پروفایل ناموفق بود.");
+    throw toAuthError(error, "ذخیره پروفایل ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -76,7 +76,7 @@ export async function fetchPendingParentLinks(): Promise<PendingParentLinkInfo[]
     const { data } = await api.get<ApiPendingParentLink[]>("/me/parent-requests");
     return data;
   } catch (error) {
-    throw toAuthError(error, "دریافت درخواست‌های اتصال ولی ناموفق بود.");
+    throw toAuthError(error, "دریافت درخواست‌های اتصال ولی ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -90,7 +90,7 @@ export async function approveParentLink(
     );
     return data;
   } catch (error) {
-    throw toAuthError(error, "تأیید اتصال ولی ناموفق بود.");
+    throw toAuthError(error, "تأیید اتصال ولی ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -99,6 +99,6 @@ export async function fetchMyChildren(): Promise<User[]> {
     const { data } = await api.get<ApiChildSummary[]>("/me/children");
     return data.map(mapChildToUser);
   } catch (error) {
-    throw toAuthError(error, "دریافت لیست فرزندان ناموفق بود.");
+    throw toAuthError(error, "دریافت لیست فرزندان ناموفق بود. دوباره تلاش کنید.");
   }
 }

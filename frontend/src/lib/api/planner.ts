@@ -39,7 +39,7 @@ export async function generateStudyPlan(
     );
     return data;
   } catch (error) {
-    throw toPlannerError(error, "ساخت برنامه ناموفق بود.");
+    throw toPlannerError(error, "ساخت برنامه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -53,7 +53,7 @@ export async function listStudyPlans(
     });
     return data;
   } catch (error) {
-    throw toPlannerError(error, "بارگذاری برنامهها ناموفق بود.");
+    throw toPlannerError(error, "بارگذاری برنامهها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -76,7 +76,7 @@ export async function updateStudyPlan(
     const { data } = await api.patch<StudyPlan>(`/study/plans/${id}`, patch);
     return data;
   } catch (error) {
-    throw toPlannerError(error, "ویرایش برنامه ناموفق بود.");
+    throw toPlannerError(error, "ویرایش برنامه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -86,7 +86,7 @@ export async function applyStudyPlan(id: string): Promise<StudyPlan> {
     const { data } = await api.post<StudyPlan>(`/study/plans/${id}/apply`);
     return data;
   } catch (error) {
-    throw toPlannerError(error, "اعمال برنامه ناموفق بود.");
+    throw toPlannerError(error, "اعمال برنامه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -95,6 +95,6 @@ export async function deleteStudyPlan(id: string): Promise<void> {
   try {
     await api.delete(`/study/plans/${id}`);
   } catch (error) {
-    throw toPlannerError(error, "حذف برنامه ناموفق بود.");
+    throw toPlannerError(error, "حذف برنامه ناموفق بود. دوباره تلاش کنید.");
   }
 }

@@ -29,7 +29,7 @@ export async function openSupportThread(subject?: string) {
     }>("/messaging/threads", { subject });
     return { ...data, created: status === 201 };
   } catch (error) {
-    throw toError(error, "باز کردن گفتگو ناموفق بود.");
+    throw toError(error, "باز کردن گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -39,7 +39,7 @@ export async function listThreads(): Promise<ThreadSummary[]> {
     const { data } = await api.get<ThreadSummary[]>("/messaging/threads");
     return data;
   } catch (error) {
-    throw toError(error, "بارگذاری پیامها ناموفق بود.");
+    throw toError(error, "بارگذاری پیامها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -60,7 +60,7 @@ export async function listMessages(
     );
     return data;
   } catch (error) {
-    throw toError(error, "بارگذاری پیامها ناموفق بود.");
+    throw toError(error, "بارگذاری پیامها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -76,7 +76,7 @@ export async function sendMessage(
     );
     return data;
   } catch (error) {
-    throw toError(error, "ارسال پیام ناموفق بود.");
+    throw toError(error, "ارسال پیام ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -85,6 +85,6 @@ export async function markThreadRead(threadId: string): Promise<void> {
   try {
     await api.post(`/messaging/threads/${threadId}/read`);
   } catch (error) {
-    throw toError(error, "علامتگذاری پیام ناموفق بود.");
+    throw toError(error, "علامتگذاری پیام ناموفق بود. دوباره تلاش کنید.");
   }
 }

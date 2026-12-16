@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw, X } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   approveRefund,
   listAdminRefunds,
@@ -37,7 +37,7 @@ export function AdminRefundsWorkspace() {
       setRefunds(await listAdminRefunds());
       setError(null);
     } catch (err) {
-      setError(messageOf(err, "بارگذاری درخواست‌های استرداد ناموفق بود."));
+      setError(messageOf(err, "بارگذاری درخواست‌های استرداد ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setLoading(false);
     }
@@ -57,7 +57,7 @@ export function AdminRefundsWorkspace() {
       setNotice("استرداد انجام شد.");
       await reload();
     } catch (err) {
-      setError(messageOf(err, "تأیید استرداد ناموفق بود."));
+      setError(messageOf(err, "تأیید استرداد ناموفق بود. دوباره تلاش کنید."));
       await reload();
     } finally {
       setBusyId(null);
@@ -78,7 +78,7 @@ export function AdminRefundsWorkspace() {
       setNotice("درخواست رد شد.");
       await reload();
     } catch (err) {
-      setError(messageOf(err, "رد درخواست استرداد ناموفق بود."));
+      setError(messageOf(err, "رد درخواست استرداد ناموفق بود. دوباره تلاش کنید."));
       await reload();
     } finally {
       setBusyId(null);
@@ -116,9 +116,7 @@ export function AdminRefundsWorkspace() {
       />
 
       {error ? (
-        <div className="mt-3">
-          <FormError message={error} />
-        </div>
+        <ErrorState message={error} onRetry={() => void reload()} className="mt-3" />
       ) : null}
       {notice ? (
         <p role="status" className="mt-3 text-sm text-primary-deep">

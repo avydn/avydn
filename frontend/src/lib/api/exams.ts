@@ -60,7 +60,7 @@ export async function listQuestionBank(query: {
     });
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری بانک سوال ناموفق بود.");
+    throw toExamError(error, "بارگذاری بانک سوال ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -75,7 +75,7 @@ export async function listQuestionTopics(query: {
     });
     return data.topics;
   } catch (error) {
-    throw toExamError(error, "بارگذاری مباحث ناموفق بود.");
+    throw toExamError(error, "بارگذاری مباحث ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -85,7 +85,7 @@ export async function getQuestion(id: string): Promise<QuestionBankItem> {
     const { data } = await api.get<QuestionBankItem>(`/question-bank/${id}`);
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری سوال ناموفق بود.");
+    throw toExamError(error, "بارگذاری سوال ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -97,7 +97,7 @@ export async function createQuestion(
     const { data } = await api.post<QuestionBankItem>("/question-bank", input);
     return data;
   } catch (error) {
-    throw toExamError(error, "ثبت سوال ناموفق بود.");
+    throw toExamError(error, "ثبت سوال ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -113,7 +113,7 @@ export async function updateQuestion(
     );
     return data;
   } catch (error) {
-    throw toExamError(error, "ویرایش سوال ناموفق بود.");
+    throw toExamError(error, "ویرایش سوال ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -122,7 +122,7 @@ export async function deleteQuestion(id: string): Promise<void> {
   try {
     await api.delete(`/question-bank/${id}`);
   } catch (error) {
-    throw toExamError(error, "حذف سوال ناموفق بود.");
+    throw toExamError(error, "حذف سوال ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -135,7 +135,7 @@ export async function listExams(query: {
     const { data } = await api.get<{ items: Exam[] }>("/exams", { params: query });
     return data.items;
   } catch (error) {
-    throw toExamError(error, "بارگذاری آزمون‌ها ناموفق بود.");
+    throw toExamError(error, "بارگذاری آزمون‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -145,7 +145,7 @@ export async function getExamQuota(): Promise<ExamQuota> {
     const { data } = await api.get<ExamQuota>("/exams/quota");
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری سهمیه آزمون ناموفق بود.");
+    throw toExamError(error, "بارگذاری سهمیه آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -155,7 +155,7 @@ export async function createExam(input: CreateExamInput): Promise<Exam> {
     const { data } = await api.post<Exam>("/exams", input);
     return data;
   } catch (error) {
-    throw toExamError(error, "ساخت آزمون ناموفق بود.");
+    throw toExamError(error, "ساخت آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -165,7 +165,7 @@ export async function generateExam(input: GenerateExamInput): Promise<Exam> {
     const { data } = await api.post<Exam>("/exams/generate", input);
     return data;
   } catch (error) {
-    throw toExamError(error, "تولید آزمون ناموفق بود.");
+    throw toExamError(error, "تولید آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -175,7 +175,7 @@ export async function getExam(id: string): Promise<Exam> {
     const { data } = await api.get<Exam>(`/exams/${id}`);
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری آزمون ناموفق بود.");
+    throw toExamError(error, "بارگذاری آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -184,7 +184,7 @@ export async function deleteExam(id: string): Promise<void> {
   try {
     await api.delete(`/exams/${id}`);
   } catch (error) {
-    throw toExamError(error, "حذف آزمون ناموفق بود.");
+    throw toExamError(error, "حذف آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -196,7 +196,7 @@ export async function downloadExamPdf(id: string): Promise<Blob> {
     });
     return data;
   } catch (error) {
-    throw toExamError(error, "دانلود PDF ناموفق بود.");
+    throw toExamError(error, "دانلود PDF ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -206,7 +206,7 @@ export async function listAvailableExams(): Promise<TakerExam[]> {
     const { data } = await api.get<{ items: TakerExam[] }>("/exams/available");
     return data.items;
   } catch (error) {
-    throw toExamError(error, "بارگذاری آزمون‌های قابل شرکت ناموفق بود.");
+    throw toExamError(error, "بارگذاری آزمون‌های قابل شرکت ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -218,7 +218,7 @@ export async function startExamAttempt(examId: string): Promise<ExamAttemptView>
     );
     return data;
   } catch (error) {
-    throw toExamError(error, "شروع آزمون ناموفق بود.");
+    throw toExamError(error, "شروع آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -232,7 +232,7 @@ export async function getExamAttempt(
     );
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری تلاش آزمون ناموفق بود.");
+    throw toExamError(error, "بارگذاری تلاش آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -248,7 +248,7 @@ export async function saveExamAnswers(
     );
     return data;
   } catch (error) {
-    throw toExamError(error, "ذخیره پاسخ‌ها ناموفق بود.");
+    throw toExamError(error, "ذخیره پاسخ‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -262,7 +262,7 @@ export async function submitExamAttempt(
     );
     return data;
   } catch (error) {
-    throw toExamError(error, "ارسال آزمون ناموفق بود.");
+    throw toExamError(error, "ارسال آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -276,7 +276,7 @@ export async function getExamAttemptResult(
     );
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری نتیجه آزمون ناموفق بود.");
+    throw toExamError(error, "بارگذاری نتیجه آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -293,7 +293,7 @@ export async function listExamAttempts(
     );
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری شرکت\u200cکنندگان ناموفق بود.");
+    throw toExamError(error, "بارگذاری شرکت\u200cکنندگان ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -305,7 +305,7 @@ export async function getExamAnalysis(examId: string): Promise<ExamAnalysisView>
     );
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری تحلیل آزمون ناموفق بود.");
+    throw toExamError(error, "بارگذاری تحلیل آزمون ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -321,6 +321,6 @@ export async function getStudentExamAnalytics(query: {
     });
     return data;
   } catch (error) {
-    throw toExamError(error, "بارگذاری تحلیل عملکرد ناموفق بود.");
+    throw toExamError(error, "بارگذاری تحلیل عملکرد ناموفق بود. دوباره تلاش کنید.");
   }
 }

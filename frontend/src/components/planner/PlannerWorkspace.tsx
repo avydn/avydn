@@ -26,6 +26,7 @@ import {
   PanelHeader,
 } from "@/components/dashboard/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { PlanDraftTable } from "./PlanDraftTable";
 import { PlanForm, weekDays } from "./PlanForm";
 import { PlanStatus } from "./PlanStatus";
@@ -62,6 +63,7 @@ export function PlannerWorkspace() {
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const reload = useCallback(async () => {
     setPlans(await listStudyPlans());
@@ -73,7 +75,7 @@ export function PlannerWorkspace() {
     void Promise.resolve()
       .then(() => reload())
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری برنامهها ناموفق بود."));
+        if (!cancelled) setError(messageOf(err, "بارگذاری برنامهها ناموفق بود. دوباره تلاش کنید."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -81,7 +83,7 @@ export function PlannerWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, reload]);
+  }, [user, reload, reloadKey]);
 
   async function generate() {
     setGenerating(true);
@@ -111,7 +113,7 @@ export function PlannerWorkspace() {
       );
       await reload();
     } catch (err) {
-      setError(messageOf(err, "ساخت برنامه ناموفق بود."));
+      setError(messageOf(err, "ساخت برنامه ناموفق بود. دوباره تلاش کنید."));
     } finally {
       clearInterval(timer);
       setGenerating(false);
@@ -127,7 +129,7 @@ export function PlannerWorkspace() {
       setDraft({ ...draft, ...updated });
       setNotice("تغییرات پیشنویس ذخیره شد.");
     } catch (err) {
-      setError(messageOf(err, "ذخیره پیشنویس ناموفق بود."));
+      setError(messageOf(err, "ذخیره پیشنویس ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setSaving(false);
     }
@@ -150,7 +152,7 @@ export function PlannerWorkspace() {
       setApplyConfirmOpen(false);
       await reload();
     } catch (err) {
-      setError(messageOf(err, "اعمال برنامه ناموفق بود."));
+      setError(messageOf(err, "اعمال برنامه ناموفق بود. دوباره تلاش کنید."));
       setApplyConfirmOpen(false);
     } finally {
       setSaving(false);
@@ -199,7 +201,7 @@ export function PlannerWorkspace() {
       if (draft?.id === plan.id) setDraft(null);
       await reload();
     } catch (err) {
-      setError(messageOf(err, "حذف برنامه ناموفق بود."));
+      setError(messageOf(err, "حذف برنامه ناموفق بود. دوباره تلاش کنید."));
       setPendingDeletePlan(null);
     } finally {
       setDeletingPlan(false);
@@ -229,9 +231,14 @@ export function PlannerWorkspace() {
       />
 
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-red-600">
-          {error}
-        </p>
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+          className="mt-4"
+        />
       ) : null}
       {notice ? (
         <p role="status" className="mt-4 text-sm text-primary-deep">

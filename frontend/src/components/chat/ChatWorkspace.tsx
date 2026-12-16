@@ -82,6 +82,8 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [deletingConversation, setDeletingConversation] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ChatErrorCode | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
 
   const chatSubjects = useMemo((): SubjectId[] => {
     if (user?.profile.subjects.length) return user.profile.subjects;
@@ -110,7 +112,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         await refreshMeta();
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof ChatError ? err.message : "بارگذاری تاریخچه ناموفق بود.");
+          setError(err instanceof ChatError ? err.message : "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید.");
           setErrorCode(err instanceof ChatError ? err.code : null);
         }
       } finally {
@@ -326,7 +328,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         setErrorCode(err.code);
         if (err.code === "DAILY_LIMIT") await refreshMeta();
       } else {
-        setError("شروع گفتگو ناموفق بود.");
+        setError("شروع گفتگو ناموفق بود. دوباره تلاش کنید.");
       }
     } finally {
       turn.clear();
@@ -420,7 +422,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       } else {
         // Non-ChatError here is a transport failure mid-stream (e.g.
         // network dropped): retryable with the same payload.
-        setError("ارسال پیام ناموفق بود.");
+        setError("ارسال پیام ناموفق بود. دوباره تلاش کنید.");
         setFailedTurn(failedPayload);
       }
     } finally {
@@ -446,6 +448,21 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     await handleSend({ content: failedTurn.content, file: failedTurn.file });
   }
 
+  // #42: the export used to swallow failures silently; a failed download
+  // now shows an inline error with the retry hint.
+  async function handleExport() {
+    if (!conversationId || exporting) return;
+    setExporting(true);
+    setExportError(null);
+    try {
+      await exportConversation(conversationId);
+    } catch {
+      setExportError("خروجی گفتگو ناموفق بود. دوباره تلاش کنید.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   async function handleRename(id: string, title: string) {
     try {
       const updated = await updateConversation(id, { title });
@@ -456,7 +473,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         setConversation((current) => (current ? { ...current, title: updated.title } : current));
       }
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "تغییر نام ناموفق بود.");
+      setError(err instanceof ChatError ? err.message : "تغییر نام ناموفق بود. دوباره تلاش کنید.");
     }
   }
 
@@ -469,7 +486,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         router.push("/chat");
       }
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "بایگانی ناموفق بود.");
+      setError(err instanceof ChatError ? err.message : "بایگانی ناموفق بود. دوباره تلاش کنید.");
     }
   }
 
@@ -481,7 +498,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       setHistoryTotal(result.total);
       setHistoryPage(1);
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "جستجو ناموفق بود.");
+      setError(err instanceof ChatError ? err.message : "جستجو ناموفق بود. دوباره تلاش کنید.");
     }
   }
 
@@ -497,7 +514,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       setHistoryPage(page);
       setHistoryTotal(result.total);
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "بارگذاری بیشتر ناموفق بود.");
+      setError(err instanceof ChatError ? err.message : "بارگذاری بیشتر ناموفق بود. دوباره تلاش کنید.");
     }
   }
 
@@ -524,7 +541,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         router.push("/chat");
       }
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "حذف گفتگو ناموفق بود.");
+      setError(err instanceof ChatError ? err.message : "حذف گفتگو ناموفق بود. دوباره تلاش کنید.");
       setErrorCode(err instanceof ChatError ? err.code : null);
       setPendingDelete(null);
     } finally {
@@ -551,10 +568,11 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
             {conversationId ? (
               <button
                 type="button"
-                onClick={() => void exportConversation(conversationId).catch(() => undefined)}
-                className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-xs font-bold"
+                onClick={() => void handleExport()}
+                disabled={exporting}
+                className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
               >
-                دریافت متن
+                {exporting ? "در حال دریافت…" : "دریافت متن"}
               </button>
             ) : null}
             <p className="text-xs text-muted-fg">
@@ -562,6 +580,23 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
             </p>
           </div>
         </div>
+
+        {exportError ? (
+          <div
+            role="alert"
+            className="flex flex-wrap items-center gap-2 border-b border-red-200 bg-red-50 px-4 py-2 text-sm text-red-700 dark:border-red-500/35 dark:bg-red-500/10 dark:text-red-300"
+          >
+            <span className="min-w-0 flex-1">{exportError}</span>
+            <button
+              type="button"
+              className="btn-secondary btn-compact"
+              disabled={exporting}
+              onClick={() => void handleExport()}
+            >
+              {exporting ? "در حال دریافت…" : "تلاش دوباره"}
+            </button>
+          </div>
+        ) : null}
 
         {error || limitReached ? (
           <ChatQuotaBanner

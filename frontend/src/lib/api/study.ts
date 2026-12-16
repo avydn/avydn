@@ -40,7 +40,7 @@ export async function createStudySession(
     );
     return data;
   } catch (error) {
-    throw toStudyError(error, "ثبت جلسه مطالعه ناموفق بود.");
+    throw toStudyError(error, "ثبت جلسه مطالعه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -54,7 +54,7 @@ export async function listStudySessions(
     });
     return data;
   } catch (error) {
-    throw toStudyError(error, "بارگذاری جلسات مطالعه ناموفق بود.");
+    throw toStudyError(error, "بارگذاری جلسات مطالعه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -70,7 +70,7 @@ export async function updateStudySession(
     );
     return data;
   } catch (error) {
-    throw toStudyError(error, "ویرایش جلسه مطالعه ناموفق بود.");
+    throw toStudyError(error, "ویرایش جلسه مطالعه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -79,7 +79,7 @@ export async function deleteStudySession(id: string): Promise<void> {
   try {
     await api.delete(`/study/sessions/${id}`);
   } catch (error) {
-    throw toStudyError(error, "حذف جلسه مطالعه ناموفق بود.");
+    throw toStudyError(error, "حذف جلسه مطالعه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -93,7 +93,7 @@ export async function getStudyStats(
     });
     return data;
   } catch (error) {
-    throw toStudyError(error, "بارگذاری آمار مطالعه ناموفق بود.");
+    throw toStudyError(error, "بارگذاری آمار مطالعه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -109,6 +109,6 @@ export async function updateStudyTarget(
     );
     return data.weeklyStudyTargetMinutes;
   } catch (error) {
-    throw toStudyError(error, "ذخیره هدف مطالعه ناموفق بود.");
+    throw toStudyError(error, "ذخیره هدف مطالعه ناموفق بود. دوباره تلاش کنید.");
   }
 }

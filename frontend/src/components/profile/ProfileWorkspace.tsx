@@ -41,6 +41,7 @@ import {
 } from "@/components/auth/FormFields";
 import { hasFieldErrors, profileFieldErrors } from "@/lib/forms/validation";
 import { DashboardPage, DashboardPanel } from "@/components/dashboard/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 function roleLabel(role: User["role"]) {
   if (role === "parent") return "ولی";
@@ -116,6 +117,7 @@ function PendingParentRequestsCard() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
   const [approvingId, setApprovingId] = useState<string | null>(null);
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -125,13 +127,13 @@ function PendingParentRequestsCard() {
       })
       .catch(() => {
         if (!cancelled) {
-          setError("دریافت درخواست‌های اتصال ولی ناموفق بود.");
+          setError("دریافت درخواست‌های اتصال ولی ناموفق بود. دوباره تلاش کنید.");
         }
       });
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [retryKey]);
 
   async function approve(linkId: string) {
     setError(null);
@@ -141,7 +143,7 @@ function PendingParentRequestsCard() {
       setRequests((prev) => prev.filter((link) => link.linkId !== linkId));
       setSuccess("اتصال ولی تأیید شد.");
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "تأیید اتصال ولی ناموفق بود.");
+      setError(err instanceof AuthError ? err.message : "تأیید اتصال ولی ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setApprovingId(null);
     }
@@ -157,7 +159,15 @@ function PendingParentRequestsCard() {
         می‌شناسید تأیید کنید؛ پس از تأیید، پیشرفت شما برای او دیده می‌شود.
       </p>
       <div className="mt-3 space-y-3">
-        <FormError message={error} />
+        {error ? (
+          <ErrorState
+            message={error}
+            onRetry={() => {
+              setError(null);
+              setRetryKey((key) => key + 1);
+            }}
+          />
+        ) : null}
         <FormSuccess message={success} />
         {requests.map((link) => (
           <div
@@ -369,7 +379,7 @@ function ProfileEditForm({ user }: { user: User }) {
         router.replace("/home");
       }
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "ذخیره پروفایل ناموفق بود.");
+      setError(err instanceof AuthError ? err.message : "ذخیره پروفایل ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setLoading(false);
     }

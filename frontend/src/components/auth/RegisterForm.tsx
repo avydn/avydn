@@ -63,7 +63,7 @@ export function RegisterForm() {
       const next = isStaffRole(role) ? "/home" : "/profile";
       router.replace(next);
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "ثبت‌نام ناموفق بود.");
+      setError(err instanceof AuthError ? err.message : "ثبت‌نام ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setLoading(false);
     }

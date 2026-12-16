@@ -46,7 +46,7 @@ export async function getDesktop(): Promise<DesktopResponse> {
     const { data } = await api.get<DesktopResponse>("/dashboard/desktop");
     return data;
   } catch (error) {
-    throw toDesktopError(error, "بارگذاری خانه ناموفق بود.");
+    throw toDesktopError(error, "بارگذاری خانه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -56,7 +56,7 @@ export async function getDashboardPrefs(): Promise<DashboardPrefs> {
     const { data } = await api.get<DashboardPrefs>("/dashboard/prefs");
     return data;
   } catch (error) {
-    throw toDesktopError(error, "بارگذاری تنظیمات خانه ناموفق بود.");
+    throw toDesktopError(error, "بارگذاری تنظیمات خانه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -70,6 +70,6 @@ export async function updateDashboardPrefs(
     });
     return data;
   } catch (error) {
-    throw toDesktopError(error, "ذخیره تنظیمات خانه ناموفق بود.");
+    throw toDesktopError(error, "ذخیره تنظیمات خانه ناموفق بود. دوباره تلاش کنید.");
   }
 }

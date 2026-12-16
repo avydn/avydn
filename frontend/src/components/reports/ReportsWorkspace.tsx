@@ -10,6 +10,7 @@ import {
   DashboardPanel,
   PageHero,
 } from "@/components/dashboard/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { RankEstimateCard } from "./RankEstimateCard";
 import { ReportCardTable } from "./ReportCardTable";
 import { ReportPdfButton } from "./ReportPdfButton";
@@ -35,18 +36,28 @@ export function ReportsWorkspace() {
   const [estimate, setEstimate] = useState<RankEstimate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (user?.role !== "parent") return;
+    let cancelled = false;
     void fetchMyChildren()
       .then((items) => {
+        if (cancelled) return;
         setChildren(
-      items.map((item) => ({ id: item.id, fullName: item.profile.fullName })),
-    );
+          items.map((item) => ({ id: item.id, fullName: item.profile.fullName })),
+        );
         setStudentId((current) => current ?? items[0]?.id ?? null);
       })
-      .catch(() => undefined);
-  }, [user?.role]);
+      .catch(() => {
+        if (!cancelled) {
+          setError("بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.role, reloadKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -72,7 +83,13 @@ export function ReportsWorkspace() {
     void Promise.resolve()
       .then(() => reload())
       .catch((err: unknown) => {
-        if (!cancelled) setError(err instanceof Error ? err.message : "بارگذاری کارنامه ناموفق بود.");
+        if (!cancelled) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "بارگذاری کارنامه ناموفق بود. دوباره تلاش کنید.",
+          );
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -80,7 +97,7 @@ export function ReportsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [studentId, reload]);
+  }, [studentId, reload, reloadKey]);
 
   if (loading) {
     return (
@@ -104,9 +121,14 @@ export function ReportsWorkspace() {
       />
 
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-red-600">
-          {error}
-        </p>
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+          className="mt-4"
+        />
       ) : null}
 
       <div className="mt-5 flex flex-wrap gap-3">
