@@ -142,7 +142,11 @@ sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/novis-staging && sh 
   `STAGING_HOST`, `STAGING_USER`, `STAGING_SSH_PORT`.
 - Backups: `novis-backup.timer` installed from `ops/systemd/` with the
   checkout path substituted (`/srv/novis-staging` -> `/root/srv/novis` via
-  sed on the server copy). `.env.staging` must NOT set `BACKUP_DIR`, or the
+  sed on the server copy). Issue #30 also adds `novis-backup-verify.timer`
+  (weekly Sunday 03:00 restore verification) and the
+  `novis-backup-alert@.service` `OnFailure` template — install all units
+  together and `daemon-reload` (see `ops/postgres/README.md`).
+  `.env.staging` must NOT set `BACKUP_DIR`, or the
   systemd `Environment=BACKUP_DIR=/var/backups/novis` loses to the env file;
   deploys use the `./backups` default. Server timezone is Asia/Kolkata, so
   the 02:00 timer fires at 02:00 IST.

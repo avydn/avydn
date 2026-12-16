@@ -1,0 +1,18 @@
+# Novis weekly Postgres backup verification timer (issue #30).
+# Installed to /etc/systemd/system/novis-backup-verify.timer on the server.
+# Triggers the verify service weekly on Sundays at 03:00 server local time
+# — the server timezone MUST match the backup timer's (see ops/postgres/README.md).
+# A missed run (e.g., server down on Sunday) executes on next boot (Persistent=true).
+
+[Unit]
+Description=Weekly timer for Novis Postgres backup verification
+Requires=novis-backup-verify.service
+
+[Timer]
+OnCalendar=Sun *-*-* 03:00:00
+Persistent=true
+RandomizedDelaySec=15m
+Unit=novis-backup-verify.service
+
+[Install]
+WantedBy=timers.target
