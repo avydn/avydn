@@ -68,7 +68,7 @@ export function WidgetShell({
           role="alert"
           className="flex min-h-24 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-border/80 bg-soft/20 px-3 py-4 text-center"
         >
-          <AlertTriangle className="h-5 w-5 text-accent" aria-hidden />
+          <AlertTriangle className="h-5 w-5 text-danger" aria-hidden />
           <p className="text-sm font-bold">بارگذاری این بخش ناموفق بود.</p>
           {onRetry ? (
             <button

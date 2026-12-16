@@ -48,7 +48,7 @@ export function Field({ label, error, hint, children }: FieldProps) {
       {error ? (
         <span
           id={errorId}
-          className="mt-1.5 block text-xs font-medium text-red-600 dark:text-red-400"
+          className="mt-1.5 block text-xs font-medium text-danger"
           role="alert"
         >
           {error}
@@ -95,7 +95,7 @@ export function FormError({ message }: { message?: string | null }) {
   if (!message) return null;
   return (
     <div
-      className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-3 text-sm text-red-700 dark:border-red-500/35 dark:bg-red-500/10 dark:text-red-300"
+      className="rounded-xl border border-danger/30 bg-danger-soft px-3.5 py-3 text-sm text-danger-deep"
       role="alert"
     >
       {message}

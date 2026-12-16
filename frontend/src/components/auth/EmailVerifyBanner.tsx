@@ -25,7 +25,7 @@ export function EmailVerifyBanner() {
   }
 
   return (
-    <div className="border-b border-amber-200/80 bg-amber-50 px-4 py-3 text-sm text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+    <div className="border-b border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning-deep">
       <div className="mx-auto flex max-w-5xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="leading-7">
           ایمیل حساب هنوز تأیید نشده. تا تأیید، پلن رایگان در دسترس است و خرید اشتراک ممکن نیست.

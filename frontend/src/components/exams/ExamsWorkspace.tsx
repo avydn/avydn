@@ -314,7 +314,7 @@ export function ExamsWorkspace() {
                       </Link>
                       <button
                         type="button"
-                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-border text-muted-fg hover:text-red-600"
+                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-border text-muted-fg hover:text-danger"
                         aria-label="حذف آزمون"
                         onClick={() => requestDelete(exam)}
                       >

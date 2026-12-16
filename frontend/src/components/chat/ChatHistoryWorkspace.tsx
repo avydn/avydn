@@ -262,7 +262,7 @@ export function ChatHistoryWorkspace() {
                   type="button"
                   onClick={() => requestRemove(item)}
                   aria-label={`حذف ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-red-600 hover:bg-soft"
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-danger hover:bg-soft"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 </button>

@@ -153,7 +153,7 @@ export function CustomizeDrawer({
 
             <footer className="space-y-2 border-t border-border/70 px-4 py-3">
               {error ? (
-                <p role="alert" className="text-xs font-bold text-accent">
+                <p role="alert" className="text-xs font-bold text-danger">
                   {error}
                 </p>
               ) : null}

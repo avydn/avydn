@@ -43,7 +43,7 @@ import {
 
 function AlertIcon({ severity }: { severity: ParentAlert["severity"] }) {
   if (severity === "urgent") {
-    return <AlertTriangle className="h-4 w-4 text-accent" aria-hidden />;
+    return <AlertTriangle className="h-4 w-4 text-danger" aria-hidden />;
   }
   if (severity === "attention") {
     return <Bell className="h-4 w-4 text-primary-deep" aria-hidden />;
@@ -393,7 +393,7 @@ export function ParentHome() {
             </div>
           </div>
           {downloadError ? (
-            <p className="mt-2 text-sm text-accent" role="alert">
+            <p className="mt-2 text-sm text-danger" role="alert">
               {downloadError}
             </p>
           ) : null}
