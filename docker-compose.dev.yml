@@ -188,6 +188,7 @@ services:
       CHOKIDAR_USEPOLLING: 'true'
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-/api/v1}
       NEXT_PUBLIC_API_STREAM_URL: ${NEXT_PUBLIC_API_STREAM_URL:-/api/v1}
+      NEXT_PUBLIC_SENTRY_DSN: ${NEXT_PUBLIC_SENTRY_DSN:-}
       API_PROXY_TARGET: ${API_PROXY_TARGET:-http://api:3001}
     volumes:
       - ./frontend:/app
