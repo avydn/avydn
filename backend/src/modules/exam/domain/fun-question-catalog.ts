@@ -880,8 +880,7 @@ const FLAVORS: Flavor[] = [
       'در پایهٔ {gradeLabel} چه چیزی دیده نمی‌شود اما روی تصمیم اثر می‌گذارد؟',
     riddleCorrect: 'هیجان',
     riddleOthers: ['خط‌کش', 'گچ', 'زنگ'],
-    factStem:
-      'وقتی حواس در پایهٔ {gradeLabel} پرت است، نُویس چه پیشنهاد می‌کند؟',
+    factStem: 'وقتی حواس در پایهٔ {gradeLabel} پرت است، نُویس چه پیشنهاد می‌کند؟',
     factCorrect: 'یک مکث و برگشت به کار',
     factOthers: ['سه کار همزمان', 'سرزنش طولانی', 'رها کردن خواب برای همیشه'],
     sloganStem: 'شعار روان‌شناسی پایهٔ {gradeLabel} کدام است؟',
@@ -915,8 +914,7 @@ const FLAVORS: Flavor[] = [
       'در پایهٔ {gradeLabel} چه چیزی کوتاه است اما دنیای بزرگی می‌سازد؟',
     riddleCorrect: 'بیت',
     riddleOthers: ['اتوبان', 'انبار', 'استادیوم'],
-    factStem:
-      'اگر در پایهٔ {gradeLabel} چیزی به چیز دیگر مانند شود، نامش چیست؟',
+    factStem: 'اگر در پایهٔ {gradeLabel} چیزی به چیز دیگر مانند شود، نامش چیست؟',
     factCorrect: 'تشبیه',
     factOthers: ['مالیات', 'شتاب', 'کانی'],
     sloganStem: 'شعار علوم ادبی پایهٔ {gradeLabel} کدام است؟',
