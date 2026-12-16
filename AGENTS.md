@@ -69,7 +69,7 @@ GitHub Actions workflow `.github/workflows/ci.yml` mirrors `.gitlab-ci.yml` job-
 
 ## API / auth conventions
 
-- Global prefix `/api/v1` excluding `GET /health`, `/ready`. Swagger at `/docs` (open locally; must be locked down in prod — issue #16).
+- Global prefix `/api/v1` excluding `GET /health`, `/ready`. Swagger at `/docs` (open only in dev/non-production; production lockdown done — issue #3 / PR #9).
 - Protected routes: `Authorization: Bearer <access-jwt>` (`typ: access`, HS256). `Bearer <user-uuid>` works **only** in `development`/`test` (see `common/auth/auth.guard.ts`) — never depend on it in prod paths or docs.
 - Rate limits: default 120/60s; login/register/password-reset + email resend 10/60s; chat messages 20/60s; health + billing webhook skipped. Shape: `429 { statusCode:429, code:"RATE_LIMIT" }`. Parent invite-code guessing (#23): 5 failed `childInviteCode` submissions per parent account lock it for 15 min (`429 code:"TOO_MANY_ATTEMPTS"`, Redis-backed counter `novis:profile:invite-*`, in-memory in test); new invite codes are 8 chars, legacy 4-char codes still accepted, and links stay pending (`verifiedAt=null`) until the student approves.
 - `ValidationPipe(whitelist, forbidNonWhitelisted, transform)` — unknown DTO fields 400.
