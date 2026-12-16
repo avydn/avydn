@@ -19,6 +19,12 @@ import {
 } from "@/lib/api/chat";
 import { ocrStatusLabel, pollOcrStatus } from "@/lib/chat/ocr-status";
 import {
+  CHAT_INCOMPLETE_RESPONSE_MESSAGE,
+  createStallAbortController,
+  isAbortError,
+  type StallAbortController,
+} from "@/lib/chat/stream-stall";
+import {
   ChatError,
   type ChatErrorCode,
   type ChatToolStatus,
@@ -26,6 +32,7 @@ import {
   type ConversationSummary,
   type DailyUsage,
 } from "@/lib/chat/types";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ChatComposer, type ChatComposerPayload } from "./ChatComposer";
 import { ChatQuotaBanner } from "./ChatQuotaBanner";
 import { ChatSidebar } from "./ChatSidebar";
@@ -58,8 +65,21 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [streamingText, setStreamingText] = useState<string | null>(null);
   const [ocrNotice, setOcrNotice] = useState<string | null>(null);
   const ocrPollRef = useRef<AbortController | null>(null);
+  // Active chat-stream turn (#38): aborted on thread change/unmount/new
+  // turn; superseded turns must not touch state (see handleSend guards).
+  const streamTurnRef = useRef<StallAbortController | null>(null);
+  const [failedTurn, setFailedTurn] = useState<{
+    conversationId: string;
+    content: string;
+    file: File | null;
+  } | null>(null);
   const [toolStatus, setToolStatus] = useState<ChatToolStatus | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [deletingConversation, setDeletingConversation] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ChatErrorCode | null>(null);
 
@@ -121,6 +141,8 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         setLoadingThread(true);
         setError(null);
         setErrorCode(null);
+        // A retryable failed turn belongs to its own thread (#38).
+        setFailedTurn(null);
         const next = await getConversation(conversationId);
         if (!cancelled) setConversation(next);
       } catch (err) {
@@ -140,12 +162,15 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     };
   }, [conversationId, router]);
 
-  // Cancel any background OCR poll on thread change / unmount, mirroring
-  // the thread-load `cancelled` pattern above: no setState after leaving.
+  // Cancel any background OCR poll and in-flight chat stream (#38) on
+  // thread change / unmount, mirroring the thread-load `cancelled`
+  // pattern above: no setState after leaving. (The retryable failed
+  // turn is cleared by the thread-load effect above.)
   useEffect(() => {
     return () => {
       ocrPollRef.current?.abort();
       ocrPollRef.current = null;
+      streamTurnRef.current?.abort();
     };
   }, [conversationId]);
 
@@ -154,6 +179,18 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   function cancelOcrPoll() {
     ocrPollRef.current?.abort();
     ocrPollRef.current = null;
+  }
+
+  /** Starts a new stream turn (#38), silently cancelling the previous one. */
+  function beginStreamTurn(): StallAbortController {
+    streamTurnRef.current?.abort();
+    const turn = createStallAbortController();
+    streamTurnRef.current = turn;
+    return turn;
+  }
+
+  function isCurrentStreamTurn(turn: StallAbortController): boolean {
+    return streamTurnRef.current === turn;
   }
 
   /** Background OCR poll (#7 review): updates the notice without ever
@@ -181,6 +218,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     conversationId: string,
     content: string,
     file: File | null,
+    turn: StallAbortController,
   ): Promise<Conversation> {
     let attachmentIds: string[] | undefined;
     if (file) {
@@ -189,14 +227,25 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       // Async OCR (#7): never block the send on OCR. The server continues
       // with the student's text and reports pending/failed over SSE; a
       // background poll only keeps the notice up to date until it settles.
-      startOcrBackgroundPoll(conversationId, uploaded.id);
+      // Skipped when this turn was aborted (thread switch) during upload.
+      if (!turn.signal.aborted) {
+        startOcrBackgroundPoll(conversationId, uploaded.id);
+      }
     }
 
-    setStreamingText("");
+    // Stall watchdog starts at the stream itself (#38): every chunk/event
+    // resets it, and an already-aborted turn skips straight to the
+    // AbortError the fetch below raises.
+    if (!turn.signal.aborted) {
+      turn.arm();
+      setStreamingText("");
+    }
     return sendMessageStream(
       { conversationId, content, attachmentIds },
       {
         onOcr: (status, message) => {
+          if (turn.signal.aborted) return;
+          turn.touch();
           if (status === "ok") {
             cancelOcrPoll();
             setOcrNotice(null);
@@ -206,19 +255,31 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           }
         },
         onToken: (text) => {
+          if (turn.signal.aborted) return;
+          turn.touch();
           setStreamingText((current) => `${current ?? ""}${text}`);
         },
-        onTool: (status) => setToolStatus(status),
+        onTool: (status) => {
+          if (turn.signal.aborted) return;
+          turn.touch();
+          setToolStatus(status);
+        },
+        onCitations: () => {
+          turn.touch();
+        },
       },
+      turn.signal,
     );
   }
 
   async function handleStart(payload: ChatComposerPayload) {
     setError(null);
     setErrorCode(null);
+    setFailedTurn(null);
     cancelOcrPoll();
     setOcrNotice(null);
     setToolStatus(null);
+    const turn = beginStreamTurn();
     setPending(true);
     setStreamingText(null);
     try {
@@ -227,6 +288,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           subject,
           firstMessage: payload.content,
         });
+        if (turn.signal.aborted || !isCurrentStreamTurn(turn)) return;
         await refreshMeta();
         setConversation(created);
         setSidebarOpen(false);
@@ -235,16 +297,30 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       }
 
       const created = await createConversation({ subject });
+      if (turn.signal.aborted || !isCurrentStreamTurn(turn)) return;
       const updated = await sendTurn(
         created.id,
         payload.content,
         payload.file,
+        turn,
       );
+      if (turn.signal.aborted || !isCurrentStreamTurn(turn)) return;
       await refreshMeta();
       setConversation(updated);
       setSidebarOpen(false);
       router.push(`/chat/${created.id}`);
     } catch (err) {
+      // Aborted/superseded turns stay silent (#38): the visible thread no
+      // longer belongs to this turn.
+      if (turn.hasStalled()) {
+        if (!isCurrentStreamTurn(turn)) return;
+        setError(CHAT_INCOMPLETE_RESPONSE_MESSAGE);
+        setErrorCode("LLM_UNAVAILABLE");
+        return;
+      }
+      if (isAbortError(err) || turn.signal.aborted || !isCurrentStreamTurn(turn)) {
+        return;
+      }
       if (err instanceof ChatError) {
         setError(err.message);
         setErrorCode(err.code);
@@ -253,13 +329,20 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         setError("شروع گفتگو ناموفق بود.");
       }
     } finally {
-      setPending(false);
-      setStreamingText(null);
+      turn.clear();
+      if (isCurrentStreamTurn(turn)) {
+        streamTurnRef.current = null;
+        setPending(false);
+        setStreamingText(null);
+      }
     }
   }
 
   async function handleSend(payload: ChatComposerPayload) {
     if (!conversation) return;
+    const baseConversation = conversation;
+    const turn = beginStreamTurn();
+    setFailedTurn(null);
     setError(null);
     setErrorCode(null);
     cancelOcrPoll();
@@ -267,6 +350,12 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     setToolStatus(null);
     setPending(true);
 
+    // Optimistic image URL (#38): revoked in `finally` on every outcome
+    // (server replacement, restore-on-error, silent abort) so image sends
+    // cannot leak object URLs, mirroring ChatComposer's preview cleanup.
+    const optimisticUrl = payload.file
+      ? URL.createObjectURL(payload.file)
+      : null;
     const optimisticUser = {
       id: `temp_${Date.now()}`,
       role: "user" as const,
@@ -278,38 +367,83 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
               id: "local",
               mime: payload.file.type,
               sizeBytes: payload.file.size,
-              signedUrl: URL.createObjectURL(payload.file),
+              signedUrl: optimisticUrl,
               ocrStatus: "pending" as const,
             },
           ]
         : [],
     };
     setConversation({
-      ...conversation,
-      messages: [...conversation.messages, optimisticUser],
+      ...baseConversation,
+      messages: [...baseConversation.messages, optimisticUser],
     });
+
+    const failedPayload = {
+      conversationId: baseConversation.id,
+      content: payload.content,
+      file: payload.file,
+    };
 
     try {
       const updated = await sendTurn(
-        conversation.id,
+        baseConversation.id,
         payload.content,
         payload.file,
+        turn,
       );
+      // Aborted/superseded while streaming: the visible thread is no
+      // longer this turn's — never write its result over the new one.
+      if (turn.signal.aborted || !isCurrentStreamTurn(turn)) return;
       setConversation(updated);
       await refreshMeta();
     } catch (err) {
-      setConversation(conversation);
+      if (turn.hasStalled()) {
+        if (!isCurrentStreamTurn(turn)) return;
+        setConversation(baseConversation);
+        setError(CHAT_INCOMPLETE_RESPONSE_MESSAGE);
+        setErrorCode("LLM_UNAVAILABLE");
+        setFailedTurn(failedPayload);
+        return;
+      }
+      if (isAbortError(err) || turn.signal.aborted) {
+        // Silent cancel (thread switch / unmount / superseded): no
+        // restore, no error banner — state belongs to the new turn/thread.
+        return;
+      }
+      if (!isCurrentStreamTurn(turn)) return;
+      setConversation(baseConversation);
       if (err instanceof ChatError) {
         setError(err.message);
         setErrorCode(err.code);
+        if (err.code === "LLM_UNAVAILABLE") setFailedTurn(failedPayload);
         if (err.code === "DAILY_LIMIT") await refreshMeta();
       } else {
+        // Non-ChatError here is a transport failure mid-stream (e.g.
+        // network dropped): retryable with the same payload.
         setError("ارسال پیام ناموفق بود.");
+        setFailedTurn(failedPayload);
       }
     } finally {
-      setPending(false);
-      setStreamingText(null);
+      turn.clear();
+      if (optimisticUrl) URL.revokeObjectURL(optimisticUrl);
+      if (isCurrentStreamTurn(turn)) {
+        streamTurnRef.current = null;
+        setPending(false);
+        setStreamingText(null);
+      }
     }
+  }
+
+  /** Resends the last failed turn (#38) without duplicating the user
+   * message: the failed attempt already restored the pre-send thread, so
+   * `handleSend` re-adds the optimistic message exactly once. */
+  async function handleRetry() {
+    if (!failedTurn || pending) return;
+    if (conversationId !== failedTurn.conversationId) {
+      setFailedTurn(null);
+      return;
+    }
+    await handleSend({ content: failedTurn.content, file: failedTurn.file });
   }
 
   async function handleRename(id: string, title: string) {
@@ -367,19 +501,34 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     }
   }
 
-  async function handleDelete(id: string) {
+  function requestDelete(id: string) {
+    const title =
+      summaries.find((item) => item.id === id)?.title ??
+      (conversationId === id ? conversation?.title : undefined) ??
+      "گفتگو";
+    setPendingDelete({ id, title });
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete || deletingConversation) return;
+    const target = pendingDelete;
+    setDeletingConversation(true);
     setError(null);
     setErrorCode(null);
     try {
-      await deleteConversation(id);
+      await deleteConversation(target.id);
       await refreshMeta();
-      if (conversationId === id) {
+      setPendingDelete(null);
+      if (conversationId === target.id) {
         setConversation(null);
         router.push("/chat");
       }
     } catch (err) {
       setError(err instanceof ChatError ? err.message : "حذف گفتگو ناموفق بود.");
       setErrorCode(err instanceof ChatError ? err.code : null);
+      setPendingDelete(null);
+    } finally {
+      setDeletingConversation(false);
     }
   }
 
@@ -415,7 +564,16 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         </div>
 
         {error || limitReached ? (
-          <ChatQuotaBanner usage={usage} error={error} errorCode={errorCode} />
+          <ChatQuotaBanner
+            usage={usage}
+            error={error}
+            errorCode={errorCode}
+            onRetry={
+              failedTurn && failedTurn.conversationId === conversationId
+                ? () => void handleRetry()
+                : undefined
+            }
+          />
         ) : null}
 
         {conversationId && loadingThread ? (
@@ -473,12 +631,26 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           setErrorCode(null);
           router.push("/chat");
         }}
-        onDelete={(id) => void handleDelete(id)}
+        onDelete={requestDelete}
         onRename={(id, title) => void handleRename(id, title)}
         onArchive={(id) => void handleArchive(id)}
         onSearch={(query) => void handleSearch(query)}
         onLoadMore={() => void handleLoadMore()}
         hasMore={summaries.length < historyTotal}
+      />
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="حذف گفتگو"
+        description={
+          pendingDelete
+            ? `گفتگو «${pendingDelete.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف گفتگو"
+        busy={deletingConversation}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDelete(null)}
       />
     </div>
   );
