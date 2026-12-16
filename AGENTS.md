@@ -77,6 +77,7 @@ GitHub Actions workflow `.github/workflows/ci.yml` mirrors `.gitlab-ci.yml` job-
 - Billing: `fake` gateway + `POST /billing/sandbox/complete` exist only non-prod (404 in prod; use-case throws `SANDBOX_DISABLED`). Real flow: `POST /billing/checkout` → `GET /billing/callback/zarinpal` (`outcome=cancelled|gateway_failed|missing_authority|not_found|already_processed|paid`) → `POST /billing/webhooks/zarinpal` (idempotent). Checkout requires `EMAIL_NOT_VERIFIED`-free account + `acceptedTerms`. Plans: `student_monthly` / `student_yearly`.
 - Pino redacts `authorization`/`cookie`; never send tokens, cookies, chat text, or upload contents to logs/error reporting (rule, enforced in #15).
 - Frontend `lib/api/client.ts`: single 401 retry with cross-tab refresh lock; no refresh attempt on `/auth/{login,register,refresh,logout,password,email/verify}`.
+- Destructive/consequential frontend actions go through the shared `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`, #37) — never `window.confirm`, never delete/submit/apply on a single click. The dialog owns the focus trap, Escape/backdrop cancel, body scroll-lock, focus return to the opener, and `busy` disabling both buttons; callers supply title/description (with the item name and irreversibility), confirm/cancel labels, and handlers.
 
 ## Knowledge map
 

@@ -41,6 +41,7 @@ Unit specs: co-located `*.spec.ts` under `backend/src` (rootDir `src`) across al
 - `components/desktop/`: prefs-ordered widget home (`StudentDesktop`, `WidgetGrid`, `WidgetShell`, `CustomizeDrawer`); `components/study/`: timer, session form/stats/list workspace; `stores/study-timer-store.ts` persists timer timestamps.
 - `components/exams/`: builder/detail list plus `ExamTabs`, `ExamTakeWorkspace` (timer, debounced autosave, no key before submit), `ExamResultWorkspace`, `ExamAnalyticsWorkspace`.
 - `components/planner/`, `messaging/`, `reports/`, `knowledge/`: planner draft table + capacity checks, two-pane messenger with 4s visibility-aware polling, rank/report cards + PDF download, admin knowledge workspace. `components/chat/ChatThread.tsx` renders `metaJson.citations` and transient `tool` status.
+- `components/ui/ConfirmDialog.tsx`: shared accessible confirmation dialog (#37) — focus trap, Escape/backdrop cancel, body scroll-lock, focus return to the opener, `busy` disables both buttons; wired into the exam/chat/task/question/planner/study/knowledge destructive and consequential actions (no `window.confirm` anywhere in `frontend/src`).
 - `stores/` (Zustand), `components/`, `contexts/`.
 
 ## Gateway — `nginx/default.conf`
