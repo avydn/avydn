@@ -24,6 +24,7 @@ import { getSubjectLabel } from "@/lib/curriculum";
 import type { SubjectId, User } from "@/lib/auth/types";
 import { FormError } from "@/components/auth/FormFields";
 import { TaskForm } from "@/components/tasks/TaskForm";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { DashboardPage, DashboardPanel, PageHero } from "@/components/dashboard/ui";
 import {
   JALALI_WEEKDAYS,
@@ -89,6 +90,8 @@ export function TasksWorkspace() {
   const [editing, setEditing] = useState<Task | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pendingDeleteTask, setPendingDeleteTask] = useState<Task | null>(null);
+  const [deletingTask, setDeletingTask] = useState(false);
   const [jalaliMonth, setJalaliMonth] = useState(() => {
     const today = tehranJalaliToday();
     return { jy: today.jy, jm: today.jm };
@@ -235,10 +238,17 @@ export function TasksWorkspace() {
     }
   }
 
-  async function handleDelete(task: Task) {
-    if (!window.confirm("این تسک حذف شود؟")) return;
+  function requestDelete(task: Task) {
+    setPendingDeleteTask(task);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteTask || deletingTask) return;
+    const task = pendingDeleteTask;
+    setDeletingTask(true);
     try {
       await deleteTask(task.id);
+      setPendingDeleteTask(null);
       if (editing?.id === task.id) {
         setFormOpen(false);
         setEditing(null);
@@ -246,6 +256,9 @@ export function TasksWorkspace() {
       await reload();
     } catch (err) {
       setError(err instanceof TaskError ? err.message : "حذف تسک ناموفق بود.");
+      setPendingDeleteTask(null);
+    } finally {
+      setDeletingTask(false);
     }
   }
 
@@ -376,7 +389,7 @@ export function TasksWorkspace() {
           items={items}
           onToggle={toggleDone}
           onEdit={openEdit}
-          onDelete={handleDelete}
+          onDelete={requestDelete}
         />
       ) : (
         <CalendarView
@@ -406,6 +419,20 @@ export function TasksWorkspace() {
           onSubmit={handleCreate}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={pendingDeleteTask !== null}
+        title="حذف تسک"
+        description={
+          pendingDeleteTask
+            ? `تسک «${pendingDeleteTask.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف تسک"
+        busy={deletingTask}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteTask(null)}
+      />
     </DashboardPage>
   );
 }

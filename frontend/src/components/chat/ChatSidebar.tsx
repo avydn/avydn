@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { Archive, History, MessageSquarePlus, Pencil, Search, Trash2, X } from "lucide-react";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { SUBJECTS } from "@/lib/auth/types";
 import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
 import { needsRenewalCta } from "@/lib/chat/types";
@@ -38,6 +39,72 @@ function formatRelative(iso: string) {
   }).format(new Date(iso));
 }
 
+type ConversationMenuProps = {
+  /** The ⋯ button that opened the menu; focus returns here on close. */
+  openerRef: RefObject<HTMLButtonElement | null>;
+  onClose: () => void;
+  onRename?: () => void;
+  onArchive?: () => void;
+};
+
+/**
+ * Per-conversation "⋯" popover (#39): trapped focus, Escape/outside-click
+ * close, and focus return to the trigger. Rendered only while open so the
+ * trap hooks mount/unmount with it.
+ */
+function ConversationMenu({
+  openerRef,
+  onClose,
+  onRename,
+  onArchive,
+}: ConversationMenuProps) {
+  const menuRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(menuRef, {
+    onEscape: onClose,
+    openerRef,
+    lockScroll: false,
+  });
+
+  useEffect(() => {
+    function onPointerDown(event: PointerEvent) {
+      const target = event.target as Node;
+      if (menuRef.current?.contains(target)) return;
+      if (openerRef.current?.contains(target)) return;
+      onClose();
+    }
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () =>
+      document.removeEventListener("pointerdown", onPointerDown, true);
+  }, [onClose, openerRef]);
+
+  return (
+    <div
+      ref={menuRef}
+      tabIndex={-1}
+      className="absolute z-10 mt-10 w-40 rounded-xl border border-border bg-surface p-1 shadow-lg outline-none"
+    >
+      {onRename ? (
+        <button
+          type="button"
+          onClick={onRename}
+          className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
+        >
+          <Pencil className="h-3.5 w-3.5" aria-hidden /> تغییر نام
+        </button>
+      ) : null}
+      {onArchive ? (
+        <button
+          type="button"
+          onClick={onArchive}
+          className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
+        >
+          <Archive className="h-3.5 w-3.5" aria-hidden /> بایگانی
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function ChatSidebar({
   items,
   activeId,
@@ -53,10 +120,16 @@ export function ChatSidebar({
   onLoadMore,
   hasMore,
 }: ChatSidebarProps) {
+  const asideRef = useRef<HTMLElement>(null);
+  const menuTriggerRef = useRef<HTMLButtonElement>(null);
   const [search, setSearch] = useState("");
   const [menuId, setMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
+
+  // The sidebar is a slide-over drawer on mobile (`open`); on desktop it is
+  // static, so the trap only engages while it is actually a layered surface.
+  useFocusTrap(asideRef, { active: open, onEscape: onClose });
 
   useEffect(() => {
     if (!onSearch) return;
@@ -67,15 +140,18 @@ export function ChatSidebar({
   return (
     <>
       {open ? (
-        <div
+        <button
+          type="button"
           className="fixed inset-0 z-30 bg-night/30 backdrop-blur-[2px] lg:hidden"
           onClick={onClose}
-          aria-hidden
+          aria-label="بستن"
         />
       ) : null}
 
       <aside
-        className={`fixed inset-y-0 start-0 z-40 flex w-[min(100%,20rem)] flex-col border-e border-border/80 bg-surface/95 shadow-[var(--shadow-lift)] transition-transform duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:order-first lg:w-80 lg:translate-x-0 lg:shadow-none ${
+        ref={asideRef}
+        tabIndex={-1}
+        className={`fixed inset-y-0 start-0 z-40 flex w-[min(100%,20rem)] flex-col border-e border-border/80 bg-surface/95 shadow-[var(--shadow-lift)] outline-none transition-transform duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:order-first lg:w-80 lg:translate-x-0 lg:shadow-none ${
           open ? "translate-x-0" : "translate-x-full lg:translate-x-0"
         }`}
         aria-label="تاریخچه گفتگوها"
@@ -192,9 +268,10 @@ export function ChatSidebar({
                         <button
                           type="button"
                           className="my-1 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl text-muted-fg hover:bg-soft"
-                          aria-label={`گزینههای ${item.title}`}
+                          aria-label={`گزینه‌ها ${item.title}`}
                           aria-expanded={menuId === item.id}
-                          onClick={() => {
+                          onClick={(event) => {
+                            menuTriggerRef.current = event.currentTarget;
                             setMenuId(menuId === item.id ? null : item.id);
                             setDraftTitle(item.title);
                           }}
@@ -211,32 +288,26 @@ export function ChatSidebar({
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
                       {menuId === item.id ? (
-                        <div className="absolute z-10 mt-10 w-40 rounded-xl border border-border bg-surface p-1 shadow-lg">
-                          {onRename ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                setRenamingId(item.id);
-                                setMenuId(null);
-                              }}
-                              className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
-                            >
-                              <Pencil className="h-3.5 w-3.5" aria-hidden /> تغییر نام
-                            </button>
-                          ) : null}
-                          {onArchive ? (
-                            <button
-                              type="button"
-                              onClick={() => {
-                                onArchive(item.id);
-                                setMenuId(null);
-                              }}
-                              className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
-                            >
-                              <Archive className="h-3.5 w-3.5" aria-hidden /> بایگانی
-                            </button>
-                          ) : null}
-                        </div>
+                        <ConversationMenu
+                          openerRef={menuTriggerRef}
+                          onClose={() => setMenuId(null)}
+                          onRename={
+                            onRename
+                              ? () => {
+                                  setRenamingId(item.id);
+                                  setMenuId(null);
+                                }
+                              : undefined
+                          }
+                          onArchive={
+                            onArchive
+                              ? () => {
+                                  onArchive(item.id);
+                                  setMenuId(null);
+                                }
+                              : undefined
+                          }
+                        />
                       ) : null}
                     </div>
                   </li>
