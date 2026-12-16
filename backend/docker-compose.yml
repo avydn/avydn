@@ -17,8 +17,9 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-novis}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-novis_dev_password}
       POSTGRES_DB: ${POSTGRES_DB:-novis}
+    # Host-API stack only (api runs on the host): loopback binds keep PG/Redis/RustFS off the LAN (#33).
     ports:
-      - '${POSTGRES_PORT:-5432}:5432'
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -41,7 +42,7 @@ services:
         max-file: "3"
     command: ['redis-server', '--appendonly', 'yes']
     ports:
-      - '${REDIS_PORT:-6379}:6379'
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
     volumes:
       - redis_data:/data
     healthcheck:
@@ -70,8 +71,8 @@ services:
       RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:-novisminio}
       RUSTFS_SECRET_KEY: ${MINIO_ROOT_PASSWORD:-novis_minio_secret}
     ports:
-      - '${MINIO_API_PORT:-9000}:9000'
-      - '${MINIO_CONSOLE_PORT:-9001}:9001'
+      - '127.0.0.1:${MINIO_API_PORT:-9000}:9000'
+      - '127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001'
     volumes:
       - storage_data:/data
 
