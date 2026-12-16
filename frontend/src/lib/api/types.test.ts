@@ -27,4 +27,14 @@ describe("mapChildToUser (#23)", () => {
     const user = mapChildToUser(childSummary(null));
     expect(user.profile.linkVerified).toBe(false);
   });
+
+  it("does not surface a pending child's email or invite code (review fix)", () => {
+    const pending = childSummary(null);
+    pending.email = null;
+    pending.inviteCode = null;
+    const user = mapChildToUser(pending);
+    expect(user.email).toBe("");
+    expect(user.profile.inviteCode).toBeUndefined();
+    expect(user.profile.linkVerified).toBe(false);
+  });
 });
