@@ -1,7 +1,7 @@
 import { BullModule } from '@nestjs/bullmq';
-import { forwardRef, Module } from '@nestjs/common';
+import { forwardRef, Module, OnApplicationShutdown } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import type { RedisOptions } from 'ioredis';
+import { Redis, type RedisOptions } from 'ioredis';
 import { AuthGuard } from '../../common/auth';
 import { AnalyticsFacade } from '../analytics/application/analytics.facade';
 import { AnalyticsModule } from '../analytics/analytics.module';
@@ -47,32 +47,37 @@ import { AiTutorController } from './ai-tutor.controller';
 // fake queue drives the same ProcessOcrJobUseCase so unit tests need no Redis.
 const IS_TEST_ENV = process.env.NODE_ENV === 'test';
 
-function redisConnection(config: ConfigService): RedisOptions {
+// BullMQ 6 no longer accepts plain ioredis options here: its connection type
+// requires an actual client (connect/duplicate), so we build the ioredis
+// instance ourselves and keep it to quit on shutdown.
+let redisClient: Redis | null = null;
+
+function redisConnection(config: ConfigService): Redis {
+  const options: RedisOptions = {
+    // BullMQ requirement (blocking worker commands must not be
+    // capped by ioredis' per-request retry limit).
+    maxRetriesPerRequest: null,
+  };
   const url = config.get<string>('app.redis.url') ?? '';
   try {
     const parsed = new URL(url);
     if (parsed.hostname) {
-      const connection: RedisOptions = {
-        host: parsed.hostname,
-        port: parsed.port ? Number(parsed.port) : 6379,
-        // BullMQ requirement (blocking worker commands must not be
-        // capped by ioredis' per-request retry limit).
-        maxRetriesPerRequest: null,
-      };
-      if (parsed.password) connection.password = parsed.password;
-      if (parsed.username) connection.username = parsed.username;
+      options.host = parsed.hostname;
+      options.port = parsed.port ? Number(parsed.port) : 6379;
+      if (parsed.password) options.password = parsed.password;
+      if (parsed.username) options.username = parsed.username;
       const db = parsed.pathname.replace('/', '');
-      if (db) connection.db = Number(db);
-      return connection;
+      if (db) options.db = Number(db);
+      redisClient = new Redis(options);
+      return redisClient;
     }
   } catch {
     // Fall through to host/port config.
   }
-  return {
-    host: config.get<string>('app.redis.host') ?? 'localhost',
-    port: config.get<number>('app.redis.port') ?? 6379,
-    maxRetriesPerRequest: null,
-  };
+  options.host = config.get<string>('app.redis.host') ?? 'localhost';
+  options.port = config.get<number>('app.redis.port') ?? 6379;
+  redisClient = new Redis(options);
+  return redisClient;
 }
 
 @Module({
@@ -161,4 +166,17 @@ function redisConnection(config: ConfigService): RedisOptions {
   ],
   exports: [AiTutorFacade, AgentRunner, TUTOR_TOOLS],
 })
-export class AiTutorModule {}
+export class AiTutorModule implements OnApplicationShutdown {
+  // Runs after the Bull queue/worker providers close (providers' shutdown
+  // hooks are awaited first), so the shared client can be quit last (#25).
+  async onApplicationShutdown(): Promise<void> {
+    const client = redisClient;
+    redisClient = null;
+    if (!client) return;
+    try {
+      await client.quit();
+    } catch {
+      client.disconnect();
+    }
+  }
+}
