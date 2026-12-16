@@ -1,10 +1,15 @@
 # Novis CI — GitHub Actions.
 #
 # Mirrors `.gitlab-ci.yml` job-for-job (backend / frontend / integration /
-# docker). The GitLab file stays as the reference for the former self-hosted
+# docker / security). The GitLab file stays as the reference for the former self-hosted
 # runner; production stays OUT of CI on purpose: it needs human
 # `CONFIRM_PROD=yes` per deploy (AGENTS.md), same as the `novis-staging` skill.
 # All values below are fake/test-only; the pipeline needs no secret variables.
+# #34 supply-chain hardening: every action reference is pinned to a full commit SHA
+# (version in the trailing comment; Dependabot's github-actions ecosystem
+# proposes bumps), and the `security` job runs CodeQL plus the production
+# npm-audit gate. CodeQL/SHA-pinning have no GitLab equivalent — only the
+# audit gate is mirrored in `.gitlab-ci.yml`.
 
 name: CI
 
@@ -61,8 +66,8 @@ jobs:
       API_PUBLIC_URL: http://localhost:3001
       APP_PUBLIC_URL: http://localhost:3000
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -81,7 +86,7 @@ jobs:
       - run: test -f dist/modules/analytics/assets/NotoNaskhArabic-Regular.ttf
       - run: test -f dist/modules/ai-tutor/infrastructure/ocr/tessdata/fas.traineddata
       - run: test -f dist/modules/ai-tutor/infrastructure/ocr/tessdata/eng.traineddata
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         if: always()
         with:
           name: backend-coverage
@@ -100,8 +105,8 @@ jobs:
       API_PROXY_TARGET: http://localhost:3001
       NEXT_TELEMETRY_DISABLED: '1'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -162,8 +167,8 @@ jobs:
       API_PUBLIC_URL: http://localhost:3001
       APP_PUBLIC_URL: http://localhost:3000
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: 22
           cache: npm
@@ -182,8 +187,8 @@ jobs:
       NEXT_PUBLIC_API_STREAM_URL: /api/v1
       API_PROXY_TARGET: http://api:3001
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
       # Compose parity gate (AGENTS.md): all three compose files must parse.
       - run: docker compose -f docker-compose.yml config --quiet
       - run: docker compose -f docker-compose.dev.yml config --quiet
@@ -201,7 +206,7 @@ jobs:
             -c 'cat > /etc/nginx/conf.d/default.conf && nginx -t' \
             < nginx/default.conf
       - name: Build API image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: ./backend
           file: backend/Dockerfile
@@ -210,7 +215,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
       - name: Build web image
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: ./frontend
           file: frontend/Dockerfile
@@ -222,3 +227,54 @@ jobs:
             API_PROXY_TARGET=${{ env.API_PROXY_TARGET }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+  # #34: supply-chain security job. The audit half is mirrored in
+  # `.gitlab-ci.yml` (job `security`); CodeQL is GitHub-only.
+  security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+      - name: Perform CodeQL analysis
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: "/language:javascript-typescript"
+      # Production dependency audit gate (#34). Scope matches #15/#16
+      # acceptance exactly: `npm audit --omit=dev`, blocking at high+
+      # (`--audit-level=high`) — their bar was zero high/critical production
+      # vulnerabilities. #15 and #16 are both CLOSED, so the report-only
+      # phase is over and this step intentionally has no `continue-on-error`
+      # (that flip is the #34 follow-through, done here). Lower severities
+      # still print in the job summary (informational) without failing.
+      # `npm audit` reads the lockfiles, so no `npm ci` is needed.
+      - name: npm audit (production, high+ gate)
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          {
+            echo "## npm audit --omit=dev --audit-level=high"
+            echo ""
+          } >> "$GITHUB_STEP_SUMMARY"
+          for pkg in backend frontend; do
+            echo "### $pkg" >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            if ! (cd "$pkg" && npm audit --omit=dev --audit-level=high) >> "$GITHUB_STEP_SUMMARY" 2>&1; then
+              status=1
+            fi
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+            echo "" >> "$GITHUB_STEP_SUMMARY"
+          done
+          if [ "$status" -ne 0 ]; then
+            echo "::error::npm audit found high/critical production vulnerabilities (see job summary)"
+            exit 1
+          fi
