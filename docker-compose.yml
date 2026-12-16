@@ -73,6 +73,9 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile
+    # Graceful SIGTERM drain (#25): gives the shutdown hooks in main.ts up to
+    # 15s to finish in-flight requests before Docker SIGKILLs (default 10s).
+    stop_grace_period: 15s
     restart: unless-stopped
     depends_on:
       postgres:

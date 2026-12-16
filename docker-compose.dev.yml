@@ -73,6 +73,8 @@ services:
     build:
       context: ./backend
       dockerfile: Dockerfile.dev
+    # Graceful SIGTERM drain (#25) — see docker-compose.yml.
+    stop_grace_period: 15s
     restart: unless-stopped
     depends_on:
       postgres:

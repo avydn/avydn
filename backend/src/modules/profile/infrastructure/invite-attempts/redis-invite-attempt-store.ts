@@ -1,4 +1,4 @@
-import { OnModuleDestroy } from '@nestjs/common';
+import { OnApplicationShutdown } from '@nestjs/common';
 import type { Redis } from 'ioredis';
 import {
   INVITE_ATTEMPT_LIMIT,
@@ -28,7 +28,7 @@ return failures
  * caller), instead of silently opening the guessing window back up.
  */
 export class RedisInviteAttemptStore
-  implements InviteAttemptStore, OnModuleDestroy
+  implements InviteAttemptStore, OnApplicationShutdown
 {
   constructor(private readonly redis: Redis) {}
 
@@ -51,7 +51,10 @@ export class RedisInviteAttemptStore
     await this.redis.del(this.counterKey(parentId), this.lockKey(parentId));
   }
 
-  async onModuleDestroy(): Promise<void> {
+  // Quit in the shutdown phase, not onModuleDestroy (#25): Nest destroys
+  // modules before closing HTTP, and in-flight requests must keep using
+  // this store while they drain.
+  async onApplicationShutdown(): Promise<void> {
     try {
       await this.redis.quit();
     } catch {
