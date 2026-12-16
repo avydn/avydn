@@ -2,14 +2,20 @@
 # Backup-first staging deploy for Novis.
 #
 # Runs the `novis-staging` skill order, unchanged:
-#   backup -> compose up --build -d -> prisma migrate deploy -> seed questions
+#   backup -> compose up --build -d -> nginx config test + reload
+#   -> prisma migrate deploy -> seed questions
 #   -> health via the PUBLIC domain (never container ports).
 #
 # Two callers, same code path:
-#   1. CI deploy (GitHub Actions wiring still to be restored). The CI clone
-#      supplies the script; the server checkout is synced to the deployed SHA:
+#   1. CI deploy (Deploy Staging workflow, .github/workflows/deploy-staging.yml).
+#      It SSHes into the server checkout and runs this script from there; the
+#      script itself syncs the checkout to the deployed SHA:
 #        STAGING_DIR=/srv/novis-staging STAGING_HEALTH_URL=https://<domain> \
 #          DEPLOY_REF=<sha> sh ops/staging/deploy.sh
+#      Bootstrap caveat: the script starts from the server checkout's on-disk
+#      copy, so a change to deploy.sh itself only takes effect from the NEXT
+#      deploy run after it lands — the run whose `git checkout --force` brings
+#      it in still executes the old copy (#19/#24).
 #   2. A human on the server, from the checkout itself:
 #        sh ops/staging/deploy.sh
 #
@@ -92,7 +98,7 @@ log "deploy $PREV_SHA -> $DEPLOY_SHA (${DEPLOY_REF}) in $STAGING_DIR"
 
 # --- 1. backup (mandatory before every migrate) --------------------------------
 
-log "1/5 backup"
+log "1/6 backup"
 # backup.sh calls plain `docker compose` (no --env-file), so feed it the real
 # POSTGRES_* from the staging env file instead of the compose defaults.
 read_env_value() {
@@ -119,20 +125,41 @@ log "backup file: ${BACKUP_FILE:-unknown}"
 
 # --- 2. up --------------------------------------------------------------------
 
-log "2/5 docker compose up --build -d"
+log "2/6 docker compose up --build -d"
 compose up --build -d
 
-# --- 3. migrate ---------------------------------------------------------------
+# --- 3. nginx config test + reload ---------------------------------------------
+# nginx/default.conf is bind-mounted into the gateway (docker-compose.yml), so
+# the checkout above updated the file on disk — but a still-Running nginx
+# container keeps serving its in-memory config: compose only recreates it when
+# the spec/image changes, never for a bind-mounted file change alone. That is
+# how #24's security headers deployed "successfully" yet never went live.
+# Test the on-disk config inside the container first, reload only if valid,
+# and fail the deploy loudly otherwise — never continue with a stale gateway
+# config. A graceful reload spawns new workers on the new config while old
+# workers drain, and is harmless when `up` just recreated nginx fresh (it
+# already read the new file). nginx is the only service bind-mounting host
+# config in the root compose (the rest are named data volumes / baked images),
+# so this step is nginx-only. The prior config keeps serving until a reload
+# succeeds; the -t gate means a broken config fails the deploy BEFORE any
+# reload attempt.
+log "3/6 nginx config test + reload"
+compose exec -T nginx nginx -t ||
+  fail "nginx -t failed for the checked-out nginx/default.conf — deploy aborted before reload (previous gateway config still serving)"
+compose exec -T nginx nginx -s reload ||
+  fail "nginx reload failed — gateway may still serve the previous config; investigate before proceeding"
 
-log "3/5 prisma migrate deploy"
+# --- 4. migrate ---------------------------------------------------------------
+
+log "4/6 prisma migrate deploy"
 compose exec -T api npx prisma migrate deploy
 
-# --- 4. seed (idempotent) -----------------------------------------------------
+# --- 5. seed (idempotent) -----------------------------------------------------
 
-log "4/5 seed question bank"
+log "5/6 seed question bank"
 compose exec -T api npm run prisma:seed:questions
 
-# --- 5. health through the public domain --------------------------------------
+# --- 6. health through the public domain --------------------------------------
 
 wait_http() {
   url="$1"
@@ -152,7 +179,7 @@ wait_http() {
   fail "$label not healthy at $url after $((HEALTH_ATTEMPTS * HEALTH_INTERVAL))s"
 }
 
-log "5/5 health via $HEALTH_URL"
+log "6/6 health via $HEALTH_URL"
 wait_http "$HEALTH_URL/health" "health"
 wait_http "$HEALTH_URL/ready" "ready"
 
@@ -160,5 +187,7 @@ log "staging deployed"
 echo "commit=$DEPLOY_SHA"
 echo "backup=${BACKUP_FILE:-unknown}"
 echo "rollback: git -C $STAGING_DIR checkout $PREV_SHA && \\"
-echo "          docker compose --env-file $STAGING_DIR/$ENV_FILE up -d --no-build"
+echo "          docker compose --env-file $STAGING_DIR/$ENV_FILE up -d --no-build && \\"
+echo "          docker compose --env-file $STAGING_DIR/$ENV_FILE exec -T nginx nginx -t && \\"
+echo "          docker compose --env-file $STAGING_DIR/$ENV_FILE exec -T nginx nginx -s reload"
 echo "db restore (staging only): CONFIRM_RESTORE=yes sh $STAGING_DIR/ops/postgres/restore.sh <dump>"

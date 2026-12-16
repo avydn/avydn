@@ -21,16 +21,19 @@ Staging boots with `NODE_ENV=production`, so all production hard-fails apply to 
 
 1. Backup first: `sh ops/postgres/backup.sh` (also mandatory once before every migrate).
 2. `docker compose --env-file .env.staging up --build -d`
-3. Migrate: `docker compose exec -T api npx prisma migrate deploy`
-4. Seed catalog (idempotent): `docker compose exec -T api npm run prisma:seed:questions`
-5. Health through the PUBLIC domain, never container ports: `GET https://<staging-domain>/health`, `/ready`, one login `POST /api/v1/auth/login`, and the `/billing/result` page for the relevant outcome.
-6. Staging asserts: `PAYMENT_PROVIDER=zarinpal` (sandbox merchant), `MAIL_DRIVER=smtp`, Swagger not publicly reachable, `POST /billing/sandbox/complete` returns 404.
+3. Nginx config test + reload (bind-mounted `nginx/default.conf` is NOT picked up by a
+   still-Running gateway — #24 round 2): `docker compose exec -T nginx nginx -t`, then only
+   if valid `docker compose exec -T nginx nginx -s reload`; failure aborts the deploy.
+4. Migrate: `docker compose exec -T api npx prisma migrate deploy`
+5. Seed catalog (idempotent): `docker compose exec -T api npm run prisma:seed:questions`
+6. Health through the PUBLIC domain, never container ports: `GET https://<staging-domain>/health`, `/ready`, one login `POST /api/v1/auth/login`, and the `/billing/result` page for the relevant outcome.
+7. Staging asserts: `PAYMENT_PROVIDER=zarinpal` (sandbox merchant), `MAIL_DRIVER=smtp`, Swagger not publicly reachable, `POST /billing/sandbox/complete` returns 404.
 
-Steps 1–5 are scripted: prefer `sh ops/staging/deploy.sh` (same order, refuses a dirty
+Steps 1–6 are scripted: prefer `sh ops/staging/deploy.sh` (same order, refuses a dirty
 tree / missing `.env.staging` / missing health URL, prints backup + SHA + rollback).
 CI deploy wiring on GitHub Actions is still to be restored (`ops/ci/README.md`) —
 until then, deploys run from the server checkout via that script.
-Steps 5–6 assertions stay manual — CI only gates `/health` and `/ready`.
+Steps 6–7 assertions stay manual — CI only gates `/health` and `/ready`.
 
 ## Rollback
 

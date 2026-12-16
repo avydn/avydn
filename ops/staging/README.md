@@ -41,9 +41,10 @@ Staging boots with `NODE_ENV=production`, so production validation applies:
 
 ## Every update (staging)
 
-Backup → up → migrate → seed → public-URL health. This order is scripted, never
-improvised per deploy: `sh ops/staging/deploy.sh` (full order also lives in the
-`novis-staging` skill; `@novis-deploy` executes it after reviewer + ops gates).
+Backup → up → nginx config test + reload → migrate → seed → public-URL health.
+This order is scripted, never improvised per deploy: `sh ops/staging/deploy.sh`
+(full order also lives in the `novis-staging` skill; `@novis-deploy` executes
+it after reviewer + ops gates).
 
 ```bash
 # manual, from the server checkout
@@ -61,6 +62,23 @@ STAGING_HEALTH_URL=https://<staging-domain> DEPLOY_REF=$(git rev-parse HEAD) \
 # Manual `workflow_dispatch` is the human override; deploys straight
 # from the server checkout via the script above still work.
 ```
+
+Nginx config reload (#24 round 2): `nginx/default.conf` is **bind-mounted**
+into the gateway container, so a checkout updates the file on disk while a
+still-Running `novis-nginx-1` keeps serving its in-memory config — compose
+does not recreate it when only the bind-mounted file changed (that is how the
+#24 security headers missed staging despite a green deploy). Step 3 of
+`deploy.sh` therefore runs `nginx -t` inside the container and reloads only
+if valid (`docker compose exec -T nginx nginx -t`, then `nginx -s reload`),
+failing the deploy loudly otherwise; the previous config keeps serving until
+a reload succeeds, and the step is harmless when `up` recreated nginx fresh.
+Nginx is the only service bind-mounting host config in the root compose (the
+rest are named data volumes or baked images), so no other service needs this.
+Bootstrap caveat (same shape as #19): the workflow SSHes in and runs
+`sh ops/staging/deploy.sh` from the **server** checkout, so the deploy that
+checks out a changed `deploy.sh` still executes the old copy; the new reload
+step first runs on the *next* deploy trigger (any later merge, or a manual
+`workflow_dispatch` of the new main SHA).
 
 The script refuses to run when `ops/staging/env-detect.sh` does not report
 `NOVIS_WHERE=server` + `NOVIS_ENV=staging` (so a local or unknown checkout can
