@@ -19,6 +19,7 @@ import {
   type SendMessageInput,
   type UploadedAttachment,
 } from "@/lib/chat/types";
+import { CHAT_INCOMPLETE_RESPONSE_MESSAGE } from "@/lib/chat/stream-stall";
 
 const CHAT_TIMEOUT_MS = 90_000;
 const API_BASE_URL = process.env.NEXT_PUBLIC_API_URL ?? "/api/v1";
@@ -212,6 +213,10 @@ export type StreamMessageHandlers = {
 export async function sendMessageStream(
   input: SendMessageInput,
   handlers: StreamMessageHandlers = {},
+  // Optional per-turn abort signal (#38): when aborted the fetch and any
+  // in-flight read reject with AbortError. Callers that pass none keep
+  // the previous behavior.
+  signal?: AbortSignal,
 ): Promise<Conversation> {
   const session = requireSession();
   const url = `${STREAM_API_BASE_URL}/conversations/${input.conversationId}/messages`;
@@ -224,6 +229,7 @@ export async function sendMessageStream(
   let response = await fetch(url, {
     method: "POST",
     headers,
+    signal,
     body: JSON.stringify({
       content: input.content,
       attachmentIds: input.attachmentIds,
@@ -241,6 +247,7 @@ export async function sendMessageStream(
         ...headers,
         Authorization: `Bearer ${next.token}`,
       },
+      signal,
       body: JSON.stringify({
         content: input.content,
         attachmentIds: input.attachmentIds,
@@ -319,7 +326,7 @@ export async function sendMessageStream(
 
   if (streamError) throw streamError;
   if (!doneConversation) {
-    throw new ChatError("LLM_UNAVAILABLE", "پاسخ معلم هوشمند کامل نشد.");
+    throw new ChatError("LLM_UNAVAILABLE", CHAT_INCOMPLETE_RESPONSE_MESSAGE);
   }
   return doneConversation;
 }
