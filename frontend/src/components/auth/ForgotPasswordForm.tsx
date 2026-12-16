@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
+import { forgotPasswordFieldErrors, hasFieldErrors } from "@/lib/forms/validation";
 import { AuthError } from "@/lib/auth/types";
 import {
   Field,
@@ -20,15 +21,15 @@ export function ForgotPasswordForm() {
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
-  const emailError =
-    attempted && !email.trim() ? "ایمیل را وارد کنید." : undefined;
+  const fieldErrors = forgotPasswordFieldErrors({ email });
+  const visibleErrors = attempted ? fieldErrors : {};
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
     setSuccess(null);
     setAttempted(true);
-    if (!email.trim()) return;
+    if (hasFieldErrors(fieldErrors)) return;
     setLoading(true);
     try {
       await requestPasswordReset(email);
@@ -47,7 +48,7 @@ export function ForgotPasswordForm() {
       <FormError message={error} />
       <FormSuccess message={success} />
 
-      <Field label="ایمیل حساب" error={emailError}>
+      <Field label="ایمیل حساب" error={visibleErrors.email}>
         <TextInput
           type="email"
           name="email"

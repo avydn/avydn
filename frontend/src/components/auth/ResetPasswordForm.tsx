@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { confirmPasswordResetApi } from "@/lib/api/auth";
+import { hasFieldErrors, resetPasswordFieldErrors } from "@/lib/forms/validation";
 import { AuthError } from "@/lib/auth/types";
 import { Field, FormError, FormSuccess, SubmitButton, TextInput } from "./FormFields";
 
@@ -21,20 +22,8 @@ export function ResetPasswordForm() {
   );
   const [success, setSuccess] = useState<string | null>(null);
 
-  const passwordError = attempted
-    ? !password
-      ? "رمز جدید را وارد کنید."
-      : password.length < 8
-        ? "رمز جدید باید حداقل ۸ کاراکتر باشد."
-        : undefined
-    : undefined;
-  const confirmError = attempted
-    ? !confirm
-      ? "تکرار رمز را وارد کنید."
-      : confirm !== password
-        ? "تکرار رمز با رمز جدید یکی نیست."
-        : undefined
-    : undefined;
+  const fieldErrors = resetPasswordFieldErrors({ password, confirm });
+  const visibleErrors = attempted ? fieldErrors : {};
 
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -45,7 +34,7 @@ export function ResetPasswordForm() {
       setError("پیوند بازیابی ناقص است.");
       return;
     }
-    if (password.length < 8 || confirm !== password) return;
+    if (hasFieldErrors(fieldErrors)) return;
     setLoading(true);
     try {
       await confirmPasswordResetApi(token, password);
@@ -63,7 +52,7 @@ export function ResetPasswordForm() {
       <FormError message={error} />
       <FormSuccess message={success} />
 
-      <Field label="رمز جدید" error={passwordError} hint="حداقل ۸ کاراکتر">
+      <Field label="رمز جدید" error={visibleErrors.password} hint="حداقل ۸ کاراکتر">
         <TextInput
           type="password"
           name="password"
@@ -77,7 +66,7 @@ export function ResetPasswordForm() {
         />
       </Field>
 
-      <Field label="تکرار رمز جدید" error={confirmError}>
+      <Field label="تکرار رمز جدید" error={visibleErrors.confirm}>
         <TextInput
           type="password"
           name="confirm"

@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import { useAuth } from "@/contexts/auth-context";
+import { hasFieldErrors, registerFieldErrors } from "@/lib/forms/validation";
 import { AuthError, isStaffRole, type UserRole } from "@/lib/auth/types";
 import { LegalInlineLinks } from "@/components/legal/LegalLinks";
 import {
@@ -33,17 +34,8 @@ export function RegisterForm() {
   const canSubmit =
     acceptedTerms && (!needsParentalConsent || parentalConsent);
 
-  const fullNameError =
-    attempted && !fullName.trim() ? "نام و نام خانوادگی را وارد کنید." : undefined;
-  const emailError =
-    attempted && !email.trim() ? "ایمیل را وارد کنید." : undefined;
-  const passwordError = attempted
-    ? !password
-      ? "رمز عبور را وارد کنید."
-      : password.length < 8
-        ? "رمز عبور باید حداقل ۸ کاراکتر باشد."
-        : undefined
-    : undefined;
+  const fieldErrors = registerFieldErrors({ fullName, email, password });
+  const visibleErrors = attempted ? fieldErrors : {};
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,7 +49,7 @@ export function RegisterForm() {
       return;
     }
     setAttempted(true);
-    if (!fullName.trim() || !email.trim() || password.length < 8) return;
+    if (hasFieldErrors(fieldErrors)) return;
     setLoading(true);
     try {
       await register({
@@ -83,7 +75,7 @@ export function RegisterForm() {
 
       <RoleToggle value={role} onChange={setRole} />
 
-      <Field label="نام و نام خانوادگی" error={fullNameError}>
+      <Field label="نام و نام خانوادگی" error={visibleErrors.fullName}>
         <TextInput
           name="fullName"
           autoComplete="name"
@@ -96,7 +88,7 @@ export function RegisterForm() {
 
       <Field
         label="ایمیل"
-        error={emailError}
+        error={visibleErrors.email}
         hint="لینک تأیید به این نشانی می‌آید. تا تأیید، خرید اشتراک ممکن نیست."
       >
         <TextInput
@@ -112,7 +104,7 @@ export function RegisterForm() {
         />
       </Field>
 
-      <Field label="رمز عبور" error={passwordError} hint="حداقل ۸ کاراکتر">
+      <Field label="رمز عبور" error={visibleErrors.password} hint="حداقل ۸ کاراکتر">
         <TextInput
           type="password"
           name="password"
@@ -146,7 +138,7 @@ export function RegisterForm() {
         ساخت حساب
       </SubmitButton>
       {!canSubmit ? (
-        <p id={submitHintId} className="text-center text-xs text-muted-fg">
+        <p id={submitHintId} role="status" className="text-center text-xs text-muted-fg">
           {needsParentalConsent
             ? "برای ادامه باید هر دو مورد را تأیید کنید."
             : "برای ادامه باید قوانین استفاده و حریم خصوصی را بپذیرید."}

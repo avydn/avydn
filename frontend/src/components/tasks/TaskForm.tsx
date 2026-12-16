@@ -4,6 +4,7 @@ import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { Field, FormError, TextInput } from "@/components/auth/FormFields";
+import { hasFieldErrors, taskFieldErrors } from "@/lib/forms/validation";
 import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
 import { SUBJECTS, getSubjectsForGrade, type SubjectId } from "@/lib/auth/types";
 import type { User } from "@/lib/auth/types";
@@ -68,10 +69,8 @@ export function TaskForm({
   const [kind, setKind] = useState<TaskKind>(initial?.kind ?? "study");
   const [attempted, setAttempted] = useState(false);
 
-  const titleError =
-    attempted && !title.trim() ? "عنوان تسک را وارد کنید." : undefined;
-  const subjectError =
-    attempted && !subject ? "درس مرتبط را انتخاب کنید." : undefined;
+  const fieldErrors = taskFieldErrors({ title, subject });
+  const visibleErrors = attempted ? fieldErrors : {};
 
   const subjects = useMemo(() => {
     const source = user.role === "parent" ? child : user;
@@ -89,7 +88,7 @@ export function TaskForm({
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setAttempted(true);
-    if (!title.trim() || !subject) return;
+    if (hasFieldErrors(fieldErrors)) return;
     const minutes = Number(estimatedMinutes);
     await onSubmit({
       title: title.trim(),
@@ -139,7 +138,7 @@ export function TaskForm({
         </div>
 
         <div className="space-y-4">
-          <Field label="عنوان" error={titleError}>
+          <Field label="عنوان" error={visibleErrors.title}>
             <TextInput
               value={title}
               onChange={(event) => setTitle(event.target.value)}
@@ -159,7 +158,7 @@ export function TaskForm({
             />
           </Field>
 
-          <Field label="درس مرتبط" error={subjectError}>
+          <Field label="درس مرتبط" error={visibleErrors.subject}>
             <select
               className="field-control"
               value={subject}
