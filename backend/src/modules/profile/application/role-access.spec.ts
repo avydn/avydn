@@ -15,6 +15,7 @@ function auth(role: AuthUser['role'], id = PARENT_ID): AuthUser {
 
 function child(verifiedAt: Date | null): LinkedChildRecord {
   return {
+    linkId: '33333333-3333-3333-3333-333333333333',
     studentId: STUDENT_ID,
     fullName: 'آوا',
     email: null,

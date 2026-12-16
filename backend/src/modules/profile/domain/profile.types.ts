@@ -49,6 +49,8 @@ export type UserProfileView = {
 };
 
 export type ChildSummary = {
+  /** ParentStudentLink id; the student approves the link with it (#23). */
+  linkId: string;
   id: string;
   fullName: string | null;
   email: string | null;
@@ -58,6 +60,15 @@ export type ChildSummary = {
   inviteCode: string | null;
   relation: string;
   verifiedAt: Date | null;
+  linkedAt: Date;
+};
+
+/** A parent link still waiting for the student's approval (#23). */
+export type PendingParentLink = {
+  linkId: string;
+  parentId: string;
+  parentFullName: string | null;
+  parentEmail: string | null;
   linkedAt: Date;
 };
 

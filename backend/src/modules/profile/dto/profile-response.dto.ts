@@ -85,6 +85,9 @@ export class ProfileResponseDto {
 
 export class ChildSummaryResponseDto {
   @ApiProperty()
+  linkId!: string;
+
+  @ApiProperty()
   id!: string;
 
   @ApiPropertyOptional({ nullable: true })
@@ -110,6 +113,23 @@ export class ChildSummaryResponseDto {
 
   @ApiPropertyOptional({ nullable: true })
   verifiedAt!: string | null;
+
+  @ApiProperty()
+  linkedAt!: string;
+}
+
+export class PendingParentLinkResponseDto {
+  @ApiProperty()
+  linkId!: string;
+
+  @ApiProperty()
+  parentId!: string;
+
+  @ApiPropertyOptional({ nullable: true })
+  parentFullName!: string | null;
+
+  @ApiPropertyOptional({ nullable: true })
+  parentEmail!: string | null;
 
   @ApiProperty()
   linkedAt!: string;

@@ -2,6 +2,7 @@ import type {
   AcademicTrack,
   ChildSummary,
   NotificationPreferences,
+  PendingParentLink,
   UserProfileView,
 } from '../../domain/profile.types';
 
@@ -36,6 +37,7 @@ export type ProfileUserRecord = {
 };
 
 export type LinkedChildRecord = {
+  linkId: string;
   studentId: string;
   fullName: string | null;
   email: string | null;
@@ -45,6 +47,14 @@ export type LinkedChildRecord = {
   inviteCode: string | null;
   relation: string;
   verifiedAt: Date | null;
+  linkedAt: Date;
+};
+
+export type PendingParentLinkRecord = {
+  linkId: string;
+  parentId: string;
+  parentFullName: string | null;
+  parentEmail: string | null;
   linkedAt: Date;
 };
 
@@ -99,6 +109,15 @@ export interface ProfileRepository {
     studentId: string,
   ): Promise<LinkedChildRecord | null>;
   findStudentSnapshot(studentId: string): Promise<StudentSnapshotRecord | null>;
+  listPendingParentLinks(studentId: string): Promise<PendingParentLinkRecord[]>;
+  /**
+   * Approving sets verifiedAt (#23). Returns null when no link with this id
+   * belongs to the student (approval of another student's link is NOT_FOUND).
+   */
+  approveParentLink(
+    linkId: string,
+    studentId: string,
+  ): Promise<LinkedChildRecord | null>;
   listCohortStudentIds(
     grade: number,
     track: string | null,
@@ -159,6 +178,7 @@ export function toProfileView(record: ProfileUserRecord): UserProfileView {
 
 export function toChildSummary(record: LinkedChildRecord): ChildSummary {
   return {
+    linkId: record.linkId,
     id: record.studentId,
     fullName: record.fullName,
     email: record.email,
@@ -170,4 +190,10 @@ export function toChildSummary(record: LinkedChildRecord): ChildSummary {
     verifiedAt: record.verifiedAt,
     linkedAt: record.linkedAt,
   };
+}
+
+export function toPendingParentLink(
+  record: PendingParentLinkRecord,
+): PendingParentLink {
+  return { ...record };
 }

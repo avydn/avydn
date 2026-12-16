@@ -1,10 +1,14 @@
 import { ProfileDomainError } from '../domain/profile.errors';
+import { ApproveParentLinkUseCase } from './approve-parent-link.use-case';
 import { GetMyChildrenUseCase } from './get-my-children.use-case';
 import { GetMyProfileUseCase } from './get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from './get-student-snapshot.use-case';
 import { ListCohortStudentIdsUseCase } from './list-cohort-student-ids.use-case';
+import { ListPendingParentLinksUseCase } from './list-pending-parent-links.use-case';
 import { RequireLinkedChildUseCase } from './require-linked-child.use-case';
 import { UpdateMyProfileUseCase } from './update-my-profile.use-case';
+import { InMemoryInviteAttemptStore } from '../infrastructure/invite-attempts/in-memory-invite-attempt-store';
+import { INVITE_ATTEMPT_LIMIT } from '../infrastructure/invite-attempts/invite-attempt-store';
 import {
   InMemoryProfileRepository,
   makeParentUser,
@@ -19,15 +23,22 @@ describe('Profile use cases', () => {
   let getStudentSnapshot: GetStudentSnapshotUseCase;
   let listCohortIds: ListCohortStudentIdsUseCase;
   let requireLinkedChild: RequireLinkedChildUseCase;
+  let approveParentLink: ApproveParentLinkUseCase;
+  let listPendingParentLinks: ListPendingParentLinksUseCase;
 
   beforeEach(() => {
     repo = new InMemoryProfileRepository();
     getMyProfile = new GetMyProfileUseCase(repo);
-    updateMyProfile = new UpdateMyProfileUseCase(repo);
+    updateMyProfile = new UpdateMyProfileUseCase(
+      repo,
+      new InMemoryInviteAttemptStore(),
+    );
     getMyChildren = new GetMyChildrenUseCase(repo);
     getStudentSnapshot = new GetStudentSnapshotUseCase(repo);
     listCohortIds = new ListCohortStudentIdsUseCase(repo);
     requireLinkedChild = new RequireLinkedChildUseCase(repo);
+    approveParentLink = new ApproveParentLinkUseCase(repo);
+    listPendingParentLinks = new ListPendingParentLinksUseCase(repo);
   });
 
   describe('GetMyProfileUseCase', () => {
@@ -84,7 +95,7 @@ describe('Profile use cases', () => {
       expect(view.phone).toBe('09120000001');
       expect(view.student?.completed).toBe(true);
       expect(view.student?.grade).toBe(9);
-      expect(view.student?.inviteCode).toMatch(/^NOVIS-[A-Z0-9]{4}$/);
+      expect(view.student?.inviteCode).toMatch(/^NOVIS-[A-Z0-9]{8}$/);
       expect(view.status).toBe('active');
     });
 
@@ -213,13 +224,150 @@ describe('Profile use cases', () => {
   });
 
   describe('UpdateMyProfileUseCase — parent', () => {
-    it('links parent to child via invite code', async () => {
+    const parentAuth = {
+      id: '22222222-2222-2222-2222-222222222222',
+      role: 'parent' as const,
+      email: 'parent@novis.app',
+      status: 'pending',
+    };
+
+    function seedStudentWithCode(inviteCode: string) {
       const student = makeStudentUser({
         student: {
           grade: 9,
           track: null,
           subjects: ['math'],
-          inviteCode: 'NOVIS-9A2K',
+          inviteCode,
+          schoolName: null,
+          birthYear: null,
+          profileCompletedAt: new Date(),
+        },
+      });
+      repo.seed(student);
+      repo.seed(makeParentUser());
+      return student;
+    }
+
+    it('links parent to child via a legacy 4-character invite code, pending approval (#23)', async () => {
+      const student = seedStudentWithCode('NOVIS-9A2K');
+
+      const view = await updateMyProfile.execute(parentAuth, {
+        fullName: 'سارا محمدی',
+        childInviteCode: 'novis-9a2k',
+      });
+
+      expect(view.parent?.completed).toBe(true);
+      expect(view.parent?.linkedChildrenCount).toBe(1);
+
+      const children = await getMyChildren.execute({
+        ...parentAuth,
+        status: 'active',
+      });
+      expect(children).toHaveLength(1);
+      expect(children[0]?.id).toBe(student.id);
+      expect(children[0]?.linkId).toBeTruthy();
+      expect(children[0]?.inviteCode).toBe('NOVIS-9A2K');
+      // Pending: no child-data access until the student approves (#23).
+      expect(children[0]?.verifiedAt).toBeNull();
+      await expect(
+        requireLinkedChild.execute(
+          { ...parentAuth, status: 'active' },
+          student.id,
+        ),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    });
+
+    it('links parent to child via an 8-character invite code, pending approval (#23)', async () => {
+      const student = seedStudentWithCode('NOVIS-9A2K4B8C');
+
+      await updateMyProfile.execute(parentAuth, {
+        fullName: 'سارا محمدی',
+        childInviteCode: 'NOVIS-9A2K4B8C',
+      });
+
+      const children = await getMyChildren.execute({
+        ...parentAuth,
+        status: 'active',
+      });
+      expect(children[0]?.verifiedAt).toBeNull();
+      expect(student.id).toBe(children[0]?.id);
+    });
+
+    it('rejects unknown invite codes', async () => {
+      repo.seed(makeParentUser());
+
+      await expect(
+        updateMyProfile.execute(parentAuth, {
+          fullName: 'سارا محمدی',
+          childInviteCode: 'NOVIS-ZZZZZZZZ',
+        }),
+      ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
+    });
+
+    it('locks the parent after 5 failed invite attempts; the 6th is TOO_MANY_ATTEMPTS even with the right code (#23)', async () => {
+      seedStudentWithCode('NOVIS-9A2K4B8C');
+
+      for (let i = 0; i < INVITE_ATTEMPT_LIMIT; i += 1) {
+        await expect(
+          updateMyProfile.execute(parentAuth, {
+            fullName: 'سارا محمدی',
+            childInviteCode: 'NOVIS-ZZZZZZZZ',
+          }),
+        ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
+      }
+
+      await expect(
+        updateMyProfile.execute(parentAuth, {
+          fullName: 'سارا محمدی',
+          childInviteCode: 'NOVIS-9A2K4B8C',
+        }),
+      ).rejects.toMatchObject({ code: 'TOO_MANY_ATTEMPTS' });
+    });
+
+    it('a successful link resets the failed-attempt counter (#23)', async () => {
+      seedStudentWithCode('NOVIS-9A2K4B8C');
+
+      for (let i = 0; i < INVITE_ATTEMPT_LIMIT - 1; i += 1) {
+        await expect(
+          updateMyProfile.execute(parentAuth, {
+            fullName: 'سارا محمدی',
+            childInviteCode: 'NOVIS-ZZZZZZZZ',
+          }),
+        ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
+      }
+
+      await updateMyProfile.execute(parentAuth, {
+        fullName: 'سارا محمدی',
+        childInviteCode: 'NOVIS-9A2K4B8C',
+      });
+
+      // Counter was reset: another LIMIT-1 failures still do not lock.
+      for (let i = 0; i < INVITE_ATTEMPT_LIMIT - 1; i += 1) {
+        await expect(
+          updateMyProfile.execute(parentAuth, {
+            fullName: 'سارا محمدی',
+            childInviteCode: 'NOVIS-ZZZZZZZZ',
+          }),
+        ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
+      }
+    });
+  });
+
+  describe('ApproveParentLinkUseCase / pending requests (#23)', () => {
+    const studentAuth = {
+      id: '11111111-1111-1111-1111-111111111111',
+      role: 'student' as const,
+      email: 'student@novis.app',
+      status: 'active',
+    };
+
+    async function seedPendingLink() {
+      const student = makeStudentUser({
+        student: {
+          grade: 9,
+          track: null,
+          subjects: ['math'],
+          inviteCode: 'NOVIS-9A2K4B8C',
           schoolName: null,
           birthYear: null,
           profileCompletedAt: new Date(),
@@ -228,51 +376,93 @@ describe('Profile use cases', () => {
       const parent = makeParentUser();
       repo.seed(student);
       repo.seed(parent);
-
-      const view = await updateMyProfile.execute(
+      await updateMyProfile.execute(
         {
           id: parent.id,
           role: 'parent',
           email: parent.email,
-          status: parent.status,
+          status: 'pending',
         },
-        {
-          fullName: 'سارا محمدی',
-          childInviteCode: 'novis-9a2k',
-        },
+        { fullName: 'سارا محمدی', childInviteCode: 'NOVIS-9A2K4B8C' },
       );
+      const [child] = await repo.listChildren(parent.id);
+      return { student, parent, linkId: child.linkId };
+    }
 
-      expect(view.parent?.completed).toBe(true);
-      expect(view.parent?.linkedChildrenCount).toBe(1);
+    it('lists pending requests for the student and empties after approval', async () => {
+      const { parent, linkId } = await seedPendingLink();
 
-      const children = await getMyChildren.execute({
-        id: parent.id,
-        role: 'parent',
-        email: parent.email,
-        status: 'active',
+      const pending = await listPendingParentLinks.execute(studentAuth);
+      expect(pending).toHaveLength(1);
+      expect(pending[0]).toMatchObject({
+        linkId,
+        parentId: parent.id,
+        parentFullName: 'سارا محمدی',
       });
-      expect(children).toHaveLength(1);
-      expect(children[0]?.id).toBe(student.id);
-      expect(children[0]?.inviteCode).toBe('NOVIS-9A2K');
-    });
 
-    it('rejects unknown invite codes', async () => {
-      repo.seed(makeParentUser());
+      await approveParentLink.execute(studentAuth, linkId);
 
       await expect(
-        updateMyProfile.execute(
+        listPendingParentLinks.execute(studentAuth),
+      ).resolves.toEqual([]);
+    });
+
+    it('approval grants requireLinkedChild access and is idempotent', async () => {
+      const { student, parent, linkId } = await seedPendingLink();
+      const parentAuth = {
+        id: parent.id,
+        role: 'parent' as const,
+        email: parent.email,
+        status: 'active',
+      };
+
+      await expect(
+        requireLinkedChild.execute(parentAuth, student.id),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+      const approved = await approveParentLink.execute(studentAuth, linkId);
+      expect(approved.verifiedAt).not.toBeNull();
+
+      await expect(
+        requireLinkedChild.execute(parentAuth, student.id),
+      ).resolves.toMatchObject({ id: student.id });
+
+      const again = await approveParentLink.execute(studentAuth, linkId);
+      expect(again.verifiedAt?.toISOString()).toBe(
+        approved.verifiedAt?.toISOString(),
+      );
+    });
+
+    it("forbids non-students and approving another student's link", async () => {
+      const { parent, linkId } = await seedPendingLink();
+
+      await expect(
+        approveParentLink.execute(
           {
-            id: '22222222-2222-2222-2222-222222222222',
+            id: parent.id,
             role: 'parent',
-            email: 'parent@novis.app',
-            status: 'pending',
+            email: parent.email,
+            status: 'active',
           },
-          {
-            fullName: 'سارا محمدی',
-            childInviteCode: 'NOVIS-ZZZZ',
-          },
+          linkId,
         ),
-      ).rejects.toMatchObject({ code: 'INVITE_NOT_FOUND' });
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+      await expect(
+        approveParentLink.execute(
+          { ...studentAuth, id: '99999999-9999-9999-9999-999999999999' },
+          linkId,
+        ),
+      ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+      await expect(
+        listPendingParentLinks.execute({
+          id: parent.id,
+          role: 'parent',
+          email: parent.email,
+          status: 'active',
+        }),
+      ).rejects.toMatchObject({ code: 'FORBIDDEN' });
     });
   });
 
@@ -401,6 +591,17 @@ describe('Profile use cases', () => {
           status: parent.status,
         },
         { fullName: 'سارا محمدی', childInviteCode: 'NOVIS-9A2K' },
+      );
+      // #23: the link only counts once the student approves it.
+      const [pending] = await repo.listChildren(parent.id);
+      await approveParentLink.execute(
+        {
+          id: student.id,
+          role: 'student',
+          email: student.email,
+          status: 'active',
+        },
+        pending.linkId,
       );
 
       const child = await requireLinkedChild.execute(

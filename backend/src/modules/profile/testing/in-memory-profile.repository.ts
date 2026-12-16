@@ -1,6 +1,8 @@
 /* eslint-disable @typescript-eslint/require-await */
+import { randomUUID } from 'crypto';
 import type {
   LinkedChildRecord,
+  PendingParentLinkRecord,
   PersistBasicProfileInput,
   PersistParentProfileInput,
   PersistStudentProfileInput,
@@ -59,6 +61,37 @@ export class InMemoryProfileRepository implements ProfileRepository {
       (item) => item.parentId === parentId && item.studentId === studentId,
     );
     if (!link) return null;
+    const { parentId: unusedParentId, ...child } = link;
+    void unusedParentId;
+    return structuredClone(child);
+  }
+
+  async listPendingParentLinks(
+    studentId: string,
+  ): Promise<PendingParentLinkRecord[]> {
+    return this.links
+      .filter((link) => link.studentId === studentId && !link.verifiedAt)
+      .map((link) => {
+        const parent = this.users.get(link.parentId);
+        return {
+          linkId: link.linkId,
+          parentId: link.parentId,
+          parentFullName: parent?.fullName ?? null,
+          parentEmail: parent?.email ?? null,
+          linkedAt: structuredClone(link.linkedAt),
+        };
+      });
+  }
+
+  async approveParentLink(
+    linkId: string,
+    studentId: string,
+  ): Promise<LinkedChildRecord | null> {
+    const link = this.links.find(
+      (item) => item.linkId === linkId && item.studentId === studentId,
+    );
+    if (!link) return null;
+    if (!link.verifiedAt) link.verifiedAt = new Date();
     const { parentId: unusedParentId, ...child } = link;
     void unusedParentId;
     return structuredClone(child);
@@ -160,6 +193,7 @@ export class InMemoryProfileRepository implements ProfileRepository {
 
     if (!existing) {
       this.links.push({
+        linkId: randomUUID(),
         parentId: input.userId,
         studentId: input.childStudentId,
         fullName: child.fullName,
@@ -169,12 +203,11 @@ export class InMemoryProfileRepository implements ProfileRepository {
         subjects: [...child.student.subjects],
         inviteCode: child.student.inviteCode,
         relation: 'parent',
-        verifiedAt: new Date(),
+        // #23: pending until the student approves the link.
+        verifiedAt: null,
         linkedAt: new Date(),
       });
       user.parent.childrenCount += 1;
-    } else {
-      existing.verifiedAt = new Date();
     }
 
     return structuredClone(user);

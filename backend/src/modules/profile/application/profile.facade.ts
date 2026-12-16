@@ -2,9 +2,12 @@ import { Injectable, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
 import type {
   ChildSummary,
+  PendingParentLink,
   UpdateProfileCommand,
   UserProfileView,
 } from '../domain/profile.types';
+import { ApproveParentLinkUseCase } from './approve-parent-link.use-case';
+import { ListPendingParentLinksUseCase } from './list-pending-parent-links.use-case';
 import type { StudentSnapshotRecord } from '../infrastructure/persistence/profile.repository';
 import { GetMyChildrenUseCase } from './get-my-children.use-case';
 import { GetMyProfileUseCase } from './get-my-profile.use-case';
@@ -34,6 +37,12 @@ export class ProfileFacade {
     private readonly updateStudyTargetUseCase: UpdateStudyTargetUseCase,
     @Optional() private readonly getUserContact?: GetUserContactUseCase,
     @Optional() private readonly getUserRole?: GetUserRoleUseCase,
+    // Appended optional (#23) like the contact/role pair above so existing
+    // hand-built facades in other modules' tests keep compiling.
+    @Optional()
+    private readonly approveParentLinkUseCase?: ApproveParentLinkUseCase,
+    @Optional()
+    private readonly listPendingParentLinksUseCase?: ListPendingParentLinksUseCase,
   ) {}
 
   getProfile(authUser: AuthUser): Promise<UserProfileView> {
@@ -49,6 +58,20 @@ export class ProfileFacade {
 
   listChildren(authUser: AuthUser): Promise<ChildSummary[]> {
     return this.getMyChildren.execute(authUser);
+  }
+
+  listPendingParentLinks(authUser: AuthUser): Promise<PendingParentLink[]> {
+    if (!this.listPendingParentLinksUseCase) {
+      throw new Error('ListPendingParentLinksUseCase is not wired');
+    }
+    return this.listPendingParentLinksUseCase.execute(authUser);
+  }
+
+  approveParentLink(authUser: AuthUser, linkId: string): Promise<ChildSummary> {
+    if (!this.approveParentLinkUseCase) {
+      throw new Error('ApproveParentLinkUseCase is not wired');
+    }
+    return this.approveParentLinkUseCase.execute(authUser, linkId);
   }
 
   studentSnapshot(studentId: string): Promise<StudentSnapshotRecord> {
