@@ -8,6 +8,11 @@ services:
     cpus: 1.0
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-novis}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-novis_dev_password}
@@ -29,6 +34,11 @@ services:
     cpus: 0.5
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     command: ['redis-server', '--appendonly', 'yes']
     ports:
       - '${REDIS_PORT:-6379}:6379'
@@ -50,6 +60,11 @@ services:
     cpus: 1.0
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     command: server /data --console-address ":9001"
     environment:
       RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:-novisminio}
@@ -64,6 +79,11 @@ services:
     image: amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce
     security_opt:
       - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
     depends_on:
       storage:
         condition: service_started
