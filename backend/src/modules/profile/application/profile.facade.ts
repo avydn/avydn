@@ -78,6 +78,13 @@ export class ProfileFacade {
     return this.getStudentSnapshot.execute(studentId);
   }
 
+  /** Batch snapshot lookup (#28): one query; unknown ids are omitted. */
+  studentSnapshots(
+    studentIds: string[],
+  ): Promise<Map<string, StudentSnapshotRecord>> {
+    return this.getStudentSnapshot.executeMany(studentIds);
+  }
+
   listCohortStudentIds(
     grade: number,
     track: string | null,

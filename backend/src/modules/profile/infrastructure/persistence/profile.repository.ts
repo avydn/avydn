@@ -109,6 +109,11 @@ export interface ProfileRepository {
     studentId: string,
   ): Promise<LinkedChildRecord | null>;
   findStudentSnapshot(studentId: string): Promise<StudentSnapshotRecord | null>;
+  /**
+   * Batch form of `findStudentSnapshot` (#28): one query for many students.
+   * Ids with no student row are simply omitted.
+   */
+  findStudentSnapshots(studentIds: string[]): Promise<StudentSnapshotRecord[]>;
   listPendingParentLinks(studentId: string): Promise<PendingParentLinkRecord[]>;
   /**
    * Approving sets verifiedAt (#23). Returns null when no link with this id

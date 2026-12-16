@@ -20,4 +20,17 @@ export class GetStudentSnapshotUseCase {
     }
     return snapshot;
   }
+
+  /**
+   * Batch form (#28): one repository query, keyed by student id.
+   * Unknown/non-student ids are omitted (callers apply their fallback).
+   */
+  async executeMany(
+    studentIds: string[],
+  ): Promise<Map<string, StudentSnapshotRecord>> {
+    const uniqueIds = [...new Set(studentIds)];
+    if (uniqueIds.length === 0) return new Map();
+    const snapshots = await this.profiles.findStudentSnapshots(uniqueIds);
+    return new Map(snapshots.map((snapshot) => [snapshot.id, snapshot]));
+  }
 }

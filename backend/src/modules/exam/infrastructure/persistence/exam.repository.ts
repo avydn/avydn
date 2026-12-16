@@ -39,6 +39,8 @@ export type UpdateExamRecordInput = {
 export interface ExamRepository {
   create(input: CreateExamRecordInput): Promise<ExamRecord>;
   findById(id: string): Promise<ExamRecord | null>;
+  /** Batch form of `findById` (#28): each found exam once, questions included. */
+  findByIds(ids: string[]): Promise<ExamRecord[]>;
   list(query: ListExamsQuery): Promise<ExamRecord[]>;
   listAvailableForStudent(
     studentId: string,

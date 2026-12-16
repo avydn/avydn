@@ -60,30 +60,43 @@ export class ListExamAttemptsUseCase {
     if (!exam) throw new ExamDomainError('NOT_FOUND', 'آزمون یافت نشد.');
     assertCanManageExamAttempts(authUser, exam);
 
-    const all = await this.attempts.listForExam(examId);
     const { page: safePage, pageSize: safeSize } = normalizePage(
       page,
       pageSize,
     );
-    const slice = all.slice((safePage - 1) * safeSize, safePage * safeSize);
-    const items = await Promise.all(
-      slice.map(async (attempt) => {
-        const snapshot = await this.profiles
-          .studentSnapshot(attempt.studentId)
-          .catch(() => null);
-        return {
-          attemptId: attempt.id,
-          studentId: attempt.studentId,
-          studentName: snapshot?.fullName?.trim() || 'دانش\u200cآموز',
-          status: attempt.status,
-          score: attempt.score,
-          maxScore: attempt.maxScore,
-          percent: attemptPercent(attempt),
-          submittedAt: attempt.submittedAt?.toISOString() ?? null,
-          durationSeconds: attempt.durationSeconds,
-        };
-      }),
-    );
-    return { items, page: safePage, pageSize: safeSize, total: all.length };
+    // Paginated at the repository (#28): only one page of rows is read,
+    // and `total` comes from a count — never from loading every attempt.
+    const skip = (safePage - 1) * safeSize;
+    const [slice, total] = await Promise.all([
+      this.attempts.listForExamPaged(examId, { skip, take: safeSize }),
+      this.attempts.countForExam(examId),
+    ]);
+
+    // One batch snapshot query for the whole page (#28). A failed batch
+    // degrades to the same fallback name the per-row catch produced.
+    const pageStudentIds = [
+      ...new Set(slice.map((attempt) => attempt.studentId)),
+    ];
+    let snapshots: Awaited<ReturnType<ProfileFacade['studentSnapshots']>> =
+      new Map();
+    if (pageStudentIds.length > 0) {
+      snapshots = await this.profiles
+        .studentSnapshots(pageStudentIds)
+        .catch(() => new Map());
+    }
+
+    const items = slice.map((attempt) => ({
+      attemptId: attempt.id,
+      studentId: attempt.studentId,
+      studentName:
+        snapshots.get(attempt.studentId)?.fullName?.trim() || 'دانش\u200cآموز',
+      status: attempt.status,
+      score: attempt.score,
+      maxScore: attempt.maxScore,
+      percent: attemptPercent(attempt),
+      submittedAt: attempt.submittedAt?.toISOString() ?? null,
+      durationSeconds: attempt.durationSeconds,
+    }));
+    return { items, page: safePage, pageSize: safeSize, total };
   }
 }

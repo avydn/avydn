@@ -112,6 +112,17 @@ export class InMemoryProfileRepository implements ProfileRepository {
     };
   }
 
+  async findStudentSnapshots(
+    studentIds: string[],
+  ): Promise<StudentSnapshotRecord[]> {
+    const snapshots: StudentSnapshotRecord[] = [];
+    for (const studentId of new Set(studentIds)) {
+      const snapshot = await this.findStudentSnapshot(studentId);
+      if (snapshot) snapshots.push(snapshot);
+    }
+    return snapshots;
+  }
+
   async listCohortStudentIds(
     grade: number,
     track: string | null,

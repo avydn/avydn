@@ -130,6 +130,23 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
       .map((attempt) => structuredClone(attempt));
   }
 
+  async listForExamPaged(
+    examId: string,
+    options: { skip: number; take: number },
+  ): Promise<ExamAttemptRecord[]> {
+    return [...this.attempts.values()]
+      .filter((attempt) => attempt.examId === examId)
+      .sort((a, b) => b.startedAt.getTime() - a.startedAt.getTime())
+      .slice(options.skip, options.skip + options.take)
+      .map((attempt) => structuredClone(attempt));
+  }
+
+  async countForExam(examId: string): Promise<number> {
+    return [...this.attempts.values()].filter(
+      (attempt) => attempt.examId === examId,
+    ).length;
+  }
+
   async listForStudent(
     studentId: string,
     from?: Date,

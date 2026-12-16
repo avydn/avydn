@@ -40,6 +40,12 @@ export interface ExamAttemptRepository {
   /** Idempotent: an already submitted attempt is returned unchanged. */
   submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord>;
   listForExam(examId: string): Promise<ExamAttemptRecord[]>;
+  /** One page of `listForExam` ordering at the repository (#28). */
+  listForExamPaged(
+    examId: string,
+    options: { skip: number; take: number },
+  ): Promise<ExamAttemptRecord[]>;
+  countForExam(examId: string): Promise<number>;
   listForStudent(
     studentId: string,
     from?: Date,
