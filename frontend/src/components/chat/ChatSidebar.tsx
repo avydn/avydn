@@ -81,13 +81,13 @@ function ConversationMenu({
     <div
       ref={menuRef}
       tabIndex={-1}
-      className="absolute z-10 mt-10 w-40 rounded-xl border border-border bg-surface p-1 shadow-lg outline-none"
+      className="absolute z-10 mt-10 flex w-40 flex-col gap-2 rounded-xl border border-border bg-surface p-1 shadow-lg outline-none"
     >
       {onRename ? (
         <button
           type="button"
           onClick={onRename}
-          className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
+          className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
         >
           <Pencil className="h-3.5 w-3.5" aria-hidden /> تغییر نام
         </button>
@@ -96,7 +96,7 @@ function ConversationMenu({
         <button
           type="button"
           onClick={onArchive}
-          className="flex min-h-9 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
+          className="flex min-h-11 w-full items-center gap-2 rounded-lg px-2 text-xs font-bold"
         >
           <Archive className="h-3.5 w-3.5" aria-hidden /> بایگانی
         </button>
@@ -221,7 +221,7 @@ export function ChatSidebar({
                 return (
                   <li key={item.id} className="relative">
                     <div
-                      className={`group flex items-stretch gap-1 rounded-2xl transition ${
+                      className={`group flex items-stretch gap-2 rounded-2xl transition ${
                         active ? "bg-soft/80" : "hover:bg-soft/40"
                       }`}
                     >
@@ -238,7 +238,7 @@ export function ChatSidebar({
                               onClick={(event) => event.stopPropagation()}
                               maxLength={120}
                               aria-label="عنوان جدید گفتگو"
-                              className="min-h-9 w-full rounded-lg border border-border bg-surface px-2 text-sm"
+                              className="min-h-11 w-full rounded-lg border border-border bg-surface px-2 text-sm"
                             />
                           ) : (
                             <span className="truncate text-sm font-bold">{item.title}</span>
@@ -267,7 +267,7 @@ export function ChatSidebar({
                       {(onRename || onArchive) ? (
                         <button
                           type="button"
-                          className="my-1 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl text-muted-fg hover:bg-soft"
+                          className="my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-muted-fg hover:bg-soft"
                           aria-label={`گزینه‌ها ${item.title}`}
                           aria-expanded={menuId === item.id}
                           onClick={(event) => {
@@ -281,7 +281,7 @@ export function ChatSidebar({
                       ) : null}
                       <button
                         type="button"
-                        className="me-1 my-1 inline-flex min-h-9 min-w-9 shrink-0 items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft hover:text-foreground"
+                        className="me-1 my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft hover:text-foreground"
                         aria-label={`حذف ${item.title}`}
                         onClick={() => onDelete(item.id)}
                       >

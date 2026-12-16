@@ -33,7 +33,7 @@ export function AppHeader() {
   return (
     <header className="sticky top-0 z-40 shrink-0 border-b border-border/70 bg-surface/80 px-3 py-3 backdrop-blur-md sm:px-4">
       <div className="mx-auto flex max-w-5xl min-w-0 items-center justify-between gap-2 sm:gap-3">
-        <Link href="/home" className="inline-flex min-w-0 items-center gap-2 sm:gap-2.5">
+        <Link href="/home" className="inline-flex min-h-11 min-w-0 items-center gap-2 sm:gap-2.5">
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-on-primary">
             <Sparkles className="h-4 w-4" aria-hidden />
           </span>

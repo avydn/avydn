@@ -314,7 +314,7 @@ export function ParentHome() {
                   <p className="mt-0.5 text-[11px] leading-5 text-muted-fg">{q.hint}</p>
                   <button
                     type="button"
-                    className={`mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
+                    className={`mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
                       done
                         ? "bg-soft text-primary-deep"
                         : "border border-border bg-surface hover:border-primary/40"
