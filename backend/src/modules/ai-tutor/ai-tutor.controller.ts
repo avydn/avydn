@@ -156,6 +156,16 @@ export class AiTutorController {
       throw new AiTutorDomainError('VALIDATION', 'عکس را انتخاب کنید.');
     }
     const buffer = await file.toBuffer();
+    // #27: with the 20MB global cap, an oversized photo arrives truncated
+    // instead of throwing (throwFileSizeLimit: false) — reject it with the
+    // same 5MB validation message the domain layer uses, never store a
+    // partial image.
+    if (file.file.truncated) {
+      throw new AiTutorDomainError(
+        'VALIDATION',
+        'حجم عکس باید حداکثر ۵ مگابایت باشد.',
+      );
+    }
     return this.tutor.upload(user, id, {
       bytes: buffer,
       declaredMime: file.mimetype,
