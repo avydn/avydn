@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { Field, FormError, TextInput } from "@/components/auth/FormFields";
 import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
 import { SUBJECTS, getSubjectsForGrade, type SubjectId } from "@/lib/auth/types";
@@ -47,6 +48,8 @@ export function TaskForm({
   onClose,
   onSubmit,
 }: TaskFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const titleId = useId();
   const [title, setTitle] = useState(initial?.title ?? "");
   const [description, setDescription] = useState(initial?.description ?? "");
   const [subject, setSubject] = useState(
@@ -75,6 +78,8 @@ export function TaskForm({
     return SUBJECTS.filter((item) => selected.includes(item.id as SubjectId));
   }, [user, child]);
 
+  useFocusTrap(formRef, { onEscape: onClose });
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     const minutes = Number(estimatedMinutes);
@@ -99,13 +104,18 @@ export function TaskForm({
         onClick={onClose}
       />
       <form
+        ref={formRef}
         onSubmit={(event) => void handleSubmit(event)}
-        className="relative z-[1] max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] border border-border bg-surface p-5 shadow-[var(--shadow-lift)] sm:rounded-[1.75rem] sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="relative z-[1] max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] border border-border bg-surface p-5 shadow-[var(--shadow-lift)] outline-none sm:rounded-[1.75rem] sm:p-6"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-primary-deep">میز کار</p>
-            <h2 className="text-lg font-extrabold">
+            <h2 id={titleId} className="text-lg font-extrabold">
               {initial ? "ویرایش تسک" : "تسک جدید"}
             </h2>
           </div>

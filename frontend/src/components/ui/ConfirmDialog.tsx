@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useId, useRef } from "react";
+import { useId, useRef } from "react";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 
 export type ConfirmDialogProps = {
   open: boolean;
@@ -20,37 +21,6 @@ export type ConfirmDialogProps = {
   tone?: "danger" | "primary";
 };
 
-const FOCUSABLE_SELECTOR =
-  'a[href], button:not([disabled]), input:not([disabled]), ' +
-  'select:not([disabled]), textarea:not([disabled]), ' +
-  '[tabindex]:not([tabindex="-1"])';
-
-/**
- * Index the focus trap lands on for a Tab press: wrap around at both ends,
- * enter at the first/last element when focus is currently outside the
- * dialog, and stay put (-1) when nothing is focusable. Pure so the trap
- * rule is unit-testable without a DOM (see ConfirmDialog.test.tsx).
- */
-export function nextFocusableIndex(
-  length: number,
-  currentIndex: number,
-  backwards: boolean,
-): number {
-  if (length <= 0) return -1;
-  if (currentIndex < 0 || currentIndex >= length) {
-    return backwards ? length - 1 : 0;
-  }
-  return backwards
-    ? (currentIndex - 1 + length) % length
-    : (currentIndex + 1) % length;
-}
-
-function focusableElements(container: HTMLElement): HTMLElement[] {
-  return Array.from(
-    container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR),
-  ).filter((element) => element.offsetParent !== null);
-}
-
 /**
  * Shared confirmation dialog for destructive / consequential actions
  * (#37). Owns the whole accessibility contract so callers only supply
@@ -60,7 +30,9 @@ function focusableElements(container: HTMLElement): HTMLElement[] {
  * - body scroll is locked while open,
  * - focus returns to the element that opened the dialog on close.
  * The parent decides when to close (usually after its request settles);
- * this component never closes itself on confirm.
+ * this component never closes itself on confirm. The focus/scroll contract
+ * comes from the shared `useFocusTrap` primitive (`lib/a11y/focus-trap.ts`,
+ * #39).
  */
 export function ConfirmDialog({
   open,
@@ -75,75 +47,20 @@ export function ConfirmDialog({
 }: ConfirmDialogProps) {
   const dialogRef = useRef<HTMLDivElement>(null);
   const cancelRef = useRef<HTMLButtonElement>(null);
-  // Latest callbacks for the open-lifetime keyboard effect, kept in a ref
-  // so re-renders (e.g. `busy` flipping mid-request) never re-capture the
-  // opener or steal focus back into the dialog.
-  const callbacksRef = useRef({ onCancel, busy });
   const rawId = useId().replace(/:/g, "");
   const titleId = `confirm-title-${rawId}`;
   const descriptionId = `confirm-description-${rawId}`;
 
-  useEffect(() => {
-    callbacksRef.current = { onCancel, busy };
+  // Shared trap (#39): initial focus on cancel (safe default), Tab cycles
+  // inside, Escape cancels unless a confirmed request is running, body
+  // scroll locked, opener refocused on close.
+  useFocusTrap(dialogRef, {
+    active: open,
+    initialFocusRef: cancelRef,
+    onEscape: () => {
+      if (!busy) onCancel();
+    },
   });
-
-  useEffect(() => {
-    if (!open) return;
-    const opener =
-      document.activeElement instanceof HTMLElement
-        ? document.activeElement
-        : null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const initialTarget =
-      cancelRef.current && !cancelRef.current.disabled
-        ? cancelRef.current
-        : dialogRef.current;
-    initialTarget?.focus();
-
-    function onKeyDown(event: KeyboardEvent) {
-      const { onCancel: latestOnCancel, busy: latestBusy } =
-        callbacksRef.current;
-      if (event.key === "Escape") {
-        if (latestBusy) return;
-        event.preventDefault();
-        latestOnCancel();
-        return;
-      }
-      if (event.key !== "Tab") return;
-      const container = dialogRef.current;
-      if (!container) return;
-      const focusables = focusableElements(container);
-      if (focusables.length === 0) {
-        event.preventDefault();
-        return;
-      }
-      const currentIndex = focusables.indexOf(
-        document.activeElement as HTMLElement,
-      );
-      const atBoundary =
-        currentIndex === -1 ||
-        (event.shiftKey && currentIndex === 0) ||
-        (!event.shiftKey && currentIndex === focusables.length - 1);
-      if (atBoundary) {
-        event.preventDefault();
-        const nextIndex = nextFocusableIndex(
-          focusables.length,
-          currentIndex,
-          event.shiftKey,
-        );
-        focusables[nextIndex]?.focus();
-      }
-    }
-
-    document.addEventListener("keydown", onKeyDown, true);
-    return () => {
-      document.removeEventListener("keydown", onKeyDown, true);
-      document.body.style.overflow = previousOverflow;
-      if (opener?.isConnected) opener.focus();
-    };
-  }, [open]);
 
   if (!open) return null;
 
