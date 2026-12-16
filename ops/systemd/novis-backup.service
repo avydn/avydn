@@ -1,7 +1,8 @@
 # Novis daily Postgres backup service (item 10 / issue #14).
 # Installed to /etc/systemd/system/novis-backup.service on the server.
 # Runs as root (docker access); environment sourced from the checkout's .env.staging.
-# OnFailure=novis-backup-alert@%n.service can be added for email/webhook alerts.
+# OnFailure triggers novis-backup-alert@novis-backup.service (journal record
+# + optional ALERT_WEBHOOK POST from .env.staging; issue #30).
 
 [Unit]
 Description=Novis daily Postgres backup
@@ -9,7 +10,7 @@ Documentation=https://git.poorteghal.ir/novis/novis/-/blob/main/ops/postgres/REA
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
-# OnFailure=novis-backup-alert@%n.service  # uncomment and create alert unit if needed
+OnFailure=novis-backup-alert@%n.service
 
 [Service]
 Type=oneshot

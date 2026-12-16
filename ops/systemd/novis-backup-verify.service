@@ -1,0 +1,32 @@
+# Novis weekly Postgres backup verification service (issue #30).
+# Installed to /etc/systemd/system/novis-backup-verify.service on the server.
+# Runs as root (docker access); environment sourced from the checkout's .env.staging.
+# OnFailure triggers novis-backup-alert@novis-backup-verify.service
+# (journal record + optional ALERT_WEBHOOK POST).
+
+[Unit]
+Description=Novis weekly Postgres backup restore verification
+Documentation=https://github.com/avydn/avydn/blob/main/ops/postgres/README.md
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+OnFailure=novis-backup-alert@%n.service
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/novis-staging
+# Source the staging env for POSTGRES_*, RETENTION_DAYS, etc.
+EnvironmentFile=-/srv/novis-staging/.env.staging
+# Same persistent dump location as the daily backup service
+Environment=BACKUP_DIR=/var/backups/novis
+ExecStartPre=/bin/mkdir -p /var/backups/novis
+ExecStart=/bin/sh /srv/novis-staging/ops/postgres/verify-backup.sh
+# Run as root for docker access (same contract as novis-backup.service)
+User=root
+Group=root
+# Standard output/error go to journald
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

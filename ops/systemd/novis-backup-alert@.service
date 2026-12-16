@@ -1,0 +1,26 @@
+# Novis failure alert template unit (issue #30).
+# Installed to /etc/systemd/system/novis-backup-alert@.service on the server.
+# Triggered via OnFailure=novis-backup-alert@%n.service from
+# novis-backup.service and novis-backup-verify.service; the failed unit
+# name arrives as the template instance (%i, e.g. novis-backup.service).
+# Always records the failure in the journal; additionally POSTs to
+# ALERT_WEBHOOK when set in .env.staging. Missing webhook never
+# suppresses the journal record, and this unit always exits 0.
+
+[Unit]
+Description=Novis failure alert for %i
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/srv/novis-staging
+# Source ALERT_WEBHOOK (optional) from the staging env
+EnvironmentFile=-/srv/novis-staging/.env.staging
+ExecStart=/bin/sh /srv/novis-staging/ops/postgres/alert-failure.sh %i
+User=root
+Group=root
+StandardOutput=journal
+StandardError=journal
+# No [Install] section: template instances are started on demand by
+# OnFailure of the guarded unit, never enabled directly.
