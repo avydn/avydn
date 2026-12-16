@@ -24,6 +24,7 @@ import {
   type StudyStats,
 } from "@/lib/study/types";
 import { FormError } from "@/components/auth/FormFields";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   DashboardPage,
   DashboardSkeleton,
@@ -55,6 +56,9 @@ export function StudyWorkspace() {
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
   const [savingTarget, setSavingTarget] = useState(false);
+  const [pendingDeleteSession, setPendingDeleteSession] =
+    useState<StudySession | null>(null);
+  const [deletingSession, setDeletingSession] = useState(false);
 
   const reload = useCallback(async (silent = false) => {
     if (!silent) {
@@ -113,14 +117,24 @@ export function StudyWorkspace() {
     }
   }
 
-  async function remove(session: StudySession) {
-    if (!window.confirm("این جلسه مطالعه حذف شود؟")) return;
+  function requestRemove(session: StudySession) {
+    setPendingDeleteSession(session);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDeleteSession || deletingSession) return;
+    const session = pendingDeleteSession;
+    setDeletingSession(true);
     try {
       await deleteStudySession(session.id);
+      setPendingDeleteSession(null);
       setNotice("جلسه مطالعه حذف شد.");
       await reload(true);
     } catch (err) {
       setError(messageOf(err, "حذف جلسه ناموفق بود."));
+      setPendingDeleteSession(null);
+    } finally {
+      setDeletingSession(false);
     }
   }
 
@@ -275,7 +289,7 @@ export function StudyWorkspace() {
                 setFormError(null);
                 setFormOpen(true);
               }}
-              onDelete={(session) => void remove(session)}
+              onDelete={requestRemove}
               onPage={setPage}
             />
           ) : null}
@@ -297,6 +311,20 @@ export function StudyWorkspace() {
           onSubmit={submitForm}
         />
       ) : null}
+
+      <ConfirmDialog
+        open={pendingDeleteSession !== null}
+        title="حذف جلسه مطالعه"
+        description={
+          pendingDeleteSession
+            ? `جلسه مطالعه «${getSubjectLabel(pendingDeleteSession.subject as SubjectId)}${pendingDeleteSession.topic ? ` — ${pendingDeleteSession.topic}` : ""}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف جلسه مطالعه"
+        busy={deletingSession}
+        onConfirm={() => void confirmRemove()}
+        onCancel={() => setPendingDeleteSession(null)}
+      />
     </DashboardPage>
   );
 }

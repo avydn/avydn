@@ -17,6 +17,7 @@ import {
   DashboardPanel,
   PageHero,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof ChatError ? error.message : fallback;
@@ -34,6 +35,9 @@ export function ChatHistoryWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
+  const [pendingDelete, setPendingDelete] =
+    useState<ConversationSummary | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     const result = await listConversationsPage({
@@ -86,13 +90,23 @@ export function ChatHistoryWorkspace() {
     }
   }
 
-  async function remove(item: ConversationSummary) {
-    if (!window.confirm(`گفتگو «${item.title}» حذف شود؟`)) return;
+  function requestRemove(item: ConversationSummary) {
+    setPendingDelete(item);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDelete || deleting) return;
+    const item = pendingDelete;
+    setDeleting(true);
     try {
       await deleteConversation(item.id);
+      setPendingDelete(null);
       await load();
     } catch (err) {
       setError(messageOf(err, "حذف گفتگو ناموفق بود."));
+      setPendingDelete(null);
+    } finally {
+      setDeleting(false);
     }
   }
 
@@ -229,7 +243,7 @@ export function ChatHistoryWorkspace() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void remove(item)}
+                  onClick={() => requestRemove(item)}
                   aria-label={`حذف ${item.title}`}
                   className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-red-600 hover:bg-soft"
                 >
@@ -240,6 +254,20 @@ export function ChatHistoryWorkspace() {
           </ul>
         )}
       </DashboardPanel>
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="حذف گفتگو"
+        description={
+          pendingDelete
+            ? `گفتگو «${pendingDelete.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف گفتگو"
+        busy={deleting}
+        onConfirm={() => void confirmRemove()}
+        onCancel={() => setPendingDelete(null)}
+      />
     </DashboardPage>
   );
 }
