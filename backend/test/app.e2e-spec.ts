@@ -78,11 +78,17 @@ describe('Novis API (e2e)', () => {
   async function inject(
     method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
     url: string,
-    options?: { token?: string; payload?: Record<string, unknown> },
+    options?: {
+      token?: string;
+      payload?: Record<string, unknown>;
+      /** Distinct source IP so a test can dodge the shared register throttle. */
+      ip?: string;
+    },
   ) {
     return app.inject({
       method,
       url,
+      remoteAddress: options?.ip,
       headers: options?.token
         ? { authorization: `Bearer ${options.token}` }
         : undefined,
@@ -1344,6 +1350,150 @@ describe('Novis API (e2e)', () => {
       { token: accessToken },
     );
     expect(denied.statusCode).toBe(403);
+  }, 60_000);
+
+  // #23: 8-char invite codes, per-parent guessing lock, and student approval
+  // before any child data is visible to the parent.
+  it('links a parent only after student approval and locks invite guessing (#23)', async () => {
+    // Distinct source IPs: the suite-wide register throttle (10/60s per IP)
+    // is already saturated by earlier tests on the shared inject IP.
+    const studentIp = '203.0.113.71';
+    const guesserIp = '203.0.113.72';
+    const parentIp = '203.0.113.73';
+    const studentEmail = `e2e-invite-student-${randomUUID()}@novis.test`;
+    const studentRegistered = await inject('POST', `${API}/auth/register`, {
+      ip: studentIp,
+      payload: {
+        email: studentEmail,
+        password: 'ci-pass-1234',
+        fullName: 'دانش‌آموز دعوت',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      },
+    });
+    expect(studentRegistered.statusCode).toBe(201);
+    const studentBody = JSON.parse(studentRegistered.payload) as AuthBody;
+    const studentToken = studentBody.accessToken;
+    const studentId = studentBody.user.id;
+
+    const onboarding = await inject('PATCH', `${API}/me`, {
+      token: studentToken,
+      payload: {
+        fullName: 'دانش‌آموز دعوت',
+        grade: 9,
+        subjects: ['math'],
+      },
+    });
+    expect(onboarding.statusCode).toBe(200);
+    const inviteCode = (
+      JSON.parse(onboarding.payload) as {
+        student: { inviteCode: string };
+      }
+    ).student.inviteCode;
+    expect(inviteCode).toMatch(/^NOVIS-[A-Z0-9]{8}$/);
+
+    async function registerParent(tag: string, ip: string) {
+      const registered = await inject('POST', `${API}/auth/register`, {
+        ip,
+        payload: {
+          email: `e2e-invite-${tag}-${randomUUID()}@novis.test`,
+          password: 'ci-pass-1234',
+          fullName: 'ولی آزمون',
+          role: 'parent',
+          acceptedTerms: true,
+        },
+      });
+      expect(registered.statusCode).toBe(201);
+      return (JSON.parse(registered.payload) as AuthBody).accessToken;
+    }
+
+    const guessingToken = await registerParent('guesser', guesserIp);
+    for (let i = 0; i < 5; i += 1) {
+      const wrong = await inject('PATCH', `${API}/me`, {
+        token: guessingToken,
+        payload: { fullName: 'ولی آزمون', childInviteCode: 'NOVIS-ZZZZZZZZ' },
+      });
+      expect(wrong.statusCode).toBe(404);
+      expect(JSON.parse(wrong.payload)).toMatchObject({
+        code: 'INVITE_NOT_FOUND',
+      });
+    }
+    const sixth = await inject('PATCH', `${API}/me`, {
+      token: guessingToken,
+      payload: { fullName: 'ولی آزمون', childInviteCode: inviteCode },
+    });
+    expect(sixth.statusCode).toBe(429);
+    expect(JSON.parse(sixth.payload)).toMatchObject({
+      code: 'TOO_MANY_ATTEMPTS',
+    });
+
+    const parentToken = await registerParent('parent', parentIp);
+    const linked = await inject('PATCH', `${API}/me`, {
+      token: parentToken,
+      payload: { fullName: 'ولی آزمون', childInviteCode: inviteCode },
+    });
+    expect(linked.statusCode).toBe(200);
+
+    const children = await inject('GET', `${API}/me/children`, {
+      token: parentToken,
+    });
+    expect(children.statusCode).toBe(200);
+    const childList = JSON.parse(children.payload) as Array<{
+      id: string;
+      linkId: string;
+      verifiedAt: string | null;
+    }>;
+    expect(childList).toHaveLength(1);
+    expect(childList[0]?.id).toBe(studentId);
+    expect(childList[0]?.verifiedAt).toBeNull();
+    const linkId = childList[0].linkId;
+
+    // Pending link: report card stays hidden (404 anti-enumeration, the
+    // existing requireLinkedChild convention) until the student approves.
+    const pendingCard = await inject(
+      'GET',
+      `${API}/reports/report-card/${studentId}`,
+      { token: parentToken },
+    );
+    expect(pendingCard.statusCode).toBe(404);
+
+    const requests = await inject('GET', `${API}/me/parent-requests`, {
+      token: studentToken,
+    });
+    expect(requests.statusCode).toBe(200);
+    const pendingList = JSON.parse(requests.payload) as Array<{
+      linkId: string;
+    }>;
+    expect(pendingList.map((link) => link.linkId)).toContain(linkId);
+
+    const byParent = await inject(
+      'POST',
+      `${API}/me/children/${linkId}/approve`,
+      { token: parentToken },
+    );
+    expect(byParent.statusCode).toBe(403);
+
+    const approved = await inject(
+      'POST',
+      `${API}/me/children/${linkId}/approve`,
+      { token: studentToken },
+    );
+    expect(approved.statusCode).toBe(200);
+    const approvedBody = JSON.parse(approved.payload) as {
+      verifiedAt: string | null;
+    };
+    expect(approvedBody.verifiedAt).toBeTruthy();
+
+    const card = await inject(
+      'GET',
+      `${API}/reports/report-card/${studentId}`,
+      { token: parentToken },
+    );
+    expect(card.statusCode).toBe(200);
+    expect(JSON.parse(card.payload)).toMatchObject({
+      student: { id: studentId },
+    });
   }, 60_000);
 
   it('searches, renames and archives conversations without breaking the list', async () => {
