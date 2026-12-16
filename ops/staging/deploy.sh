@@ -129,11 +129,16 @@ log "2/6 docker compose up --build -d"
 compose up --build -d
 
 # --- 3. nginx config test + reload ---------------------------------------------
-# nginx/default.conf is bind-mounted into the gateway (docker-compose.yml), so
-# the checkout above updated the file on disk — but a still-Running nginx
-# container keeps serving its in-memory config: compose only recreates it when
-# the spec/image changes, never for a bind-mounted file change alone. That is
-# how #24's security headers deployed "successfully" yet never went live.
+# The ./nginx directory is bind-mounted into the gateway's conf.d
+# (docker-compose.yml — directory, not single file: a file bind pins the host
+# inode at container creation, so git checkout's rename-replacement above
+# would stay invisible to the container forever, #24 round 3). With the
+# directory mount the checked-out file IS visible immediately — but a
+# still-Running nginx keeps serving its in-memory config: compose only
+# recreates it when the spec/image changes, never for a file change alone.
+# That is how #24's security headers deployed "successfully" yet never went
+# live (round 2), and reload alone could not fix it while the mount was
+# single-file (round 3).
 # Test the on-disk config inside the container first, reload only if valid,
 # and fail the deploy loudly otherwise — never continue with a stale gateway
 # config. A graceful reload spawns new workers on the new config while old

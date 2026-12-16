@@ -21,9 +21,10 @@ Staging boots with `NODE_ENV=production`, so all production hard-fails apply to 
 
 1. Backup first: `sh ops/postgres/backup.sh` (also mandatory once before every migrate).
 2. `docker compose --env-file .env.staging up --build -d`
-3. Nginx config test + reload (bind-mounted `nginx/default.conf` is NOT picked up by a
-   still-Running gateway — #24 round 2): `docker compose exec -T nginx nginx -t`, then only
-   if valid `docker compose exec -T nginx nginx -s reload`; failure aborts the deploy.
+3. Nginx config test + reload (`./nginx` is directory-bind-mounted into `conf.d` — never
+   single-file, which pins the inode against git's rename-replacement, #24 round 3; a
+   still-Running gateway still needs a reload to pick up file changes): `docker compose
+   exec -T nginx nginx -t`, then only if valid `docker compose exec -T nginx nginx -s reload`; failure aborts the deploy.
 4. Migrate: `docker compose exec -T api npx prisma migrate deploy`
 5. Seed catalog (idempotent): `docker compose exec -T api npm run prisma:seed:questions`
 6. Health through the PUBLIC domain, never container ports: `GET https://<staging-domain>/health`, `/ready`, one login `POST /api/v1/auth/login`, and the `/billing/result` page for the relevant outcome.
