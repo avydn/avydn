@@ -12,6 +12,10 @@
       {
         "include": "modules/analytics/assets/**/*",
         "watchAssets": false
+      },
+      {
+        "include": "modules/ai-tutor/infrastructure/ocr/tessdata/**/*",
+        "watchAssets": false
       }
     ]
   }
