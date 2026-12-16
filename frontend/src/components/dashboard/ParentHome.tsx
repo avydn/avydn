@@ -63,6 +63,7 @@ export function ParentHome() {
   const [data, setData] = useState<ParentDashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [missingChild, setMissingChild] = useState(false);
+  const [pendingApproval, setPendingApproval] = useState(false);
   const [loading, setLoading] = useState(true);
   const [answered, setAnswered] = useState<Record<string, boolean>>({});
   const [downloading, setDownloading] = useState(false);
@@ -75,12 +76,18 @@ export function ParentHome() {
         setLoading(true);
         setError(null);
         setMissingChild(false);
+        setPendingApproval(false);
         const children = await fetchMyChildren();
-        const child = children[0];
+        // #23: a pending link grants no dashboard access until approved.
+        const child = children.find((c) => c.profile.linkVerified) ?? null;
         if (!child) {
           if (!cancelled) {
             setData(null);
-            setMissingChild(true);
+            if (children.length > 0) {
+              setPendingApproval(true);
+            } else {
+              setMissingChild(true);
+            }
           }
           return;
         }
@@ -117,6 +124,20 @@ export function ParentHome() {
         action={
           <Link href="/profile" className="btn-primary">
             پروفایل و کد دعوت
+          </Link>
+        }
+      />
+    );
+  }
+
+  if (pendingApproval) {
+    return (
+      <DashboardMessage
+        title="در انتظار تأیید فرزند"
+        body="کد دعوت ارسال شده است؛ پس از تأیید دانش‌آموز در پروفایل او، پیشرفت فرزند اینجا دیده می‌شود."
+        action={
+          <Link href="/profile" className="btn-primary">
+            پروفایل
           </Link>
         }
       />

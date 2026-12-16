@@ -10,7 +10,12 @@ import {
   UserRound,
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { fetchMyChildren } from "@/lib/api/profile";
+import {
+  approveParentLink,
+  fetchMyChildren,
+  fetchPendingParentLinks,
+  type PendingParentLinkInfo,
+} from "@/lib/api/profile";
 import {
   ACADEMIC_TRACKS,
   AuthError,
@@ -66,7 +71,9 @@ function InviteCodeCard({ code }: { code: string }) {
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold tracking-tight">کد دعوت شما</h2>
           <p className="mt-1 text-sm leading-7 text-muted-fg">
-            این کد را به ولی بدهید تا حساب‌تان را در پروفایل خودش وصل کند.
+            این کد را به ولی بدهید تا حساب‌تان را در پروفایل خودش وصل کند. پس
+            از وارد کردن کد توسط ولی، درخواست اتصال در همین صفحه نمایش داده
+            می‌شود و فقط با تأیید شما فعال می‌شود.
           </p>
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <code
@@ -94,6 +101,87 @@ function InviteCodeCard({ code }: { code: string }) {
             </button>
           </div>
         </div>
+      </div>
+    </section>
+  );
+}
+
+/**
+ * Pending parent links awaiting this student's approval (#23). Only shown
+ * when a parent has actually requested a link with this student's code.
+ */
+function PendingParentRequestsCard() {
+  const [requests, setRequests] = useState<PendingParentLinkInfo[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [success, setSuccess] = useState<string | null>(null);
+  const [approvingId, setApprovingId] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void fetchPendingParentLinks()
+      .then((links) => {
+        if (!cancelled) setRequests(links);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setError("دریافت درخواست‌های اتصال ولی ناموفق بود.");
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  async function approve(linkId: string) {
+    setError(null);
+    setApprovingId(linkId);
+    try {
+      await approveParentLink(linkId);
+      setRequests((prev) => prev.filter((link) => link.linkId !== linkId));
+      setSuccess("اتصال ولی تأیید شد.");
+    } catch (err) {
+      setError(err instanceof AuthError ? err.message : "تأیید اتصال ولی ناموفق بود.");
+    } finally {
+      setApprovingId(null);
+    }
+  }
+
+  if (requests.length === 0 && !error && !success) return null;
+
+  return (
+    <section className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)]">
+      <h2 className="text-base font-extrabold tracking-tight">درخواست اتصال ولی</h2>
+      <p className="mt-1 text-sm leading-7 text-muted-fg">
+        یک ولی با کد دعوت شما درخواست اتصال داده است. فقط اگر این شخص را
+        می‌شناسید تأیید کنید؛ پس از تأیید، پیشرفت شما برای او دیده می‌شود.
+      </p>
+      <div className="mt-3 space-y-3">
+        <FormError message={error} />
+        <FormSuccess message={success} />
+        {requests.map((link) => (
+          <div
+            key={link.linkId}
+            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-soft/35 px-3.5 py-3"
+          >
+            <div className="min-w-0">
+              <p className="font-bold">{link.parentFullName ?? "ولی"}</p>
+              {link.parentEmail ? (
+                <p className="mt-0.5 break-all text-xs text-muted-fg" dir="ltr">
+                  {link.parentEmail}
+                </p>
+              ) : null}
+            </div>
+            <button
+              type="button"
+              disabled={approvingId === link.linkId}
+              onClick={() => void approve(link.linkId)}
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              <Check className="h-4 w-4" aria-hidden />
+              {approvingId === link.linkId ? "در حال تأیید…" : "تأیید اتصال"}
+            </button>
+          </div>
+        ))}
       </div>
     </section>
   );
@@ -133,7 +221,9 @@ function LinkedChildCard({ child }: { child: User | null }) {
         <div className="min-w-0 flex-1">
           <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
           <p className="mt-1 text-sm leading-7 text-muted-fg">
-            از روی کد دعوت دانش‌آموز به حساب شما متصل شده است.
+            {child.profile.linkVerified === false
+              ? "کد دعوت ارسال شده و در انتظار تأیید دانش‌آموز است. پس از تأیید او در پروفایلش، پیشرفت فرزند اینجا دیده می‌شود."
+              : "از روی کد دعوت دانش‌آموز به حساب شما متصل شده است."}
           </p>
           <dl className="mt-4 grid gap-3 sm:grid-cols-2">
             <div className="rounded-xl border border-border bg-soft/35 px-3.5 py-3">
@@ -283,7 +373,7 @@ function ProfileEditForm({ user }: { user: User }) {
         {isStudent
           ? `${GRADE_COVERAGE_LABEL}، رشته (متوسطه دوم) و دروس تمرکز را مطابق کتاب درسی وزارت تنظیم کنید.`
           : isParent
-            ? "کد دعوت فرزند را وارد کنید تا پیشرفت او در خانه ولی دیده شود."
+            ? "کد دعوت فرزند را وارد کنید تا پس از تأیید دانش‌آموز، پیشرفت او در خانه ولی دیده شود."
             : "نام نمایشی و شماره تماس خود را برای پنل معلم یا مدیر به‌روز کنید."}
       </p>
 
@@ -436,13 +526,13 @@ function ProfileEditForm({ user }: { user: User }) {
           <div className="sm:col-span-2">
             <Field
               label="کد دعوت فرزند"
-              hint="کد را از پروفایل دانش‌آموز بگیرید — حساب نمونه: NOVIS-9A2K"
+              hint="کد را از پروفایل دانش‌آموز بگیرید — کدهای جدید ۸ نویسه‌ای‌اند و کدهای قدیمی ۴ نویسه‌ای هم پذیرفته می‌شوند"
             >
             <TextInput
               name="childInviteCode"
               dir="ltr"
               className="text-left font-mono tracking-wider"
-              placeholder="NOVIS-XXXX"
+              placeholder="NOVIS-XXXXXXXX"
               value={childInviteCode}
               onChange={(e) => setChildInviteCode(e.target.value.toUpperCase())}
               required
@@ -524,6 +614,7 @@ export function ProfileWorkspace() {
             </div>
           </DashboardPanel>
           {isStudent && inviteCode ? <InviteCodeCard code={inviteCode} /> : null}
+          {isStudent ? <PendingParentRequestsCard /> : null}
           {!isStudent && user.profile.completed ? (
             <LinkedChildCard child={child} />
           ) : null}
