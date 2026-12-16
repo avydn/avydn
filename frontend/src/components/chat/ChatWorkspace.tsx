@@ -26,6 +26,7 @@ import {
   type ConversationSummary,
   type DailyUsage,
 } from "@/lib/chat/types";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ChatComposer, type ChatComposerPayload } from "./ChatComposer";
 import { ChatQuotaBanner } from "./ChatQuotaBanner";
 import { ChatSidebar } from "./ChatSidebar";
@@ -60,6 +61,11 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const ocrPollRef = useRef<AbortController | null>(null);
   const [toolStatus, setToolStatus] = useState<ChatToolStatus | null>(null);
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [pendingDelete, setPendingDelete] = useState<{
+    id: string;
+    title: string;
+  } | null>(null);
+  const [deletingConversation, setDeletingConversation] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ChatErrorCode | null>(null);
 
@@ -367,19 +373,34 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     }
   }
 
-  async function handleDelete(id: string) {
+  function requestDelete(id: string) {
+    const title =
+      summaries.find((item) => item.id === id)?.title ??
+      (conversationId === id ? conversation?.title : undefined) ??
+      "گفتگو";
+    setPendingDelete({ id, title });
+  }
+
+  async function confirmDelete() {
+    if (!pendingDelete || deletingConversation) return;
+    const target = pendingDelete;
+    setDeletingConversation(true);
     setError(null);
     setErrorCode(null);
     try {
-      await deleteConversation(id);
+      await deleteConversation(target.id);
       await refreshMeta();
-      if (conversationId === id) {
+      setPendingDelete(null);
+      if (conversationId === target.id) {
         setConversation(null);
         router.push("/chat");
       }
     } catch (err) {
       setError(err instanceof ChatError ? err.message : "حذف گفتگو ناموفق بود.");
       setErrorCode(err instanceof ChatError ? err.code : null);
+      setPendingDelete(null);
+    } finally {
+      setDeletingConversation(false);
     }
   }
 
@@ -473,12 +494,26 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           setErrorCode(null);
           router.push("/chat");
         }}
-        onDelete={(id) => void handleDelete(id)}
+        onDelete={requestDelete}
         onRename={(id, title) => void handleRename(id, title)}
         onArchive={(id) => void handleArchive(id)}
         onSearch={(query) => void handleSearch(query)}
         onLoadMore={() => void handleLoadMore()}
         hasMore={summaries.length < historyTotal}
+      />
+
+      <ConfirmDialog
+        open={pendingDelete !== null}
+        title="حذف گفتگو"
+        description={
+          pendingDelete
+            ? `گفتگو «${pendingDelete.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف گفتگو"
+        busy={deletingConversation}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDelete(null)}
       />
     </div>
   );

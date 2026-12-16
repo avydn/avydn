@@ -22,6 +22,7 @@ import {
   DashboardPanel,
   PageHero,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   DIFFICULTY_LABELS,
   ExamError,
@@ -85,6 +86,8 @@ export function QuestionEditorWorkspace({
   const [ready, setReady] = useState(!questionId);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmDeleteOpen, setConfirmDeleteOpen] = useState(false);
+  const [deletingQuestion, setDeletingQuestion] = useState(false);
   const [canEdit, setCanEdit] = useState(!questionId);
 
   const allowed = canManageQuestionBank(user?.role);
@@ -257,19 +260,33 @@ export function QuestionEditorWorkspace({
     }
   }
 
-  async function onDelete() {
+  function requestDelete() {
     if (!questionId || !canEdit) return;
-    if (!window.confirm("این سوال حذف شود؟")) return;
+    setConfirmDeleteOpen(true);
+  }
+
+  async function confirmDelete() {
+    if (!questionId || !canEdit || deletingQuestion) return;
+    setDeletingQuestion(true);
     setError(null);
     try {
       await deleteQuestion(questionId);
+      setConfirmDeleteOpen(false);
       router.replace("/question-bank");
     } catch (err) {
       setError(err instanceof ExamError ? err.message : "حذف سوال ناموفق بود.");
+      setConfirmDeleteOpen(false);
+    } finally {
+      setDeletingQuestion(false);
     }
   }
 
   if (!user || !allowed) return null;
+
+  const stemPreview = form.stem.trim();
+  const deleteDescription = stemPreview
+    ? `سوال «${stemPreview.length > 80 ? `${stemPreview.slice(0, 80)}…` : stemPreview}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+    : "این سوال حذف شود؟ این عمل برگشت‌پذیر نیست.";
 
   return (
     <DashboardPage>
@@ -517,7 +534,7 @@ export function QuestionEditorWorkspace({
                 <button
                   type="button"
                   className="min-h-11 rounded-xl border border-red-200 px-4 text-sm font-bold text-red-700 dark:border-red-500/40 dark:text-red-300"
-                  onClick={() => void onDelete()}
+                  onClick={requestDelete}
                 >
                   حذف
                 </button>
@@ -526,6 +543,16 @@ export function QuestionEditorWorkspace({
           ) : null}
         </form>
       )}
+
+      <ConfirmDialog
+        open={confirmDeleteOpen}
+        title="حذف سوال"
+        description={deleteDescription}
+        confirmLabel="حذف سوال"
+        busy={deletingQuestion}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setConfirmDeleteOpen(false)}
+      />
     </DashboardPage>
   );
 }

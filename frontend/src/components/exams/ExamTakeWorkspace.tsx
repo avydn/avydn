@@ -16,6 +16,7 @@ import {
   PanelHeader,
 } from "@/components/dashboard/ui";
 import { toFaDigits } from "@/lib/calendar/jalali";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   DIFFICULTY_LABELS,
   ExamError,
@@ -28,6 +29,16 @@ type AnswerMap = Record<
   string,
   { selectedKey: string | null; essayText: string | null }
 >;
+
+function countUnansweredQuestions(
+  attemptView: ExamAttemptView,
+  answerMap: AnswerMap,
+): number {
+  return attemptView.questions.filter((question) => {
+    const answer = answerMap[question.id];
+    return !answer?.selectedKey && !(answer?.essayText ?? "").trim();
+  }).length;
+}
 
 function toDrafts(answers: AnswerMap) {
   return Object.entries(answers).map(([examQuestionId, answer]) => ({
@@ -58,6 +69,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const autoSubmitted = useRef(false);
 
@@ -147,18 +159,11 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
     setSaveState("idle");
   }
 
-  const submit = useCallback(async () => {
+  // Actual submission, without any confirmation: manual clicks go through
+  // requestSubmit (dialog when answers are missing), while the timer
+  // auto-submit at expiry must go straight here and never block on a dialog.
+  const submitAttempt = useCallback(async () => {
     if (!attempt || submitting) return;
-    const unanswered = attempt.questions.filter((question) => {
-      const answer = answers[question.id];
-      return !answer?.selectedKey && !(answer?.essayText ?? "").trim();
-    }).length;
-    if (
-      unanswered > 0 &&
-      !window.confirm(`${unanswered} سوال بدون پاسخ است. آزمون ارسال شود؟`)
-    ) {
-      return;
-    }
     setSubmitting(true);
     setError(null);
     try {
@@ -170,8 +175,18 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         err instanceof ExamError ? err.message : "ارسال آزمون ناموفق بود.",
       );
       setSubmitting(false);
+      setConfirmSubmitOpen(false);
     }
   }, [attempt, answers, router, submitting]);
+
+  function requestSubmit() {
+    if (!attempt || submitting) return;
+    if (countUnansweredQuestions(attempt, answers) > 0) {
+      setConfirmSubmitOpen(true);
+      return;
+    }
+    void submitAttempt();
+  }
 
   const durationMinutes = attempt?.exam.durationMinutes ?? null;
   const remaining =
@@ -191,9 +206,9 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       !autoSubmitted.current
     ) {
       autoSubmitted.current = true;
-      void submit();
+      void submitAttempt();
     }
-  }, [remaining, attempt?.status, submitting, submit]);
+  }, [remaining, attempt?.status, submitting, submitAttempt]);
 
   if (!attempt) {
     return (
@@ -216,6 +231,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
 
   const questions = attempt.questions;
   const activeQuestion = questions[active] ?? questions[0];
+  const unansweredCount = countUnansweredQuestions(attempt, answers);
 
   function questionCard(question: TakerQuestion, index: number) {
     const answer = answers[question.id] ?? { selectedKey: null, essayText: null };
@@ -380,7 +396,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
             </div>
             <button
               type="button"
-              onClick={() => void submit()}
+              onClick={requestSubmit}
               disabled={submitting || attempt.status !== "in_progress"}
               className="btn-primary mt-3 inline-flex min-h-11 w-full items-center justify-center gap-2 px-4 text-sm font-bold disabled:opacity-60"
             >
@@ -393,6 +409,16 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
           </DashboardPanel>
         </aside>
       </div>
+
+      <ConfirmDialog
+        open={confirmSubmitOpen}
+        title="ارسال آزمون"
+        description={`${unansweredCount} سوال بدون پاسخ است. با ارسال آزمون، پاسخ‌های خالی ثبت می‌شوند و امکان تغییر پاسخ‌ها وجود ندارد.`}
+        confirmLabel="ارسال آزمون"
+        busy={submitting}
+        onConfirm={() => void submitAttempt()}
+        onCancel={() => setConfirmSubmitOpen(false)}
+      />
     </DashboardPage>
   );
 }
