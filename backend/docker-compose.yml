@@ -4,6 +4,10 @@ services:
   postgres:
     image: pgvector/pgvector:pg16
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-novis}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-novis_dev_password}
@@ -21,6 +25,10 @@ services:
   redis:
     image: redis:7-alpine
     restart: unless-stopped
+    mem_limit: 512m
+    cpus: 0.5
+    security_opt:
+      - no-new-privileges:true
     command: ['redis-server', '--appendonly', 'yes']
     ports:
       - '${REDIS_PORT:-6379}:6379'
@@ -38,6 +46,10 @@ services:
   storage:
     image: rustfs/rustfs@sha256:69bd3c4d8d79b74723bfd68c9fbd9085155d4d4b44a5a136d87502f3075cc68c
     restart: unless-stopped
+    mem_limit: 1g
+    cpus: 1.0
+    security_opt:
+      - no-new-privileges:true
     command: server /data --console-address ":9001"
     environment:
       RUSTFS_ACCESS_KEY: ${MINIO_ROOT_USER:-novisminio}
@@ -50,6 +62,8 @@ services:
 
   storage-init:
     image: amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce
+    security_opt:
+      - no-new-privileges:true
     depends_on:
       storage:
         condition: service_started
