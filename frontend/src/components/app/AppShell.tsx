@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerifyBanner } from "@/components/auth/EmailVerifyBanner";
+import { MAIN_CONTENT_ID, SkipLink } from "@/components/app/SkipLink";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { useAuth } from "@/contexts/auth-context";
 import { getUnreadCount } from "@/lib/api/messaging";
@@ -254,6 +255,7 @@ export function AppShell({
 
   return (
     <div className="mesh-light flex h-dvh min-h-0 w-full overflow-hidden">
+      <SkipLink />
       <AnimatePresence>
         {mobileOpen ? (
           <motion.button
@@ -430,6 +432,8 @@ export function AppShell({
         </header>
 
         <main
+          id={MAIN_CONTENT_ID}
+          tabIndex={-1}
           className={
             variant === "workspace"
               ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
