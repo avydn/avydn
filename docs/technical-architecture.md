@@ -158,7 +158,7 @@ EDU/
     prisma/schema.prisma
     prisma/migrations/
     Dockerfile
-    docker-entrypoint.sh         # prisma migrate deploy سپس node dist/main.js
+    docker-entrypoint.sh         # فقط node dist/main.js — بدون مایگریشن (#26)
   frontend/
     src/
       app/                       # صفحات App Router
@@ -217,7 +217,7 @@ flowchart TB
   WEB -->|"healthcheck GET /"| WEB
 ```
 
-ورود API: `docker-entrypoint.sh` اول `prisma migrate deploy` اجرا می‌کند، بعد `node dist/main.js`. کاربر غیر root (`nestjs` / `nextjs`). ایمیج‌ها multi-stage روی `node:22-alpine` هستند.
+ورود API: `docker-entrypoint.sh` فقط `node dist/main.js` را اجرا می‌کند و هیچ مایگریشنی انجام نمی‌دهد (#26)؛ مایگریشن اسکیما فقط از مسیر صریح سرویس one-shot کامپوز به نام `migrate` (که `api` با `service_completed_successfully` منتظرش می‌ماند) یا گام مایگریت اسکریپت استقرار استیجینگ — بعد از بک‌آپ — اجرا می‌شود، پس ری‌استارت کانتینر هرگز اسکیما را تغییر نمی‌دهد. کاربر غیر root (`nestjs` / `nextjs`). ایمیج‌ها multi-stage روی `node:22-alpine` هستند.
 
 پورت‌های پیش‌فرض:
 

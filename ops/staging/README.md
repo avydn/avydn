@@ -29,12 +29,23 @@ cp .env.staging.example .env.staging
 # env marker for ops/staging/env-detect.sh (alternative to .server-marker):
 #   NOVIS_WHERE=server  (already present in .env.staging.example)
 echo staging > .server-marker
-docker compose --env-file .env.staging up --build -d
-docker compose exec -T api npx prisma migrate deploy
+docker compose --env-file .env.staging up --build -d   # also runs the one-shot `migrate` service (below) before `api` starts
 docker compose exec -T api npm run prisma:seed:questions
 curl -s https://<staging-domain>/health
 curl -s https://<staging-domain>/ready
 ```
+
+Migrations (#26): there is exactly one bring-up path now — the `up` above
+runs the explicit one-shot `migrate` service (`prisma migrate deploy`,
+`restart: "no"`) and `api` waits for it (`service_completed_successfully`),
+so no separate manual `exec … migrate deploy` belongs in this sequence.
+Neither API entrypoint migrates anymore (`docker-entrypoint.sh` only starts
+the app): `docker compose restart api`, and container restarts after a host
+reboot (`restart: unless-stopped`), **never** change the schema — the only
+ways migrations apply are `up` (via the `migrate` service), an explicit
+`docker compose --env-file .env.staging run --rm migrate`, or `deploy.sh`
+below. On an existing database, back up first (`sh ops/postgres/backup.sh`)
+before any manual/`up`-triggered migrate; first bring-up has an empty DB.
 
 Staging boots with `NODE_ENV=production`, so production validation applies:
 `PAYMENT_PROVIDER=zarinpal`, real merchant id, https public URLs, smtp mailer,
@@ -47,7 +58,11 @@ and JWT secrets that are ≥32 random chars and not known placeholders
 Backup → up → nginx config test + reload → migrate → seed → public-URL health.
 This order is scripted, never improvised per deploy: `sh ops/staging/deploy.sh`
 (full order also lives in the `novis-staging` skill; `@novis-deploy` executes
-it after reviewer + ops gates).
+it after reviewer + ops gates). Since #26 the entrypoint no longer migrates,
+so the `up` step runs the one-shot `migrate` service before `api` (still
+after the step-1 backup), and the script's migrate step re-runs
+`migrate deploy` idempotently inside the running `api`; a plain
+`docker compose restart api` never migrates.
 
 ```bash
 # manual, from the server checkout

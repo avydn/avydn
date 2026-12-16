@@ -69,6 +69,28 @@ services:
       AWS_DEFAULT_REGION: us-east-1
       MINIO_BUCKET: ${MINIO_BUCKET:-novis}
 
+  # One-shot Prisma migration (#26): explicit service, never part of api
+  # startup. `api` waits for it via service_completed_successfully, so a plain
+  # `docker compose up` still migrates (locally, and in staging deploy.sh where
+  # the backup runs before `up`), but `docker compose restart api` — and
+  # container restarts after a host reboot (restart: unless-stopped) — never
+  # change the schema. Multiple api replicas also cannot race migrations
+  # anymore. Re-run manually (backup first on any existing database):
+  #   docker compose run --rm migrate
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    # Override the image ENTRYPOINT (docker-entrypoint.sh now only starts the
+    # app): this service exists solely to apply migrations.
+    entrypoint: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-novis}:${POSTGRES_PASSWORD:-novis_dev_password}@postgres:5432/${POSTGRES_DB:-novis}?schema=public
+
   api:
     build:
       context: ./backend
@@ -84,6 +106,8 @@ services:
         condition: service_healthy
       storage:
         condition: service_started
+      migrate:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: ${NODE_ENV:-production}
       PORT: 3001

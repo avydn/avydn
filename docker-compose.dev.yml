@@ -69,6 +69,29 @@ services:
       AWS_DEFAULT_REGION: us-east-1
       MINIO_BUCKET: ${MINIO_BUCKET:-novis}
 
+  # One-shot Prisma migration (#26) — see docker-compose.yml. The dev
+  # entrypoint no longer migrates on api startup either, so `restart api`
+  # never changes the schema here too. `up --build` re-runs this service when
+  # the image (and with it any new migration files) changes; to apply a new
+  # migration without a rebuild run: docker compose run --rm migrate
+  migrate:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.dev
+    # Override the image ENTRYPOINT (docker-entrypoint.dev.sh: prisma generate
+    # + watch): this service exists solely to apply migrations.
+    entrypoint: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+    restart: "no"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-novis}:${POSTGRES_PASSWORD:-novis_dev_password}@postgres:5432/${POSTGRES_DB:-novis}?schema=public
+    volumes:
+      - ./backend:/app
+      - api_node_modules:/app/node_modules
+    working_dir: /app
+
   api:
     build:
       context: ./backend
@@ -83,6 +106,8 @@ services:
         condition: service_healthy
       storage:
         condition: service_started
+      migrate:
+        condition: service_completed_successfully
     environment:
       NODE_ENV: development
       PORT: 3001
