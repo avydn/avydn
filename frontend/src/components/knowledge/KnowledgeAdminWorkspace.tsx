@@ -26,6 +26,7 @@ import {
   PageHero,
   PanelHeader,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 const STATUS_LABEL: Record<KnowledgeStatus, string> = {
   pending: "در انتظار",
@@ -54,6 +55,9 @@ export function KnowledgeAdminWorkspace() {
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [pendingDeleteDocument, setPendingDeleteDocument] =
+    useState<KnowledgeDocument | null>(null);
+  const [deletingDocument, setDeletingDocument] = useState(false);
   const [query, setQuery] = useState("");
   const [result, setResult] = useState<KnowledgeSearchResult | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
@@ -163,14 +167,24 @@ export function KnowledgeAdminWorkspace() {
     }
   }
 
-  async function remove(document: KnowledgeDocument) {
-    if (!window.confirm(`سند «${document.title}» حذف شود؟`)) return;
+  function requestRemove(document: KnowledgeDocument) {
+    setPendingDeleteDocument(document);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDeleteDocument || deletingDocument) return;
+    const document = pendingDeleteDocument;
+    setDeletingDocument(true);
     try {
       await deleteKnowledgeDocument(document.id);
+      setPendingDeleteDocument(null);
       setNotice("سند حذف شد.");
       await reload(true);
     } catch (err) {
       setError(messageOf(err, "حذف سند ناموفق بود."));
+      setPendingDeleteDocument(null);
+    } finally {
+      setDeletingDocument(false);
     }
   }
 
@@ -454,7 +468,7 @@ export function KnowledgeAdminWorkspace() {
                 </button>
                 <button
                   type="button"
-                  onClick={() => void remove(document)}
+                  onClick={() => requestRemove(document)}
                   className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-red-600"
                   aria-label={`حذف ${document.title}`}
                 >
@@ -465,6 +479,20 @@ export function KnowledgeAdminWorkspace() {
           </ul>
         )}
       </DashboardPanel>
+
+      <ConfirmDialog
+        open={pendingDeleteDocument !== null}
+        title="حذف سند"
+        description={
+          pendingDeleteDocument
+            ? `سند «${pendingDeleteDocument.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف سند"
+        busy={deletingDocument}
+        onConfirm={() => void confirmRemove()}
+        onCancel={() => setPendingDeleteDocument(null)}
+      />
     </DashboardPage>
   );
 }

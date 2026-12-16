@@ -25,6 +25,7 @@ import {
   PageHero,
   PanelHeader,
 } from "@/components/dashboard/ui";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { PlanDraftTable } from "./PlanDraftTable";
 import { PlanForm, weekDays } from "./PlanForm";
 import { PlanStatus } from "./PlanStatus";
@@ -54,6 +55,10 @@ export function PlannerWorkspace() {
   const [loading, setLoading] = useState(true);
   const [generating, setGenerating] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [applyConfirmOpen, setApplyConfirmOpen] = useState(false);
+  const [pendingDeletePlan, setPendingDeletePlan] =
+    useState<StudyPlan | null>(null);
+  const [deletingPlan, setDeletingPlan] = useState(false);
   const [step, setStep] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -128,9 +133,13 @@ export function PlannerWorkspace() {
     }
   }
 
-  async function apply() {
+  function requestApply() {
     if (!draft) return;
-    if (!window.confirm(`تعداد ${items.length} تسک ساخته شود؟`)) return;
+    setApplyConfirmOpen(true);
+  }
+
+  async function confirmApply() {
+    if (!draft || saving) return;
     setSaving(true);
     setError(null);
     try {
@@ -138,9 +147,11 @@ export function PlannerWorkspace() {
       const applied = await applyStudyPlan(draft.id);
       setDraft({ ...draft, ...applied });
       setNotice("برنامه اعمال شد و تسکها ساخته شدند.");
+      setApplyConfirmOpen(false);
       await reload();
     } catch (err) {
       setError(messageOf(err, "اعمال برنامه ناموفق بود."));
+      setApplyConfirmOpen(false);
     } finally {
       setSaving(false);
     }
@@ -174,14 +185,24 @@ export function PlannerWorkspace() {
     }
   }
 
-  async function remove(plan: StudyPlan) {
-    if (!window.confirm(`برنامه «${plan.title}» حذف شود؟`)) return;
+  function requestRemove(plan: StudyPlan) {
+    setPendingDeletePlan(plan);
+  }
+
+  async function confirmRemove() {
+    if (!pendingDeletePlan || deletingPlan) return;
+    const plan = pendingDeletePlan;
+    setDeletingPlan(true);
     try {
       await deleteStudyPlan(plan.id);
+      setPendingDeletePlan(null);
       if (draft?.id === plan.id) setDraft(null);
       await reload();
     } catch (err) {
       setError(messageOf(err, "حذف برنامه ناموفق بود."));
+      setPendingDeletePlan(null);
+    } finally {
+      setDeletingPlan(false);
     }
   }
 
@@ -252,7 +273,7 @@ export function PlannerWorkspace() {
                   <button
                     type="button"
                     disabled={saving || overCapacity}
-                    onClick={() => void apply()}
+                    onClick={requestApply}
                     className="btn-primary btn-compact disabled:opacity-60"
                   >
                     اعمال و ساخت تسک
@@ -326,7 +347,7 @@ export function PlannerWorkspace() {
                 {plan.status !== "active" ? (
                   <button
                     type="button"
-                    onClick={() => void remove(plan)}
+                    onClick={() => requestRemove(plan)}
                     className="min-h-10 rounded-xl px-3 text-xs font-bold text-red-600"
                   >
                     حذف
@@ -337,6 +358,34 @@ export function PlannerWorkspace() {
           </ul>
         )}
       </DashboardPanel>
+
+      <ConfirmDialog
+        open={applyConfirmOpen}
+        title="اعمال برنامه"
+        description={
+          draft
+            ? `برنامه «${draft.title}» اعمال شود و ${items.length} تسک ساخته شود؟ پس از اعمال، این تسک‌ها در فهرست تسک‌های شما ساخته می‌شوند.`
+            : ""
+        }
+        confirmLabel="اعمال برنامه"
+        tone="primary"
+        busy={saving}
+        onConfirm={() => void confirmApply()}
+        onCancel={() => setApplyConfirmOpen(false)}
+      />
+      <ConfirmDialog
+        open={pendingDeletePlan !== null}
+        title="حذف برنامه"
+        description={
+          pendingDeletePlan
+            ? `برنامه «${pendingDeletePlan.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف برنامه"
+        busy={deletingPlan}
+        onConfirm={() => void confirmRemove()}
+        onCancel={() => setPendingDeletePlan(null)}
+      />
     </DashboardPage>
   );
 }

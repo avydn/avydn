@@ -69,7 +69,7 @@ GitHub Actions workflow `.github/workflows/ci.yml` mirrors `.gitlab-ci.yml` job-
 
 ## API / auth conventions
 
-- Global prefix `/api/v1` excluding `GET /health`, `/ready`. Swagger at `/docs` (open locally; must be locked down in prod — issue #16).
+- Global prefix `/api/v1` excluding `GET /health`, `/ready`. Swagger at `/docs` (open only in dev/non-production; production lockdown done — issue #3 / PR #9).
 - Protected routes: `Authorization: Bearer <access-jwt>` (`typ: access`, HS256). `Bearer <user-uuid>` works **only** in `development`/`test` (see `common/auth/auth.guard.ts`) — never depend on it in prod paths or docs.
 - Rate limits: default 120/60s; login/register/password-reset + email resend 10/60s; chat messages 20/60s; health + billing webhook skipped. Shape: `429 { statusCode:429, code:"RATE_LIMIT" }`. Parent invite-code guessing (#23): 5 failed `childInviteCode` submissions per parent account lock it for 15 min (`429 code:"TOO_MANY_ATTEMPTS"`, Redis-backed counter `novis:profile:invite-*`, in-memory in test); new invite codes are 8 chars, legacy 4-char codes still accepted, and links stay pending (`verifiedAt=null`) until the student approves.
 - `ValidationPipe(whitelist, forbidNonWhitelisted, transform)` — unknown DTO fields 400.
@@ -77,6 +77,8 @@ GitHub Actions workflow `.github/workflows/ci.yml` mirrors `.gitlab-ci.yml` job-
 - Billing: `fake` gateway + `POST /billing/sandbox/complete` exist only non-prod (404 in prod; use-case throws `SANDBOX_DISABLED`). Real flow: `POST /billing/checkout` → `GET /billing/callback/zarinpal` (`outcome=cancelled|gateway_failed|missing_authority|not_found|already_processed|paid`) → `POST /billing/webhooks/zarinpal` (idempotent). Checkout requires `EMAIL_NOT_VERIFIED`-free account + `acceptedTerms`. Plans: `student_monthly` / `student_yearly`.
 - Pino redacts `authorization`/`cookie`; never send tokens, cookies, chat text, or upload contents to logs/error reporting (rule, enforced in #15).
 - Frontend `lib/api/client.ts`: single 401 retry with cross-tab refresh lock; no refresh attempt on `/auth/{login,register,refresh,logout,password,email/verify}`.
+- Tutor chat SSE (#38): every turn carries an `AbortSignal` (`lib/api/chat.ts` optional third arg, also on the 401-retry fetch); `ChatWorkspace` aborts on unmount/thread switch/new turn and never restores state or shows errors from a silently-aborted turn. A 90s no-chunk stall (`lib/chat/stream-stall.ts`) aborts as a distinct stall and shows «پاسخ معلم هوشمند کامل نشد.» with a retry that resends the failed payload once (the failed optimistic message was already restored away); optimistic image object URLs are revoked on every settle path.
+- Destructive/consequential frontend actions go through the shared `ConfirmDialog` (`components/ui/ConfirmDialog.tsx`, #37) — never `window.confirm`, never delete/submit/apply on a single click. The dialog owns the focus trap, Escape/backdrop cancel, body scroll-lock, focus return to the opener, and `busy` disabling both buttons; callers supply title/description (with the item name and irreversibility), confirm/cancel labels, and handlers.
 
 ## Knowledge map
 
