@@ -85,7 +85,9 @@ export function parseSentryDsn(
     key,
     host: url.host,
     projectId,
-    envelopeUrl: `${url.origin}${prefix}/${projectId}/envelope/?sentry_key=${encodeURIComponent(key)}`,
+    // Sentry ingest endpoint (SDK getEnvelopeEndpoint): /api/ goes AFTER
+    // any self-hosted path prefix and BEFORE the project id (#29 review).
+    envelopeUrl: `${url.origin}${prefix}/api/${projectId}/envelope/?sentry_key=${encodeURIComponent(key)}&sentry_version=7`,
   };
 }
 

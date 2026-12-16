@@ -63,15 +63,15 @@ describe("parseSentryDsn (#29)", () => {
       host: "sentry.example.com",
       projectId: "42",
       envelopeUrl:
-        "https://sentry.example.com/42/envelope/?sentry_key=publickey123",
+        "https://sentry.example.com/api/42/envelope/?sentry_key=publickey123&sentry_version=7",
     });
   });
 
-  it("keeps port and path prefix when present", () => {
-    const parsed = parseSentryDsn("https://k@example.com:9000/prefix/7");
-    expect(parsed?.projectId).toBe("7");
+  it("keeps port and path prefix, with /api/ after the prefix (#29 review)", () => {
+    const parsed = parseSentryDsn("https://key@host:9000/prefix/123");
+    expect(parsed?.projectId).toBe("123");
     expect(parsed?.envelopeUrl).toBe(
-      "https://example.com:9000/prefix/7/envelope/?sentry_key=k",
+      "https://host:9000/prefix/api/123/envelope/?sentry_key=key&sentry_version=7",
     );
   });
 
@@ -96,7 +96,7 @@ describe("reportClientError transport (#29)", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = lastFetchCall();
     expect(url).toBe(
-      "https://sentry.example.com/42/envelope/?sentry_key=publickey123",
+      "https://sentry.example.com/api/42/envelope/?sentry_key=publickey123&sentry_version=7",
     );
     expect(init.method).toBe("POST");
     expect(init.headers).toMatchObject({
@@ -160,6 +160,17 @@ describe("reportClientError transport (#29)", () => {
     const [, init] = lastFetchCall();
     const { event } = parseEnvelope(String(init.body));
     expect(event.exception.values[0].value).toBe("failed with [REDACTED]");
+  });
+
+  it("counts multibyte (Persian) payload bytes, not chars, in item length (#29 review)", () => {
+    process.env.NEXT_PUBLIC_SENTRY_DSN = VALID_DSN;
+    reportClientError(new Error("خطای نمونه"));
+    const [, init] = lastFetchCall();
+    const { item, payload, event } = parseEnvelope(String(init.body));
+    const byteLength = new TextEncoder().encode(payload).length;
+    expect(byteLength).toBeGreaterThan(payload.length);
+    expect(item.length).toBe(byteLength);
+    expect(event.exception.values[0].value).toBe("خطای نمونه");
   });
 
   it("never throws when fetch rejects", async () => {
