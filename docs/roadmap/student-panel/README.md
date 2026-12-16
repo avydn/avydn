@@ -75,7 +75,7 @@ Implementation-ready specification for the Novis student panel. This folder is t
 | `RAG_TOP_K` | `5` | retrieved chunks per query |
 | `RAG_MIN_SCORE` | `0.2` | cosine-similarity floor |
 | `AGENT_MAX_STEPS` | `4` | tool-call loop cap |
-| `AGENT_TIMEOUT_MS` | `45000` | total agent budget |
+| `AGENT_TIMEOUT_MS` | `30000` | total agent budget |
 | `EXAM_ESSAY_LLM_GRADING` | `false` | LLM essay grading (advisory only) |
 | `MESSAGING_DEMO_AUTOREPLY` | `true` outside production | demo bot replies |
 | `RANK_ESTIMATION_ENABLED` | `true` | show estimate; `false` hides it |

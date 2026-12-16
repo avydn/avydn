@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
@@ -28,6 +28,7 @@ import {
 } from "lucide-react";
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerifyBanner } from "@/components/auth/EmailVerifyBanner";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { useAuth } from "@/contexts/auth-context";
 import { getUnreadCount } from "@/lib/api/messaging";
 import { isStaffRole, type UserRole } from "@/lib/auth/types";
@@ -161,6 +162,7 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(variant === "workspace");
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
+  const moreSheetRef = useRef<HTMLDivElement>(null);
   const [polledUnread, setPolledUnread] = useState(0);
   const unread = Math.max(messagesUnread, polledUnread);
 
@@ -196,6 +198,11 @@ export function AppShell({
   const mobilePrimary = items.length > 5 ? items.slice(0, 5) : items;
   const mobileMore = items.length > 5 ? items.slice(5) : [];
   const hasMore = mobileMore.length > 0;
+
+  useFocusTrap(moreSheetRef, {
+    active: moreOpen && hasMore,
+    onEscape: () => setMoreOpen(false),
+  });
   const activeHref = useMemo(() => {
     return items
       .filter((item) => isActivePath(item.href, pathname))
@@ -509,10 +516,12 @@ export function AppShell({
                   />
                   <motion.div
                     id="mobile-more-sheet"
+                    ref={moreSheetRef}
                     role="dialog"
                     aria-modal="true"
                     aria-label="گزینه‌های بیشتر"
-                    className="fixed inset-x-0 bottom-0 z-50 lg:hidden"
+                    tabIndex={-1}
+                    className="fixed inset-x-0 bottom-0 z-50 outline-none lg:hidden"
                     initial={reduce ? false : { y: "100%" }}
                     animate={{ y: 0 }}
                     exit={reduce ? undefined : { y: "100%" }}

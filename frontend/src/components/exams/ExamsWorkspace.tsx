@@ -15,6 +15,7 @@ import {
 import { getSubjectLabel } from "@/lib/curriculum";
 import type { User } from "@/lib/auth/types";
 import { FormError } from "@/components/auth/FormFields";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   DashboardPage,
   DashboardPanel,
@@ -45,6 +46,8 @@ export function ExamsWorkspace() {
   const [quota, setQuota] = useState<ExamQuota | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [pendingDeleteExam, setPendingDeleteExam] = useState<Exam | null>(null);
+  const [deletingExam, setDeletingExam] = useState(false);
 
   const isParent = user?.role === "parent";
   const isStaff = canManageQuestionBank(user?.role);
@@ -129,14 +132,25 @@ export function ExamsWorkspace() {
     };
   }, [user, tab, isParent, studentId, isStaff]);
 
-  async function handleDelete(id: string) {
+  function requestDelete(exam: Exam) {
+    setPendingDeleteExam(exam);
+  }
+
+  async function confirmDelete() {
+    if (!pendingDeleteExam || deletingExam) return;
+    const exam = pendingDeleteExam;
+    setDeletingExam(true);
     try {
-      await deleteExam(id);
-      setItems((prev) => prev.filter((item) => item.id !== id));
+      await deleteExam(exam.id);
+      setItems((prev) => prev.filter((item) => item.id !== exam.id));
       const nextQuota = await getExamQuota();
       setQuota(nextQuota);
+      setPendingDeleteExam(null);
     } catch (err) {
       setError(err instanceof ExamError ? err.message : "حذف آزمون ناموفق بود.");
+      setPendingDeleteExam(null);
+    } finally {
+      setDeletingExam(false);
     }
   }
 
@@ -293,7 +307,7 @@ export function ExamsWorkspace() {
                         type="button"
                         className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-border text-muted-fg hover:text-red-600"
                         aria-label="حذف آزمون"
-                        onClick={() => void handleDelete(exam.id)}
+                        onClick={() => requestDelete(exam)}
                       >
                         <Trash2 className="h-4 w-4" />
                       </button>
@@ -382,6 +396,20 @@ export function ExamsWorkspace() {
           ) : null}
         </div>
       ) : null}
+
+      <ConfirmDialog
+        open={pendingDeleteExam !== null}
+        title="حذف آزمون"
+        description={
+          pendingDeleteExam
+            ? `آزمون «${pendingDeleteExam.title}» حذف شود؟ این عمل برگشت‌پذیر نیست.`
+            : ""
+        }
+        confirmLabel="حذف آزمون"
+        busy={deletingExam}
+        onConfirm={() => void confirmDelete()}
+        onCancel={() => setPendingDeleteExam(null)}
+      />
     </DashboardPage>
   );
 }

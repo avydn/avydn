@@ -1,8 +1,9 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown, ChevronUp, RotateCcw, X } from "lucide-react";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import {
   DEFAULT_DASHBOARD_PREFS,
   WIDGET_LABELS,
@@ -33,11 +34,14 @@ export function CustomizeDrawer({
   error = null,
 }: CustomizeDrawerProps) {
   const reduce = useReducedMotion();
+  const drawerRef = useRef<HTMLElement>(null);
   // Mount with a fresh `key` whenever the drawer opens so the draft starts
   // from the latest server preferences without a setState-in-effect sync.
   const [draft, setDraft] = useState<DashboardWidgetPref[]>(
     () => normalizePrefs(prefs).widgets,
   );
+
+  useFocusTrap(drawerRef, { active: open, onEscape: onClose });
 
   function toggle(id: DashboardWidgetPref["id"]) {
     setDraft((current) =>
@@ -78,10 +82,12 @@ export function CustomizeDrawer({
             onClick={onClose}
           />
           <motion.aside
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-labelledby="customize-title"
-            className="fixed inset-y-0 start-0 z-50 flex w-[min(100%,24rem)] flex-col border-e border-border/70 bg-surface shadow-[var(--shadow-lift)]"
+            tabIndex={-1}
+            className="fixed inset-y-0 start-0 z-50 flex w-[min(100%,24rem)] flex-col border-e border-border/70 bg-surface shadow-[var(--shadow-lift)] outline-none"
             initial={reduce ? false : { x: "100%" }}
             animate={{ x: 0 }}
             exit={reduce ? undefined : { x: "100%" }}
