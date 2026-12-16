@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { CalendarCheck, Sparkles } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
@@ -19,6 +19,7 @@ import {
   type PlanItemInput,
   type StudyPlan,
 } from "@/lib/planner/types";
+import { runApplyFlow } from "@/lib/planner/apply-flow";
 import {
   DashboardPage,
   DashboardPanel,
@@ -64,6 +65,9 @@ export function PlannerWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // Re-entry guard for applying: a second call is a no-op until the first
+  // settles, independently of the buttons' disabled state (#46).
+  const applyingRef = useRef(false);
 
   const reload = useCallback(async () => {
     setPlans(await listStudyPlans());
@@ -142,21 +146,25 @@ export function PlannerWorkspace() {
 
   async function confirmApply() {
     if (!draft || saving) return;
-    setSaving(true);
-    setError(null);
-    try {
-      await saveDraftSilently();
-      const applied = await applyStudyPlan(draft.id);
-      setDraft({ ...draft, ...applied });
-      setNotice("برنامه اعمال شد و تسکها ساخته شدند.");
-      setApplyConfirmOpen(false);
-      await reload();
-    } catch (err) {
-      setError(messageOf(err, "اعمال برنامه ناموفق بود. دوباره تلاش کنید."));
-      setApplyConfirmOpen(false);
-    } finally {
-      setSaving(false);
-    }
+    await runApplyFlow({
+      applyingRef,
+      saveDraft: saveDraftSilently,
+      applyPlan: () => applyStudyPlan(draft.id),
+      reload,
+      onStart: () => {
+        setSaving(true);
+        setError(null);
+      },
+      onApplied: (applied) => {
+        setDraft({ ...draft, ...applied });
+        setNotice("برنامه اعمال شد و تسکها ساخته شدند.");
+      },
+      onError: setError,
+      onSettled: () => {
+        setSaving(false);
+        setApplyConfirmOpen(false);
+      },
+    });
   }
 
   async function saveDraftSilently() {
