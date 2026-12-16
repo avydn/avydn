@@ -67,9 +67,11 @@ a missed run (e.g., server down at 02:00) executes on next boot.
 
 **Alerting on failure (issue #30):** both `novis-backup.service` and
 `novis-backup-verify.service` declare
-`OnFailure=novis-backup-alert@%n.service`. When either unit fails, systemd
-starts `novis-backup-alert@<failed-unit>.service`, which runs
-`alert-failure.sh` (`%i` = failed unit name):
+`OnFailure=novis-backup-alert@%p.service` (`%p` = failed unit prefix, no
+`.service` suffix; the full-unit-name specifier would produce a
+double-suffix instance). When either unit fails, systemd starts e.g.
+`novis-backup-alert@novis-backup.service`, which runs `alert-failure.sh`
+(`%i` = failed unit prefix, e.g. `novis-backup`):
 
 - **Always** writes an `ALERT: systemd unit failed: ...` record to the journal
   (`journalctl -u novis-backup-alert@novis-backup.service`), even when no

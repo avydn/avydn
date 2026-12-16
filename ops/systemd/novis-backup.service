@@ -10,7 +10,7 @@ Documentation=https://git.poorteghal.ir/novis/novis/-/blob/main/ops/postgres/REA
 Requires=docker.service
 After=docker.service network-online.target
 Wants=network-online.target
-OnFailure=novis-backup-alert@%n.service
+OnFailure=novis-backup-alert@%p.service
 
 [Service]
 Type=oneshot
