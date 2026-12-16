@@ -323,7 +323,7 @@ export function KnowledgeAdminWorkspace() {
               </label>
             )}
             {formError ? (
-              <p role="alert" className="text-xs text-red-600">
+              <p role="alert" className="text-xs text-danger">
                 {formError}
               </p>
             ) : null}
@@ -450,7 +450,7 @@ export function KnowledgeAdminWorkspace() {
                     {getSubjectLabel(document.subject as SubjectId)} • {document.chunkCount} تکه
                   </p>
                   {document.errorMessage ? (
-                    <p className="text-xs text-red-600">{document.errorMessage}</p>
+                    <p className="text-xs text-danger">{document.errorMessage}</p>
                   ) : null}
                 </div>
                 <span className="rounded-full bg-soft/60 px-2 py-1 text-xs font-bold">
@@ -475,7 +475,7 @@ export function KnowledgeAdminWorkspace() {
                 <button
                   type="button"
                   onClick={() => requestRemove(document)}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-red-600"
+                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-danger"
                   aria-label={`حذف ${document.title}`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />

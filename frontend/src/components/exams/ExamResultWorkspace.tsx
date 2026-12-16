@@ -191,8 +191,8 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                       question.isCorrect === true
                         ? "text-emerald-600"
                         : question.isCorrect === false
-                          ? "text-red-600"
-                          : "text-amber-600"
+                          ? "text-danger"
+                          : "text-warning"
                     }`}
                   >
                     {question.isCorrect === true ? (
@@ -213,7 +213,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                 {question.type === "essay" ? (
                   <div className="mt-2 space-y-1 text-sm">
                     <p className="text-muted-fg">پاسخ شما: {question.essayText || "—"}</p>
-                    <p className="text-xs text-amber-600">
+                    <p className="text-xs text-warning">
                       نمره تشریحی توسط معلم تعیین می\u200cشود.
                     </p>
                   </div>

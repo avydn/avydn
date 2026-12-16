@@ -114,7 +114,7 @@ export function StudyStats({
                 </button>
               )}
               {error ? (
-                <p role="alert" className="mt-1 text-[11px] font-bold text-accent">
+                <p role="alert" className="mt-1 text-[11px] font-bold text-danger">
                   {error}
                 </p>
               ) : null}

@@ -65,7 +65,7 @@ export function PlanDraftTable({
                 </span>
               </h3>
               <span
-                className={`text-xs font-bold ${total > dailyMinutes ? "text-red-600" : "text-muted-fg"}`}
+                className={`text-xs font-bold ${total > dailyMinutes ? "text-danger" : "text-muted-fg"}`}
               >
                 {toFaDigits(total)} / {toFaDigits(dailyMinutes)} دقیقه
                 {total > dailyMinutes ? " — بیش از ظرفیت" : ""}
@@ -108,7 +108,7 @@ export function PlanDraftTable({
                     type="button"
                     aria-label="حذف آیتم"
                     onClick={() => onChange(items.filter((_, i) => i !== index))}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-red-600"
+                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-danger"
                   >
                     <Trash2 className="h-4 w-4" aria-hidden />
                   </button>

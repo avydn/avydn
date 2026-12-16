@@ -6,9 +6,13 @@
   --color-primary: #0d9488;
   --color-primary-deep: #0f766e;
   --color-on-primary: #ffffff;
-  --color-danger: #dc2626;
-  --color-danger-deep: #b91c1c;
+  --color-danger: #b91c1c;
+  --color-danger-deep: #991b1b;
+  --color-danger-soft: #fef2f2;
   --color-on-danger: #ffffff;
+  --color-warning: #b45309;
+  --color-warning-deep: #92400e;
+  --color-warning-soft: #fffbeb;
   --color-accent: #ff8a4c;
   --color-foreground: #0a1f1e;
   --color-background: #f3f7f6;
@@ -34,9 +38,13 @@
   --color-primary: #2dd4bf;
   --color-primary-deep: #14b8a6;
   --color-on-primary: #042f2e;
-  --color-danger: #ef4444;
-  --color-danger-deep: #dc2626;
-  --color-on-danger: #ffffff;
+  --color-danger: #f87171;
+  --color-danger-deep: #fca5a5;
+  --color-danger-soft: rgba(248, 113, 113, 0.12);
+  --color-on-danger: #450a0a;
+  --color-warning: #f59e0b;
+  --color-warning-deep: #fbbf24;
+  --color-warning-soft: rgba(251, 191, 36, 0.12);
   --color-accent: #ff9b63;
   --color-foreground: #e6f4f2;
   --color-background: #071716;
@@ -62,7 +70,11 @@
   --color-on-primary: var(--color-on-primary);
   --color-danger: var(--color-danger);
   --color-danger-deep: var(--color-danger-deep);
+  --color-danger-soft: var(--color-danger-soft);
   --color-on-danger: var(--color-on-danger);
+  --color-warning: var(--color-warning);
+  --color-warning-deep: var(--color-warning-deep);
+  --color-warning-soft: var(--color-warning-soft);
   --color-accent: var(--color-accent);
   --color-foreground: var(--color-foreground);
   --color-background: var(--color-background);
@@ -300,7 +312,7 @@ select.field-control {
 }
 
 .field-control[aria-invalid="true"] {
-  border-color: #f87171;
+  border-color: var(--color-danger);
 }
 
 .field-control option {

@@ -117,7 +117,7 @@ export function ChatComposer({
           </div>
         ) : null}
         {fileError ? (
-          <p className="mb-2 text-xs text-accent">{fileError}</p>
+          <p className="mb-2 text-xs text-danger">{fileError}</p>
         ) : null}
         <div className="flex items-end gap-2">
           <input

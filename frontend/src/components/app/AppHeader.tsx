@@ -78,7 +78,7 @@ export function AppHeader() {
       {logoutError ? (
         <div
           role="alert"
-          className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/35 dark:bg-red-500/10 dark:text-red-300"
+          className="mx-auto mt-2 flex max-w-5xl flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger-deep"
         >
           <span className="min-w-0 flex-1">{logoutError}</span>
           <button

@@ -533,7 +533,7 @@ export function QuestionEditorWorkspace({
               {questionId ? (
                 <button
                   type="button"
-                  className="min-h-11 rounded-xl border border-red-200 px-4 text-sm font-bold text-red-700 dark:border-red-500/40 dark:text-red-300"
+                  className="min-h-11 rounded-xl border border-danger/40 px-4 text-sm font-bold text-danger"
                   onClick={requestDelete}
                 >
                   حذف

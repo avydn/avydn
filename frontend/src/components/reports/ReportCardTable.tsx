@@ -77,7 +77,7 @@ export function ReportCardTable({ card }: { card: ReportCard }) {
           {card.topics.strong.join("، ") || "—"}
         </p>
         <p className="mt-1 text-xs leading-6">
-          <span className="font-bold text-rose-600">ضعف: </span>
+          <span className="font-bold text-danger">ضعف: </span>
           {card.topics.weak.join("، ") || "—"}
         </p>
       </section>

@@ -446,7 +446,7 @@ export function AppShell({
         {logoutError ? (
           <div
             role="alert"
-            className="flex flex-wrap items-center gap-2 border-b border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-500/35 dark:bg-red-500/10 dark:text-red-300 sm:px-5"
+            className="flex flex-wrap items-center gap-2 border-b border-danger/30 bg-danger-soft px-3 py-2 text-sm text-danger-deep sm:px-5"
           >
             <span className="min-w-0 flex-1">{logoutError}</span>
             <button

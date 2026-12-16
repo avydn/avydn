@@ -81,7 +81,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
         ))}
       </div>
 
-      <p role="note" className="flex items-start gap-2 rounded-xl bg-amber-500/10 p-3 text-xs leading-6 text-amber-800">
+      <p role="note" className="flex items-start gap-2 rounded-xl bg-warning-soft p-3 text-xs leading-6 text-warning-deep">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
         {estimate.disclaimer} تخمین بر اساس {toFaDigits(estimate.sample.attempts)} آزمون و {toFaDigits(estimate.sample.studyDays)} روز مطالعه و {toFaDigits(estimate.cohortSize)} هم\u200cپایه است.
       </p>

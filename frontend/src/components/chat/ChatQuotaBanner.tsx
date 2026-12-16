@@ -31,11 +31,11 @@ export function ChatQuotaBanner({
   if (usage?.status === "expired") {
     return (
       <div
-        className="mx-4 mt-3 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 sm:mx-6"
+        className="mx-4 mt-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 sm:mx-6"
         role="status"
       >
         <div className="flex items-start gap-2 text-sm text-foreground">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
           <div>
             <p className="font-semibold">اشتراک تمام شد</p>
             <p className="mt-1 leading-7 text-muted-fg">
@@ -53,11 +53,11 @@ export function ChatQuotaBanner({
   if (usage?.expiringSoon) {
     return (
       <div
-        className="mx-4 mt-3 rounded-2xl border border-amber-200/80 bg-amber-50 px-4 py-3 sm:mx-6 dark:border-amber-500/30 dark:bg-amber-500/10"
+        className="mx-4 mt-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 sm:mx-6"
         role="status"
       >
         <div className="flex items-start gap-2 text-sm text-foreground">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-800 dark:text-amber-200" aria-hidden />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
           <div>
             <p className="font-semibold">اشتراک به‌زودی تمام می‌شود</p>
             <p className="mt-1 leading-7 text-muted-fg">
@@ -76,11 +76,11 @@ export function ChatQuotaBanner({
     const limit = usage?.limit ?? 10;
     return (
       <div
-        className="mx-4 mt-3 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 sm:mx-6"
+        className="mx-4 mt-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 sm:mx-6"
         role="alert"
       >
         <div className="flex items-start gap-2 text-sm text-foreground">
-          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+          <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
           <div>
             <p className="font-semibold">سهمیه رایگان امروز تمام شد</p>
             <p className="mt-1 leading-7 text-muted-fg">
@@ -99,10 +99,10 @@ export function ChatQuotaBanner({
   if (dailyLimit && !free) {
     return (
       <div
-        className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-foreground sm:mx-6"
+        className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground sm:mx-6"
         role="alert"
       >
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
         <p>
           سهمیه امروز تمام شد ({usage?.limit} سوال). فردا دوباره تلاش کنید.
         </p>
@@ -114,10 +114,10 @@ export function ChatQuotaBanner({
 
   return (
     <div
-      className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-accent/30 bg-accent/10 px-4 py-3 text-sm text-foreground sm:mx-6"
+      className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-foreground sm:mx-6"
       role="alert"
     >
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-accent" aria-hidden />
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-deep" aria-hidden />
       <div className="flex flex-wrap items-center gap-3">
         <p>{error}</p>
         {onRetry ? (

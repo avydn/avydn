@@ -228,7 +228,7 @@ export function BillingWorkspace() {
                 اشتراک فعال تا {endsLabel} · {subscription?.dailyQuestionLimit} سوال در روز
               </p>
             ) : expired && endsLabel ? (
-              <p className="inline-flex rounded-xl border border-accent/30 bg-accent/10 px-3 py-1.5 text-xs font-semibold text-accent">
+              <p className="inline-flex rounded-xl border border-warning/30 bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning-deep">
                 اشتراک در {endsLabel} تمام شد · الان ۱۰ سوال در روز
               </p>
             ) : (
@@ -255,7 +255,7 @@ export function BillingWorkspace() {
       />
 
       {user.emailVerified === false ? (
-        <p className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-3 text-sm leading-7 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+        <p className="mt-3 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-3 text-sm leading-7 text-warning-deep">
           تا تأیید ایمیل، پلن رایگان در دسترس است و خرید اشتراک ممکن نیست.{" "}
           <Link href="/verify-email" className="font-semibold underline">
             تأیید ایمیل
@@ -278,7 +278,7 @@ export function BillingWorkspace() {
       ) : null}
 
       {expiringSoon && endsLabel ? (
-        <p className="mt-3 rounded-xl border border-amber-200/80 bg-amber-50 px-3.5 py-3 text-sm leading-7 text-amber-950 dark:border-amber-500/30 dark:bg-amber-500/10 dark:text-amber-100">
+        <p className="mt-3 rounded-xl border border-warning/30 bg-warning-soft px-3.5 py-3 text-sm leading-7 text-warning-deep">
           اشتراک تا {endsLabel} اعتبار دارد. بعد از آن سهمیه به ۱۰ سوال در روز برمی‌گردد. از همین صفحه تمدید کنید.
         </p>
       ) : null}

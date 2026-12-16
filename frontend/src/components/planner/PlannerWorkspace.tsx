@@ -290,7 +290,7 @@ export function PlannerWorkspace() {
             }
           />
           {overCapacity ? (
-            <p role="alert" className="mb-3 text-xs text-red-600">
+            <p role="alert" className="mb-3 text-xs text-danger">
               مجموع زمان یک روز از ظرفیت تعیینشده تجاوز کرد. لطفاً زمانها را کاهش دهید.
             </p>
           ) : null}
@@ -355,7 +355,7 @@ export function PlannerWorkspace() {
                   <button
                     type="button"
                     onClick={() => requestRemove(plan)}
-                    className="min-h-10 rounded-xl px-3 text-xs font-bold text-red-600"
+                    className="min-h-10 rounded-xl px-3 text-xs font-bold text-danger"
                   >
                     حذف
                   </button>

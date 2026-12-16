@@ -168,7 +168,7 @@ export function StudyTimer({
         ) : null}
       </div>
       {message ? (
-        <p role="alert" className="mt-3 text-xs font-bold text-accent">
+        <p role="alert" className="mt-3 text-xs font-bold text-danger">
           {message}
         </p>
       ) : null}

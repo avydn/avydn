@@ -298,7 +298,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
             aria-label="زمان باقی\u200cمانده"
             className={`rounded-xl border px-4 py-2 font-display text-lg font-bold tabular-nums ${
               remaining <= 300
-                ? "border-amber-500 text-amber-600"
+                ? "border-warning text-warning"
                 : "border-border"
             }`}
             dir="ltr"

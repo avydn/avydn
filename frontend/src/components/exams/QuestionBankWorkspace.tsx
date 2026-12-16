@@ -346,7 +346,7 @@ function Badge({
     tone === "ok"
       ? "border-primary/30 bg-soft text-primary-deep"
       : tone === "warn"
-        ? "border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/10 dark:text-amber-200"
+        ? "border-warning/40 bg-warning-soft text-warning-deep"
         : "border-border bg-soft/50 text-muted-fg";
   return (
     <span className={`rounded-lg border px-2 py-0.5 text-[11px] font-bold ${cls}`}>
