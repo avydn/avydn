@@ -23,6 +23,13 @@ async function bootstrap() {
   const logger = app.get(Logger);
   app.useLogger(logger);
 
+  // Graceful shutdown (#25): on SIGTERM (Docker `stop`) / SIGINT, drain
+  // in-flight requests, run shutdown hooks, then exit 0. `useProcessExit`
+  // is required for the 0: Nest otherwise removes its listeners and
+  // re-kills itself with the signal (exit 143). Pair with the api
+  // services' `stop_grace_period: 15s` in the root composes.
+  app.enableShutdownHooks(['SIGTERM', 'SIGINT'], { useProcessExit: true });
+
   const apiPrefix = configService.getOrThrow<string>('app.apiPrefix');
   const corsOrigin = configService.getOrThrow<string>('app.corsOrigin');
   const port = configService.getOrThrow<number>('app.port');

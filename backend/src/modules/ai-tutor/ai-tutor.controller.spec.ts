@@ -1,6 +1,7 @@
 import {
   CanActivate,
   ExecutionContext,
+  ShutdownSignal,
   UnauthorizedException,
   ValidationPipe,
 } from '@nestjs/common';
@@ -10,6 +11,7 @@ import {
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { AuthGuard, AUTH_USER_KEY, type AuthUser } from '../../common/auth';
+import { ShutdownSignalService } from '../../common/lifecycle/shutdown-signal.service';
 import { GetMyChildrenUseCase } from '../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../profile/application/get-student-snapshot.use-case';
@@ -78,6 +80,7 @@ const PARENT_HEADER = 'Bearer 22222222-2222-2222-2222-222222222222:parent';
 describe('AiTutorController (http)', () => {
   let app: NestFastifyApplication;
   let llm: FakeLlmProvider;
+  let shutdown: ShutdownSignalService;
 
   beforeEach(async () => {
     const profiles = new InMemoryProfileRepository();
@@ -99,6 +102,7 @@ describe('AiTutorController (http)', () => {
 
     llm = new FakeLlmProvider();
     llm.replies = ['یک قدم کوچک بردار: مجهول چیست؟'];
+    shutdown = new ShutdownSignalService();
 
     const moduleRef = await Test.createTestingModule({
       controllers: [AiTutorController],
@@ -122,6 +126,7 @@ describe('AiTutorController (http)', () => {
         UpdateStudyTargetUseCase,
         ProfileFacade,
         { provide: BillingFacade, useValue: new FakeBillingFacade() },
+        { provide: ShutdownSignalService, useValue: shutdown },
         ListConversationsUseCase,
         GetConversationUseCase,
         GetDailyUsageUseCase,
@@ -318,6 +323,51 @@ describe('AiTutorController (http)', () => {
     expect(streamed.payload).toContain('event: token');
     expect(streamed.payload).toContain('event: done');
     expect(streamed.payload).toContain('اول دو طرف');
+  });
+
+  // #25: the process shutdown signal aborts an in-flight SSE stream the
+  // same way a client disconnect does — partial tokens persist, no error
+  // event is written to the closing reply.
+  it('aborts an in-flight stream on shutdown and keeps the partial reply', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { subject: 'math' },
+    });
+    const conversation = JSON.parse(created.payload) as { id: string };
+
+    llm.chunks = ['سلام ', 'دانش‌آموز'];
+    llm.afterFirstChunk = () => {
+      shutdown.beforeApplicationShutdown(ShutdownSignal.SIGTERM);
+    };
+
+    const streamed = await app.inject({
+      method: 'POST',
+      url: `/conversations/${conversation.id}/messages`,
+      headers: {
+        authorization: STUDENT_HEADER,
+        accept: 'text/event-stream',
+      },
+      payload: { content: 'ادامه بده' },
+    });
+    expect(streamed.statusCode).toBe(200);
+    expect(streamed.payload).toContain('سلام ');
+    expect(streamed.payload).not.toContain('دانش‌آموز');
+    expect(streamed.payload).not.toContain('event: error');
+    expect(streamed.payload).toContain('event: done');
+
+    const loaded = await app.inject({
+      method: 'GET',
+      url: `/conversations/${conversation.id}`,
+      headers: { authorization: STUDENT_HEADER },
+    });
+    const messages = (
+      JSON.parse(loaded.payload) as {
+        messages: Array<{ content: string }>;
+      }
+    ).messages;
+    expect(messages.at(-1)?.content).toBe('سلام ');
   });
 
   it('exposes async OCR status for the owner only', async () => {

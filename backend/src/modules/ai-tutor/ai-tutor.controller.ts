@@ -27,6 +27,7 @@ import {
 } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import { CHAT_RATE_LIMIT } from '../../common/http/rate-limit';
+import { ShutdownSignalService } from '../../common/lifecycle/shutdown-signal.service';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { AuthGuard, CurrentUser, type AuthUser } from '../../common/auth';
 import { AiTutorFacade } from './application/ai-tutor.facade';
@@ -56,7 +57,10 @@ import type {
 @UseFilters(AiTutorExceptionFilter)
 @Controller('conversations')
 export class AiTutorController {
-  constructor(private readonly tutor: AiTutorFacade) {}
+  constructor(
+    private readonly tutor: AiTutorFacade,
+    private readonly shutdown: ShutdownSignalService,
+  ) {}
 
   @Get()
   @ApiOperation({ summary: 'List the current student conversations' })
@@ -209,6 +213,11 @@ export class AiTutorController {
     request.raw.on('close', () => {
       if (!finished) abort.abort();
     });
+    // Graceful shutdown (#25): also abort when the process drains, so the
+    // stream ends cleanly (finally below) instead of being cut by SIGKILL
+    // when `stop_grace_period` expires. The use-case persists partial
+    // tokens already emitted, same as on client disconnect.
+    const signal = AbortSignal.any([abort.signal, this.shutdown.signal]);
 
     const write = (event: string, data: unknown) => {
       reply.raw.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
@@ -220,7 +229,7 @@ export class AiTutorController {
         id,
         { content: body.content, attachmentIds: body.attachmentIds },
         {
-          signal: abort.signal,
+          signal,
           emit: (event) => {
             if (event.event === 'done') {
               write('done', serializeConversation(event.data));
@@ -231,7 +240,7 @@ export class AiTutorController {
         },
       );
     } catch (error) {
-      if (!abort.signal.aborted) {
+      if (!signal.aborted) {
         if (error instanceof AiTutorDomainError) {
           write('error', { code: error.code, message: error.message });
         } else {

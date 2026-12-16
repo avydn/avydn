@@ -14,6 +14,7 @@ import {
 import { ThrottlerBehindProxyGuard } from './common/http/throttler-behind-proxy.guard';
 import { ThrottlerExceptionFilter } from './common/http/throttler-exception.filter';
 import { AccessDeniedExceptionFilter } from './common/http/access-denied.filter';
+import { ShutdownModule } from './common/lifecycle/shutdown.module';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
 import { IdentityModule } from './modules/identity/identity.module';
@@ -61,6 +62,7 @@ import { MessagingModule } from './modules/messaging/messaging.module';
         },
       ],
     }),
+    ShutdownModule,
     PrismaModule,
     HealthModule,
     MailModule,

@@ -41,6 +41,29 @@ describe('RedisInviteAttemptStore', () => {
     expect(args[5]).toBe(String(INVITE_ATTEMPT_WINDOW_MS / 1000));
   });
 
+  it('quits Redis on application shutdown, not module destroy (#25)', async () => {
+    const redis = fakeRedis();
+    const store = new RedisInviteAttemptStore(redis as unknown as Redis);
+
+    await store.onApplicationShutdown();
+
+    expect(redis.quit).toHaveBeenCalledTimes(1);
+    expect(redis.disconnect).not.toHaveBeenCalled();
+    expect(
+      (store as { onModuleDestroy?: unknown }).onModuleDestroy,
+    ).toBeUndefined();
+  });
+
+  it('disconnects when quit fails during shutdown', async () => {
+    const redis = fakeRedis();
+    redis.quit.mockRejectedValue(new Error('connection closing'));
+    const store = new RedisInviteAttemptStore(redis as unknown as Redis);
+
+    await store.onApplicationShutdown();
+
+    expect(redis.disconnect).toHaveBeenCalledTimes(1);
+  });
+
   it('reset deletes counter and lock keys', async () => {
     const redis = fakeRedis();
     const store = new RedisInviteAttemptStore(redis as unknown as Redis);
