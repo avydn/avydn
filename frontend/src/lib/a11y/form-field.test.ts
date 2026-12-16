@@ -44,20 +44,22 @@ describe("deriveFieldAria (Field wiring, #40)", () => {
     });
   });
 
-  it("points at the error only while the hint is hidden by the error", () => {
-    const aria = deriveFieldAria("f1", { hint: "اختیاری", error: "الزامی است." });
+  it("drops the hint id when an error replaces the hint", () => {
+    const aria = deriveFieldAria("f1", {
+      hint: "اختیاری",
+      error: "الزامی است.",
+      describedBy: "external-help f1-hint",
+    });
     expect(aria.hintId).toBe("f1-hint");
-    expect(aria.controlProps["aria-describedby"]).toBe("f1-error");
+    expect(aria.controlProps["aria-describedby"]).toBe("external-help f1-error");
   });
 
   it("keeps a pre-existing aria-describedby and appends the message id", () => {
     const aria = deriveFieldAria("f1", {
       error: "خطا",
-      describedBy: "external-help f1-hint",
+      describedBy: "external-help",
     });
-    expect(aria.controlProps["aria-describedby"]).toBe(
-      "external-help f1-hint f1-error",
-    );
+    expect(aria.controlProps["aria-describedby"]).toBe("external-help f1-error");
   });
 
   it("does not mark a control invalid when there is no error", () => {

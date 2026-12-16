@@ -299,8 +299,7 @@ select.field-control {
   cursor: not-allowed;
 }
 
-.field-control[aria-invalid="true"],
-.field-control.is-invalid {
+.field-control[aria-invalid="true"] {
   border-color: #f87171;
 }
 

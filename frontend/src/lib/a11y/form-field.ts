@@ -55,7 +55,16 @@ export function deriveFieldAria(
   }
 
   const messageId = error ? errorId : hintId;
-  const merged = mergeDescribedBy(describedBy, messageId);
+  // An error replaces the hint (the hint span is not rendered while the error
+  // shows), so never keep describing the control by the hint id then.
+  const existing =
+    error && hintId
+      ? describedBy
+          ?.split(/\s+/)
+          .filter((describedId) => describedId && describedId !== hintId)
+          .join(" ")
+      : describedBy;
+  const merged = mergeDescribedBy(existing, messageId);
   if (merged) {
     controlProps["aria-describedby"] = merged;
   }
