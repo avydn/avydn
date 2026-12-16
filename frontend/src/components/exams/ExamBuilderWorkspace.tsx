@@ -102,7 +102,7 @@ export function ExamBuilderWorkspace() {
           setError(
             err instanceof ExamError
               ? err.message
-              : "بارگذاری بانک سوال ناموفق بود.",
+              : "بارگذاری بانک سوال ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -164,7 +164,7 @@ export function ExamBuilderWorkspace() {
             });
       router.replace(`/exams/${exam.id}`);
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "ساخت آزمون ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "ساخت آزمون ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setSubmitting(false);
     }

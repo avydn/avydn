@@ -41,7 +41,7 @@ export function ResetPasswordForm() {
       setSuccess("رمز عوض شد. حالا می‌توانید وارد شوید.");
       window.setTimeout(() => router.replace("/login"), 1200);
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "تغییر رمز ناموفق بود.");
+      setError(err instanceof AuthError ? err.message : "تغییر رمز ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setLoading(false);
     }

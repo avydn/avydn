@@ -108,7 +108,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   },
 
   logout: async () => {
+    // #42: only drop the local session after the server revoked it, so a
+    // failed logout can be reported (and retried) instead of silently
+    // leaving the user on a page with an unexplained invalid session.
     await logoutApi();
+    clearSession();
     setSessionState(set, null);
   },
 

@@ -27,7 +27,7 @@ export function VerifyEmailForm() {
         setSuccess("ایمیل تأیید شد. از حالا می‌توانید اشتراک بخرید.");
       } catch (err) {
         if (!cancelled) {
-          setError(err instanceof AuthError ? err.message : "تأیید ایمیل ناموفق بود.");
+          setError(err instanceof AuthError ? err.message : "تأیید ایمیل ناموفق بود. دوباره تلاش کنید.");
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -50,7 +50,7 @@ export function VerifyEmailForm() {
       await resendVerification();
       setSuccess("اگر حساب تأیید نشده باشد، لینک جدید ارسال شد.");
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "ارسال مجدد ناموفق بود.");
+      setError(err instanceof AuthError ? err.message : "ارسال مجدد ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setResendBusy(false);
     }

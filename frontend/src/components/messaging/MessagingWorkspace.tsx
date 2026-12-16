@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/messaging";
 import { MessagingError, type DirectMessage, type ThreadSummary } from "@/lib/messaging/types";
 import { DashboardPage, DashboardSkeleton } from "@/components/dashboard/ui";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { MessagePane } from "./MessagePane";
 import { ThreadList } from "./ThreadList";
 
@@ -46,7 +47,7 @@ export function MessagingWorkspace() {
         if (!cancelled && next.length > 0) setActiveId((current) => current ?? next[0].id);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری پیامها ناموفق بود."));
+        if (!cancelled) setError(messageOf(err, "بارگذاری پیامها ناموفق بود. دوباره تلاش کنید."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -64,7 +65,7 @@ export function MessagingWorkspace() {
         current.map((thread) => (thread.id === threadId ? { ...thread, unreadCount: 0 } : thread)),
       );
     } catch (err) {
-      setError(messageOf(err, "بارگذاری پیامها ناموفق بود."));
+      setError(messageOf(err, "بارگذاری پیامها ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setMessagesLoading(false);
     }
@@ -116,7 +117,7 @@ export function MessagingWorkspace() {
         await refreshThreads();
         return;
       } catch (err) {
-        setError(messageOf(err, "باز کردن گفتگو ناموفق بود."));
+        setError(messageOf(err, "باز کردن گفتگو ناموفق بود. دوباره تلاش کنید."));
         return;
       }
     }
@@ -133,11 +134,22 @@ export function MessagingWorkspace() {
       await refreshThreads();
     } catch (err) {
       setMessages((current) => current.filter((item) => item.id !== optimistic.id));
-      setError(messageOf(err, "ارسال پیام ناموفق بود."));
+      setError(messageOf(err, "ارسال پیام ناموفق بود. دوباره تلاش کنید."));
     }
   }
 
   const active = threads.find((thread) => thread.id === activeId) ?? null;
+
+  function retryLoad() {
+    setError(null);
+    setLoading(true);
+    void refreshThreads()
+      .then((next) => {
+        if (next.length > 0) setActiveId((current) => current ?? next[0].id);
+      })
+      .catch((err: unknown) => setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود.")))
+      .finally(() => setLoading(false));
+  }
 
   if (loading) {
     return <DashboardSkeleton label="در حال بارگذاری پیامها" />;
@@ -146,9 +158,7 @@ export function MessagingWorkspace() {
   return (
     <DashboardPage className="!py-0 lg:!py-6">
       {error ? (
-        <p role="alert" className="mb-3 text-sm text-red-600">
-          {error}
-        </p>
+        <ErrorState message={error} onRetry={retryLoad} className="mb-3" />
       ) : null}
       <div className="grid h-[calc(100dvh-8rem)] min-h-0 overflow-hidden rounded-2xl border border-border/70 bg-surface/80 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className={`${mobilePane ? "hidden" : "flex"} min-h-0 flex-col border-e border-border/70`}>

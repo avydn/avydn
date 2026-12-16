@@ -66,7 +66,7 @@ export function TodayTasksCard({
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof TaskError ? err.message : "بارگذاری تسکها ناموفق بود.",
+            err instanceof TaskError ? err.message : "بارگذاری تسکها ناموفق بود. دوباره تلاش کنید.",
           );
         }
       }
@@ -86,7 +86,7 @@ export function TodayTasksCard({
         current.map((item) => (item.id === next.id ? next : item)),
       );
     } catch {
-      setError("تغییر وضعیت تسک ناموفق بود.");
+      setError("تغییر وضعیت تسک ناموفق بود. دوباره تلاش کنید.");
     }
   }
 

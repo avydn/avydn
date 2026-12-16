@@ -94,7 +94,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "شروع آزمون ناموفق بود.",
+            err instanceof ExamError ? err.message : "شروع آزمون ناموفق بود. دوباره تلاش کنید.",
           );
         }
       }
@@ -132,7 +132,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
     } catch (err) {
       setSaveState("error");
       setError(
-        err instanceof ExamError ? err.message : "ذخیره پاسخ\u200cها ناموفق بود.",
+        err instanceof ExamError ? err.message : "ذخیره پاسخ\u200cها ناموفق بود. دوباره تلاش کنید.",
       );
     }
   }, [attempt, answers]);
@@ -172,7 +172,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       router.replace(`/exams/attempts/${attempt.id}/result`);
     } catch (err) {
       setError(
-        err instanceof ExamError ? err.message : "ارسال آزمون ناموفق بود.",
+        err instanceof ExamError ? err.message : "ارسال آزمون ناموفق بود. دوباره تلاش کنید.",
       );
       setSubmitting(false);
       setConfirmSubmitOpen(false);

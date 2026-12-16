@@ -10,7 +10,7 @@ import {
   MinusCircle,
 } from "lucide-react";
 import { getExamAttemptResult } from "@/lib/api/exams";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
   DashboardPanel,
@@ -34,6 +34,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
   const [result, setResult] = useState<ExamResultView | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
@@ -46,7 +47,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری نتیجه ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری نتیجه ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -56,7 +57,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [attemptId]);
+  }, [attemptId, reloadKey]);
 
   const weakTopics = result
     ? result.topicBreakdown
@@ -85,7 +86,15 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
         }
       />
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <DashboardPanel className="mt-4">

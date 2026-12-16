@@ -27,6 +27,7 @@ import {
   PanelHeader,
 } from "@/components/dashboard/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { ErrorState } from "@/components/ui/ErrorState";
 
 const STATUS_LABEL: Record<KnowledgeStatus, string> = {
   pending: "در انتظار",
@@ -79,7 +80,7 @@ export function KnowledgeAdminWorkspace() {
     void Promise.resolve()
       .then(() => reload())
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری دانشنامه ناموفق بود."));
+        if (!cancelled) setError(messageOf(err, "بارگذاری دانشنامه ناموفق بود. دوباره تلاش کنید."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -151,7 +152,7 @@ export function KnowledgeAdminWorkspace() {
       if (fileInput.current) fileInput.current.value = "";
       await reload(true);
     } catch (err) {
-      setFormError(messageOf(err, "ثبت سند ناموفق بود."));
+      setFormError(messageOf(err, "ثبت سند ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setBusy(false);
     }
@@ -163,7 +164,7 @@ export function KnowledgeAdminWorkspace() {
       setNotice("بازسازی سند آغاز شد.");
       await reload(true);
     } catch (err) {
-      setError(messageOf(err, "بازسازی سند ناموفق بود."));
+      setError(messageOf(err, "بازسازی سند ناموفق بود. دوباره تلاش کنید."));
     }
   }
 
@@ -181,7 +182,7 @@ export function KnowledgeAdminWorkspace() {
       setNotice("سند حذف شد.");
       await reload(true);
     } catch (err) {
-      setError(messageOf(err, "حذف سند ناموفق بود."));
+      setError(messageOf(err, "حذف سند ناموفق بود. دوباره تلاش کنید."));
       setPendingDeleteDocument(null);
     } finally {
       setDeletingDocument(false);
@@ -200,8 +201,15 @@ export function KnowledgeAdminWorkspace() {
         }),
       );
     } catch (err) {
-      setFormError(messageOf(err, "جستجو ناموفق بود."));
+      setFormError(messageOf(err, "جستجو ناموفق بود. دوباره تلاش کنید."));
     }
+  }
+
+  function retryLoad() {
+    setError(null);
+    void reload()
+      .catch((err: unknown) => setError(messageOf(err, "بارگذاری دانشنامه ناموفق بود.")))
+      .finally(() => setLoading(false));
   }
 
   if (user && user.role !== "platform_admin") {
@@ -225,9 +233,7 @@ export function KnowledgeAdminWorkspace() {
       />
 
       {error ? (
-        <p role="alert" className="mt-4 text-sm text-red-600">
-          {error}
-        </p>
+        <ErrorState message={error} onRetry={retryLoad} className="mt-4" />
       ) : null}
       {notice ? (
         <p role="status" className="mt-4 text-sm text-primary-deep">

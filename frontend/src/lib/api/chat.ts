@@ -63,7 +63,7 @@ export async function listConversations(): Promise<ConversationSummary[]> {
     const { data } = await api.get<ConversationSummary[]>("/conversations");
     return data;
   } catch (error) {
-    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود.");
+    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -80,7 +80,7 @@ export async function listConversationsPage(query: {
     });
     return data;
   } catch (error) {
-    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود.");
+    throw toChatError(error, "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -96,7 +96,7 @@ export async function updateConversation(
     );
     return data;
   } catch (error) {
-    throw toChatError(error, "ویرایش گفتگو ناموفق بود.");
+    throw toChatError(error, "ویرایش گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -114,7 +114,7 @@ export async function exportConversation(conversationId: string): Promise<void> 
     link.click();
     URL.revokeObjectURL(url);
   } catch (error) {
-    throw toChatError(error, "دریافت گفتگو ناموفق بود.");
+    throw toChatError(error, "دریافت گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -146,7 +146,7 @@ export async function getDailyUsage(): Promise<DailyUsage> {
       expiringSoon: data.expiringSoon ?? false,
     };
   } catch (error) {
-    throw toChatError(error, "دریافت سهمیه روزانه ناموفق بود.");
+    throw toChatError(error, "دریافت سهمیه روزانه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -165,7 +165,7 @@ export async function createConversation(
     );
     return data;
   } catch (error) {
-    throw toChatError(error, "شروع گفتگو ناموفق بود.");
+    throw toChatError(error, "شروع گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -184,7 +184,7 @@ export async function uploadAttachment(
     );
     return data;
   } catch (error) {
-    throw toChatError(error, "آپلود عکس ناموفق بود.");
+    throw toChatError(error, "آپلود عکس ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -257,7 +257,7 @@ export async function sendMessageStream(
 
   if (!response.ok || !response.body) {
     let code: ChatErrorCode = "VALIDATION";
-    let message = "ارسال پیام ناموفق بود.";
+    let message = "ارسال پیام ناموفق بود. دوباره تلاش کنید.";
     try {
       const payload = (await response.json()) as {
         code?: string;
@@ -309,7 +309,7 @@ export async function sendMessageStream(
       const code = String(payload.code ?? "LLM_UNAVAILABLE");
       streamError = new ChatError(
         isChatErrorCode(code) ? code : "LLM_UNAVAILABLE",
-        String(payload.message ?? "ارسال پیام ناموفق بود."),
+        String(payload.message ?? "ارسال پیام ناموفق بود. دوباره تلاش کنید."),
       );
     }
   };
@@ -338,6 +338,6 @@ export async function deleteConversation(
   try {
     await api.delete(`/conversations/${conversationId}`);
   } catch (error) {
-    throw toChatError(error, "حذف گفتگو ناموفق بود.");
+    throw toChatError(error, "حذف گفتگو ناموفق بود. دوباره تلاش کنید.");
   }
 }

@@ -96,7 +96,7 @@ export function ParentHome() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof DashboardError ? err.message : "بارگذاری داشبورد اولیاء ناموفق بود.",
+            err instanceof DashboardError ? err.message : "بارگذاری داشبورد اولیاء ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -356,7 +356,7 @@ export function ParentHome() {
                       await downloadWeeklyReportPdf(data.child.id);
                     } catch (err) {
                       setDownloadError(
-                        err instanceof DashboardError ? err.message : "دانلود گزارش ناموفق بود.",
+                        err instanceof DashboardError ? err.message : "دانلود گزارش ناموفق بود. دوباره تلاش کنید.",
                       );
                     } finally {
                       setDownloading(false);

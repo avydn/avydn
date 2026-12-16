@@ -11,7 +11,7 @@ import {
   listExams,
 } from "@/lib/api/exams";
 import { getSubjectLabel } from "@/lib/curriculum";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
   DashboardPanel,
@@ -46,6 +46,7 @@ export function ExamAnalyticsWorkspace() {
   const [childId, setChildId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!user) return;
@@ -70,7 +71,7 @@ export function ExamAnalyticsWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری فهرست ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری فهرست ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -80,7 +81,7 @@ export function ExamAnalyticsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, isStaff]);
+  }, [user, isStaff, reloadKey]);
 
   useEffect(() => {
     if (!user || loading) return;
@@ -115,7 +116,7 @@ export function ExamAnalyticsWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری تحلیل ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری تحلیل ناموفق بود. دوباره تلاش کنید.",
           );
         }
       }
@@ -189,7 +190,16 @@ export function ExamAnalyticsWorkspace() {
         </DashboardPanel>
       ) : null}
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setLoading(true);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <DashboardPanel className="mt-4">

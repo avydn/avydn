@@ -14,7 +14,7 @@ import {
 } from "@/lib/api/exams";
 import { getSubjectLabel } from "@/lib/curriculum";
 import type { User } from "@/lib/auth/types";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import {
   DashboardPage,
@@ -48,6 +48,7 @@ export function ExamsWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [pendingDeleteExam, setPendingDeleteExam] = useState<Exam | null>(null);
   const [deletingExam, setDeletingExam] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   const isParent = user?.role === "parent";
   const isStaff = canManageQuestionBank(user?.role);
@@ -69,7 +70,7 @@ export function ExamsWorkspace() {
       .catch((err) => {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری فرزندان ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.",
           );
         }
       })
@@ -79,7 +80,7 @@ export function ExamsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user]);
+  }, [user, reloadKey]);
 
   useEffect(() => {
     if (!user) return;
@@ -101,7 +102,7 @@ export function ExamsWorkspace() {
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری آزمون‌ها ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری آزمون‌ها ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -111,7 +112,7 @@ export function ExamsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [user, isParent, studentId]);
+  }, [user, isParent, studentId, reloadKey]);
 
   useEffect(() => {
     if (!user || tab !== "analytics" || isStaff) return;
@@ -123,7 +124,7 @@ export function ExamsWorkspace() {
       .catch((err) => {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری تحلیل ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری تحلیل ناموفق بود. دوباره تلاش کنید.",
           );
         }
       });
@@ -147,7 +148,7 @@ export function ExamsWorkspace() {
       setQuota(nextQuota);
       setPendingDeleteExam(null);
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "حذف آزمون ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "حذف آزمون ناموفق بود. دوباره تلاش کنید.");
       setPendingDeleteExam(null);
     } finally {
       setDeletingExam(false);
@@ -234,7 +235,15 @@ export function ExamsWorkspace() {
         </DashboardPanel>
       ) : null}
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       {tab === "mine" ? (
         <div className="mt-4 grid gap-3">

@@ -6,7 +6,7 @@ import { Download, Play } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { downloadExamPdf, getExam } from "@/lib/api/exams";
 import { getSubjectLabel } from "@/lib/curriculum";
-import { FormError } from "@/components/auth/FormFields";
+import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
   DashboardPanel,
@@ -27,6 +27,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
   const [exam, setExam] = useState<Exam | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
+  const [reloadKey, setReloadKey] = useState(0);
   const [downloading, setDownloading] = useState(false);
   const isStaff = canManageQuestionBank(user?.role);
   const canTake =
@@ -40,13 +41,14 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
     let cancelled = false;
     (async () => {
       setLoading(true);
+      setError(null);
       try {
         const next = await getExam(examId);
         if (!cancelled) setExam(next);
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof ExamError ? err.message : "بارگذاری آزمون ناموفق بود.",
+            err instanceof ExamError ? err.message : "بارگذاری آزمون ناموفق بود. دوباره تلاش کنید.",
           );
         }
       } finally {
@@ -56,7 +58,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
     return () => {
       cancelled = true;
     };
-  }, [examId]);
+  }, [examId, reloadKey]);
 
   async function handleDownload() {
     setDownloading(true);
@@ -70,7 +72,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
       anchor.click();
       URL.revokeObjectURL(url);
     } catch (err) {
-      setError(err instanceof ExamError ? err.message : "دانلود PDF ناموفق بود.");
+      setError(err instanceof ExamError ? err.message : "دانلود PDF ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setDownloading(false);
     }
@@ -118,7 +120,15 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         }
       />
 
-      <FormError message={error} />
+      {error ? (
+        <ErrorState
+          message={error}
+          onRetry={() => {
+            setError(null);
+            setReloadKey((key) => key + 1);
+          }}
+        />
+      ) : null}
 
       {loading ? (
         <DashboardPanel className="mt-4">

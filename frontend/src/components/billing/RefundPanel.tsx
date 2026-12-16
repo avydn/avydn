@@ -60,7 +60,7 @@ export function RefundPanel({ receipt }: { receipt: PaymentReceipt | null }) {
       setError(
         err instanceof BillingError
           ? err.message
-          : "ثبت درخواست استرداد ناموفق بود.",
+          : "ثبت درخواست استرداد ناموفق بود. دوباره تلاش کنید.",
       );
     } finally {
       setBusy(false);

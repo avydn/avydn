@@ -39,7 +39,7 @@ export function StudyStats({
       await onTargetChange?.(minutes);
       setEditing(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "ذخیره هدف ناموفق بود.");
+      setError(err instanceof Error ? err.message : "ذخیره هدف ناموفق بود. دوباره تلاش کنید.");
     }
   }
 

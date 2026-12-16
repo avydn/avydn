@@ -48,7 +48,7 @@ export async function getParentDashboard(
     );
     return data;
   } catch (error) {
-    throw toDashboardError(error, "بارگذاری داشبورد اولیاء ناموفق بود.");
+    throw toDashboardError(error, "بارگذاری داشبورد اولیاء ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -76,12 +76,12 @@ export async function downloadWeeklyReportPdf(studentId: string): Promise<void> 
         };
         throw new DashboardError(
           isDashboardErrorCode(payload.code) ? payload.code : "UNAUTHORIZED",
-          payload.message ?? "دانلود گزارش ناموفق بود.",
+          payload.message ?? "دانلود گزارش ناموفق بود. دوباره تلاش کنید.",
         );
       } catch (parsed) {
         if (parsed instanceof DashboardError) throw parsed;
       }
     }
-    throw toDashboardError(error, "دانلود گزارش ناموفق بود.");
+    throw toDashboardError(error, "دانلود گزارش ناموفق بود. دوباره تلاش کنید.");
   }
 }

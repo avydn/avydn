@@ -37,7 +37,7 @@ export async function listKnowledgeDocuments(
     });
     return data;
   } catch (error) {
-    throw toKnowledgeError(error, "بارگذاری دانشنامه ناموفق بود.");
+    throw toKnowledgeError(error, "بارگذاری دانشنامه ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -66,7 +66,7 @@ export async function createTextDocument(
     );
     return data;
   } catch (error) {
-    throw toKnowledgeError(error, "ذخیره متن ناموفق بود.");
+    throw toKnowledgeError(error, "ذخیره متن ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -89,7 +89,7 @@ export async function uploadKnowledgeFile(
     );
     return data;
   } catch (error) {
-    throw toKnowledgeError(error, "آپلود سند ناموفق بود.");
+    throw toKnowledgeError(error, "آپلود سند ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -103,7 +103,7 @@ export async function reindexKnowledgeDocument(
     );
     return data;
   } catch (error) {
-    throw toKnowledgeError(error, "بازسازی سند ناموفق بود.");
+    throw toKnowledgeError(error, "بازسازی سند ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -112,7 +112,7 @@ export async function deleteKnowledgeDocument(id: string): Promise<void> {
   try {
     await api.delete(`/knowledge/documents/${id}`);
   } catch (error) {
-    throw toKnowledgeError(error, "حذف سند ناموفق بود.");
+    throw toKnowledgeError(error, "حذف سند ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -129,6 +129,6 @@ export async function searchKnowledge(input: {
     );
     return data;
   } catch (error) {
-    throw toKnowledgeError(error, "جستجو ناموفق بود.");
+    throw toKnowledgeError(error, "جستجو ناموفق بود. دوباره تلاش کنید.");
   }
 }

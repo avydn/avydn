@@ -37,7 +37,7 @@ export function ForgotPasswordForm() {
         "اگر حسابی با این ایمیل وجود داشته باشد، لینک بازیابی ارسال می‌شود.",
       );
     } catch (err) {
-      setError(err instanceof AuthError ? err.message : "درخواست ناموفق بود.");
+      setError(err instanceof AuthError ? err.message : "درخواست ناموفق بود. دوباره تلاش کنید.");
     } finally {
       setLoading(false);
     }

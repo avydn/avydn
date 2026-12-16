@@ -42,7 +42,7 @@ export async function listPlans(): Promise<BillingPlan[]> {
     const { data } = await api.get<BillingPlan[]>("/billing/plans");
     return data;
   } catch (error) {
-    throw toBillingError(error, "بارگذاری پلن‌ها ناموفق بود.");
+    throw toBillingError(error, "بارگذاری پلن‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -56,7 +56,7 @@ export async function getSubscription(
     });
     return data;
   } catch (error) {
-    throw toBillingError(error, "دریافت وضعیت اشتراک ناموفق بود.");
+    throw toBillingError(error, "دریافت وضعیت اشتراک ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -74,7 +74,7 @@ export async function startCheckout(input: {
     });
     return data;
   } catch (error) {
-    throw toBillingError(error, "شروع پرداخت ناموفق بود.");
+    throw toBillingError(error, "شروع پرداخت ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -89,7 +89,7 @@ export async function getReceipt(
     );
     return data.receipt;
   } catch (error) {
-    throw toBillingError(error, "دریافت رسید پرداخت ناموفق بود.");
+    throw toBillingError(error, "دریافت رسید پرداخت ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -109,7 +109,7 @@ export async function requestRefund(input: {
     });
     return data;
   } catch (error) {
-    throw toBillingError(error, "ثبت درخواست استرداد ناموفق بود.");
+    throw toBillingError(error, "ثبت درخواست استرداد ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -119,7 +119,7 @@ export async function listMyRefunds(): Promise<RefundRequest[]> {
     const { data } = await api.get<RefundRequest[]>("/billing/refunds");
     return data;
   } catch (error) {
-    throw toBillingError(error, "دریافت درخواست‌های استرداد ناموفق بود.");
+    throw toBillingError(error, "دریافت درخواست‌های استرداد ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -129,7 +129,7 @@ export async function listAdminRefunds(): Promise<RefundRequest[]> {
     const { data } = await api.get<RefundRequest[]>("/billing/admin/refunds");
     return data;
   } catch (error) {
-    throw toBillingError(error, "دریافت درخواست‌های استرداد ناموفق بود.");
+    throw toBillingError(error, "دریافت درخواست‌های استرداد ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -144,7 +144,7 @@ export async function approveRefund(
     );
     return data;
   } catch (error) {
-    throw toBillingError(error, "تأیید استرداد ناموفق بود.");
+    throw toBillingError(error, "تأیید استرداد ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -160,7 +160,7 @@ export async function rejectRefund(
     );
     return data;
   } catch (error) {
-    throw toBillingError(error, "رد درخواست استرداد ناموفق بود.");
+    throw toBillingError(error, "رد درخواست استرداد ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -176,6 +176,6 @@ export async function completeSandbox(input: {
     );
     return data;
   } catch (error) {
-    throw toBillingError(error, "تکمیل پرداخت آزمایشی ناموفق بود.");
+    throw toBillingError(error, "تکمیل پرداخت آزمایشی ناموفق بود. دوباره تلاش کنید.");
   }
 }
