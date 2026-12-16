@@ -44,7 +44,7 @@ Unit specs: co-located `*.spec.ts` under `backend/src` (rootDir `src`) across al
 
 ## Gateway — `nginx/default.conf`
 
-Single public listener: `/health`, `/ready`, `/docs*`, `/api/` (prefix preserved) → `api:3001`; `/novis/` → RustFS path-style; `/` → `web:3000`. SSE needs buffering off + long timeouts.
+Single public listener: `/health`, `/ready`, `/docs*`, `/api/` (prefix preserved) → `api:3001`; `/novis/` → RustFS path-style; `/` → `web:3000`. SSE needs buffering off + long timeouts. Baseline security headers (`X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy`, `Permissions-Policy`, HSTS — all `always`, plus `server_tokens off`, #24) are set at server level in `nginx/default.conf`; a location-level `add_header` would override (not merge with) them, so locations must not add headers without repeating these.
 
 ## Sources of truth (do not duplicate)
 
