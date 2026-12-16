@@ -266,9 +266,12 @@ describe('Profile use cases', () => {
       expect(children).toHaveLength(1);
       expect(children[0]?.id).toBe(student.id);
       expect(children[0]?.linkId).toBeTruthy();
-      expect(children[0]?.inviteCode).toBe('NOVIS-9A2K');
-      // Pending: no child-data access until the student approves (#23).
+      // Pending: no child-data access until the student approves (#23), and
+      // the pending summary withholds email + inviteCode (review fix).
       expect(children[0]?.verifiedAt).toBeNull();
+      expect(children[0]?.email).toBeNull();
+      expect(children[0]?.inviteCode).toBeNull();
+      expect(children[0]?.fullName).toBe(student.fullName);
       await expect(
         requireLinkedChild.execute(
           { ...parentAuth, status: 'active' },
@@ -422,6 +425,9 @@ describe('Profile use cases', () => {
 
       const approved = await approveParentLink.execute(studentAuth, linkId);
       expect(approved.verifiedAt).not.toBeNull();
+      // Verified summaries keep the full fields (review fix parity).
+      expect(approved.email).toBe(student.email);
+      expect(approved.inviteCode).toBe('NOVIS-9A2K4B8C');
 
       await expect(
         requireLinkedChild.execute(parentAuth, student.id),

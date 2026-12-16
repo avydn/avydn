@@ -57,9 +57,11 @@ class TestAuthGuard implements CanActivate {
 describe('ProfileController (http)', () => {
   let app: NestFastifyApplication;
   let repo: InMemoryProfileRepository;
+  let inviteStore: InMemoryInviteAttemptStore;
 
   beforeEach(async () => {
     repo = new InMemoryProfileRepository();
+    inviteStore = new InMemoryInviteAttemptStore();
     repo.seed(makeStudentUser());
     repo.seed(
       makeStudentUser({
@@ -103,7 +105,7 @@ describe('ProfileController (http)', () => {
         { provide: PROFILE_REPOSITORY, useValue: repo },
         {
           provide: INVITE_ATTEMPT_STORE,
-          useValue: new InMemoryInviteAttemptStore(),
+          useValue: inviteStore,
         },
         GetMyProfileUseCase,
         UpdateMyProfileUseCase,
@@ -213,14 +215,19 @@ describe('ProfileController (http)', () => {
 
     expect(children.statusCode).toBe(200);
     const list = JSON.parse(children.payload) as Array<{
-      inviteCode: string;
+      inviteCode: string | null;
+      email: string | null;
+      fullName: string | null;
       linkId: string;
       verifiedAt: string | null;
     }>;
     expect(list).toHaveLength(1);
-    expect(list[0]?.inviteCode).toBe('NOVIS-9A2K');
-    // #23: the new link is pending until the student approves it.
+    // #23: the new link is pending until the student approves it, and the
+    // pending summary must not disclose the child's email or invite code.
     expect(list[0]?.verifiedAt).toBeNull();
+    expect(list[0]?.email).toBeNull();
+    expect(list[0]?.inviteCode).toBeNull();
+    expect(list[0]?.fullName).toBe('آوا محمدی');
     expect(list[0]?.linkId).toBeTruthy();
   });
 
@@ -288,6 +295,28 @@ describe('ProfileController (http)', () => {
     expect(
       (JSON.parse(approved.payload) as { verifiedAt: string }).verifiedAt,
     ).toBeTruthy();
+    // Verified links keep the full summary (email + invite code) (#23 fix).
+    expect(JSON.parse(approved.payload)).toMatchObject({
+      email: 'eight@novis.app',
+      inviteCode: 'NOVIS-9A2K4B8C',
+    });
+
+    const childrenAfter = await app.inject({
+      method: 'GET',
+      url: '/me/children',
+      headers: {
+        authorization: 'Bearer 22222222-2222-2222-2222-222222222222:parent',
+      },
+    });
+    expect(childrenAfter.statusCode).toBe(200);
+    const verifiedList = JSON.parse(childrenAfter.payload) as Array<{
+      email: string | null;
+      inviteCode: string | null;
+    }>;
+    expect(verifiedList[0]).toMatchObject({
+      email: 'eight@novis.app',
+      inviteCode: 'NOVIS-9A2K4B8C',
+    });
 
     const afterApproval = await app.inject({
       method: 'GET',
@@ -297,6 +326,59 @@ describe('ProfileController (http)', () => {
       },
     });
     expect(JSON.parse(afterApproval.payload)).toEqual([]);
+  });
+
+  it('rejects a malformed linkId with 400 and an unknown UUID with 404 (#23 fix)', async () => {
+    const headers = {
+      authorization: 'Bearer 66666666-6666-6666-6666-666666666666:student',
+    };
+
+    const malformed = await app.inject({
+      method: 'POST',
+      url: '/me/children/abc/approve',
+      headers,
+    });
+    expect(malformed.statusCode).toBe(400);
+
+    const unknown = await app.inject({
+      method: 'POST',
+      url: '/me/children/99999999-9999-9999-9999-999999999999/approve',
+      headers,
+    });
+    expect(unknown.statusCode).toBe(404);
+    expect(JSON.parse(unknown.payload)).toMatchObject({ code: 'NOT_FOUND' });
+  });
+
+  it('returns a generic 500 (no store details) when the invite store fails (#23)', async () => {
+    const spy = jest
+      .spyOn(inviteStore, 'isLocked')
+      .mockRejectedValue(
+        new Error('connect ECONNREFUSED redis://secret-host:6379/0'),
+      );
+    try {
+      const response = await app.inject({
+        method: 'PATCH',
+        url: '/me',
+        headers: {
+          authorization: 'Bearer 22222222-2222-2222-2222-222222222222:parent',
+        },
+        payload: {
+          fullName: 'سارا محمدی',
+          childInviteCode: 'NOVIS-9A2K4B8C',
+        },
+      });
+      // Fail-closed (linking does not proceed) with Nest's generic unknown-
+      // error body: no Redis host/URL/message details echoed to the client.
+      expect(response.statusCode).toBe(500);
+      expect(response.payload).not.toContain('secret-host');
+      expect(response.payload).not.toContain('redis');
+      expect(JSON.parse(response.payload)).toMatchObject({
+        statusCode: 500,
+        message: 'Internal server error',
+      });
+    } finally {
+      spy.mockRestore();
+    }
   });
 
   it('locks invite guessing after 5 failures with 429 TOO_MANY_ATTEMPTS (#23)', async () => {

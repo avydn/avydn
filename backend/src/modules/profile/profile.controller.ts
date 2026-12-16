@@ -4,6 +4,7 @@ import {
   Get,
   HttpCode,
   Param,
+  ParseUUIDPipe,
   Patch,
   Post,
   UseFilters,
@@ -84,7 +85,7 @@ export class ProfileController {
   @ApiOkResponse({ type: ChildSummaryResponseDto })
   async approveParentLink(
     @CurrentUser() user: AuthUser,
-    @Param('linkId') linkId: string,
+    @Param('linkId', ParseUUIDPipe) linkId: string,
   ) {
     const child = await this.profiles.approveParentLink(user, linkId);
     return serializeChild(child);

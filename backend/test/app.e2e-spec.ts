@@ -1442,11 +1442,16 @@ describe('Novis API (e2e)', () => {
     const childList = JSON.parse(children.payload) as Array<{
       id: string;
       linkId: string;
+      email: string | null;
+      inviteCode: string | null;
       verifiedAt: string | null;
     }>;
     expect(childList).toHaveLength(1);
     expect(childList[0]?.id).toBe(studentId);
     expect(childList[0]?.verifiedAt).toBeNull();
+    // Pending summary withholds child email + invite code (review fix).
+    expect(childList[0]?.email).toBeNull();
+    expect(childList[0]?.inviteCode).toBeNull();
     const linkId = childList[0].linkId;
 
     // Pending link: report card stays hidden (404 anti-enumeration, the
@@ -1484,6 +1489,20 @@ describe('Novis API (e2e)', () => {
       verifiedAt: string | null;
     };
     expect(approvedBody.verifiedAt).toBeTruthy();
+
+    // After approval the full summary (email + invite code) is visible.
+    const verifiedChildren = await inject('GET', `${API}/me/children`, {
+      token: parentToken,
+    });
+    expect(verifiedChildren.statusCode).toBe(200);
+    const verifiedChildList = JSON.parse(verifiedChildren.payload) as Array<{
+      email: string | null;
+      inviteCode: string | null;
+    }>;
+    expect(verifiedChildList[0]).toMatchObject({
+      email: studentEmail,
+      inviteCode,
+    });
 
     const card = await inject(
       'GET',

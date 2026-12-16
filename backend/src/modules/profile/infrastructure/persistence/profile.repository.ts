@@ -177,15 +177,21 @@ export function toProfileView(record: ProfileUserRecord): UserProfileView {
 }
 
 export function toChildSummary(record: LinkedChildRecord): ChildSummary {
+  // #23 (review fix): a pending link must not disclose the child's email or
+  // invite code to the linking parent before the student approves — only
+  // the minimal identity fields below. Single mapping point, so both the
+  // Prisma and in-memory repositories are scoped identically. Verified
+  // links keep the full summary.
+  const pending = record.verifiedAt == null;
   return {
     linkId: record.linkId,
     id: record.studentId,
     fullName: record.fullName,
-    email: record.email,
+    email: pending ? null : record.email,
     grade: record.grade,
     track: (record.track as AcademicTrack | null) ?? null,
     subjects: record.subjects,
-    inviteCode: record.inviteCode,
+    inviteCode: pending ? null : record.inviteCode,
     relation: record.relation,
     verifiedAt: record.verifiedAt,
     linkedAt: record.linkedAt,
