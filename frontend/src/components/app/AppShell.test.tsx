@@ -25,7 +25,7 @@ vi.mock("@/components/auth/EmailVerifyBanner", () => ({
   EmailVerifyBanner: () => null,
 }));
 
-import { AppShell } from "./AppShell";
+import { AppShell, pageTitle } from "./AppShell";
 
 describe("AppShell skip link (#41)", () => {
   it("renders the skip link before the sidebar and makes main the target", () => {
@@ -43,5 +43,68 @@ describe("AppShell skip link (#41)", () => {
 
     expect(html).toMatch(/<main[^>]*id="main-content"/);
     expect(html).toMatch(/<main[^>]*tabindex="-1"/);
+  });
+});
+
+describe("AppShell page titles (#48)", () => {
+  // One row per real route under frontend/src/app that renders AppShell.
+  const routes: Array<[string, string]> = [
+    ["/home", "داشبورد"],
+    ["/profile", "پروفایل"],
+    ["/billing", "اشتراک"],
+    ["/billing/result", "نتیجه پرداخت"],
+    ["/chat", "معلم هوشمند"],
+    ["/chat/history", "تاریخچه گفتگو"],
+    ["/chat/conv-1", "گفتگو"],
+    ["/tasks", "تسک‌ها"],
+    ["/study", "مطالعه"],
+    ["/planner", "برنامه‌ریزی"],
+    ["/messages", "پیام‌ها"],
+    ["/reports", "کارنامه"],
+    ["/exams", "آزمون‌ساز"],
+    ["/exams/new", "ساخت آزمون"],
+    ["/exams/analysis", "تحلیل آزمون"],
+    ["/exams/exam-1", "جزئیات آزمون"],
+    ["/exams/exam-1/take", "شرکت در آزمون"],
+    ["/exams/attempts/attempt-1/result", "نتیجه آزمون"],
+    ["/question-bank", "بانک سوال"],
+    ["/question-bank/new", "سوال جدید"],
+    ["/question-bank/question-1", "ویرایش سوال"],
+    ["/admin/knowledge", "دانشنامه"],
+    ["/admin/refunds", "استرداد‌ها"],
+  ];
+
+  it.each(routes)("%s shows %s", (path, title) => {
+    expect(pageTitle(path)).toBe(title);
+  });
+
+  it("never falls back to the generic brand title", () => {
+    const paths = [
+      ...routes.map(([path]) => path),
+      "/unknown",
+      "/unknown/deeper",
+      "/exams/exam-1/unknown",
+      "/chat/conv-1/unknown",
+      "/billing-extra",
+    ];
+    for (const path of paths) {
+      expect(pageTitle(path)).not.toBe("Novis");
+    }
+  });
+
+  it("falls back to the nearest parent section for unmapped child routes", () => {
+    expect(pageTitle("/exams/exam-1/unknown")).toBe("آزمون‌ساز");
+    expect(pageTitle("/chat/conv-1/unknown")).toBe("معلم هوشمند");
+    expect(pageTitle("/billing/unknown")).toBe("اشتراک");
+  });
+
+  it("falls back to the home title when there is no parent section", () => {
+    expect(pageTitle("/unknown")).toBe("داشبورد");
+    expect(pageTitle("/billing-extra")).toBe("داشبورد");
+  });
+
+  it("tolerates trailing slashes", () => {
+    expect(pageTitle("/exams/new/")).toBe("ساخت آزمون");
+    expect(pageTitle("/chat/history/")).toBe("تاریخچه گفتگو");
   });
 });

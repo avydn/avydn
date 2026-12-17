@@ -41,6 +41,8 @@ type AppShellProps = {
   messagesUnread?: number;
 };
 
+// Every real page under frontend/src/app that renders AppShell needs an entry
+// here (or a pattern below); keep this map in sync with the route tree.
 const titles: Record<string, string> = {
   "/home": "داشبورد",
   "/profile": "پروفایل",
@@ -59,7 +61,20 @@ const titles: Record<string, string> = {
   "/question-bank": "بانک سوال",
   "/question-bank/new": "سوال جدید",
   "/admin/knowledge": "دانشنامه",
+  "/admin/refunds": "استرداد‌ها",
 };
+
+const HOME_TITLE = titles["/home"];
+
+// Dynamic routes are matched by pattern, after exact entries so that static
+// siblings (/chat/history, /exams/new, ...) keep their own titles.
+const dynamicTitles: ReadonlyArray<readonly [RegExp, string]> = [
+  [/^\/exams\/[^/]+\/take$/, "شرکت در آزمون"],
+  [/^\/exams\/attempts\/[^/]+\/result$/, "نتیجه آزمون"],
+  [/^\/exams\/[^/]+$/, "جزئیات آزمون"],
+  [/^\/question-bank\/[^/]+$/, "ویرایش سوال"],
+  [/^\/chat\/[^/]+$/, "گفتگو"],
+];
 
 type NavItem = {
   href: string;
@@ -126,14 +141,17 @@ function isActivePath(href: string, pathname: string) {
   return pathname === href || pathname.startsWith(`${href}/`);
 }
 
-function pageTitle(pathname: string) {
-  if (/^\/exams\/[^/]+\/take$/.test(pathname)) return "شرکت در آزمون";
-  if (/^\/exams\/attempts\/[^/]+\/result$/.test(pathname)) return "نتیجه آزمون";
-  if (titles[pathname]) return titles[pathname];
-  const match = Object.keys(titles)
-    .filter((key) => key !== "/home" && pathname.startsWith(key))
+export function pageTitle(pathname: string) {
+  const path = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  if (titles[path]) return titles[path];
+  for (const [pattern, title] of dynamicTitles) {
+    if (pattern.test(path)) return title;
+  }
+  // Unmapped routes fall back to the nearest parent section, then home.
+  const parent = Object.keys(titles)
+    .filter((key) => key !== "/home" && path.startsWith(`${key}/`))
     .sort((a, b) => b.length - a.length)[0];
-  return match ? titles[match] : "Novis";
+  return parent ? titles[parent] : HOME_TITLE;
 }
 
 function initials(name: string) {
