@@ -100,17 +100,33 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
     if (!attempt) throw new Error(`missing attempt ${input.attemptId}`);
     if (attempt.status !== 'in_progress') return structuredClone(attempt);
 
+    const answers = attempt.answers ?? [];
     for (const scored of input.answers) {
-      const answer = attempt.answers?.find(
+      const answer = answers.find(
         (item) => item.examQuestionId === scored.examQuestionId,
       );
-      if (!answer) continue;
-      answer.isCorrect = scored.isCorrect;
-      answer.awardedPoints = scored.awardedPoints;
-      answer.grader = scored.grader;
-      answer.gradedAt = scored.grader ? input.now : null;
-      answer.updatedAt = input.now;
+      const grading = {
+        isCorrect: scored.isCorrect,
+        awardedPoints: scored.awardedPoints,
+        grader: scored.grader,
+        gradedAt: scored.grader ? input.now : null,
+        updatedAt: input.now,
+      };
+      if (answer) {
+        Object.assign(answer, grading);
+        continue;
+      }
+      // Mirror the Prisma upsert: an untouched question gets a blank row.
+      answers.push({
+        id: randomUUID(),
+        attemptId: attempt.id,
+        examQuestionId: scored.examQuestionId,
+        selectedKey: null,
+        essayText: null,
+        ...grading,
+      });
     }
+    attempt.answers = answers;
     attempt.status = 'submitted';
     attempt.submittedAt = input.now;
     attempt.durationSeconds = input.durationSeconds;
