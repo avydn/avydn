@@ -156,11 +156,16 @@ export function ExamsWorkspace() {
     }
   }
 
-  const quotaLabel = quota?.unlimited
-    ? "بدون سقف"
-    : quota
-      ? `${toFaDigits(quota.used)} از ${quota.limit != null ? toFaDigits(quota.limit) : "نامحدود"} در ماه ${quota.month}`
-      : "—";
+  const quotaLabel = quota?.unlimited ? (
+    "بدون سقف"
+  ) : quota ? (
+    <>
+      {toFaDigits(quota.used)} از {quota.limit != null ? toFaDigits(quota.limit) : "نامحدود"} در ماه{" "}
+      <span dir="ltr">{quota.month}</span>
+    </>
+  ) : (
+    "—"
+  );
   const showLoading = isParent && !childrenReady ? true : loading;
 
   if (isParent && childrenReady && children.length === 0) {

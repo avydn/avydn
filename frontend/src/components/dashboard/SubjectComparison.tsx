@@ -19,8 +19,8 @@ function subjectLabel(subject: SubjectId) {
 }
 
 function deltaCopy(delta: number) {
-  if (delta > 0) return `${delta} بالاتر`;
-  if (delta < 0) return `${Math.abs(delta)} پایین‌تر`;
+  if (delta > 0) return `${toFaDigits(delta)} بالاتر`;
+  if (delta < 0) return `${toFaDigits(Math.abs(delta))} پایین‌تر`;
   return "هم‌سطح میانگین";
 }
 
@@ -126,13 +126,12 @@ export function SubjectComparison({
                   <div className="shrink-0 text-end">
                     <p
                       className="font-display text-xl font-bold leading-none tracking-tight tabular-nums"
-                      dir="ltr"
                     >
                       {toFaDigits(item.score)}
                     </p>
                     <p className="mt-0.5 text-[10px] font-medium text-muted-fg">
                       میانگین{" "}
-                      <span className="font-bold tabular-nums" dir="ltr">
+                      <span className="font-bold tabular-nums">
                         {toFaDigits(item.peerAverage)}
                       </span>
                     </p>

@@ -448,7 +448,7 @@ export function KnowledgeAdminWorkspace() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{document.title}</p>
                   <p className="text-xs text-muted-fg">
-                    {getSubjectLabel(document.subject as SubjectId)} • {document.chunkCount} تکه
+                    {getSubjectLabel(document.subject as SubjectId)} • {toFaDigits(document.chunkCount)} تکه
                   </p>
                   {document.errorMessage ? (
                     <p className="text-xs text-danger">{document.errorMessage}</p>

@@ -74,7 +74,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
                 style={{ width: `${Math.min(100, factor.value)}%` }}
               />
             </span>
-            <span className="w-12 shrink-0 text-end font-bold" dir="ltr">
+            <span className="w-12 shrink-0 text-end font-bold">
               {toFaDigits(factor.value)}%
             </span>
           </div>
@@ -93,7 +93,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-surface/70 p-3">
       <p className="text-[11px] font-semibold text-muted-fg">{label}</p>
-      <p className="mt-1 font-display text-lg font-extrabold text-primary-deep" dir="ltr">
+      <p className="mt-1 font-display text-lg font-extrabold text-primary-deep">
         {value}
       </p>
     </div>

@@ -232,7 +232,7 @@ export function ParentHome() {
                 <TrendingDown className="h-3.5 w-3.5" aria-hidden />
               )}
               {deltaPositive ? "+" : ""}
-              {data.weeklyDelta} در ۶ هفته
+              {toFaDigits(data.weeklyDelta)} در ۶ هفته
             </span>
           }
         />
@@ -417,7 +417,7 @@ export function ParentHome() {
                           {getSubjectLabel(topic.subject)}
                         </p>
                       </div>
-                      <span className="text-sm font-extrabold" dir="ltr">
+                      <span className="text-sm font-extrabold">
                         {toFaDigits(topic.mastery)}٪
                       </span>
                     </div>
@@ -459,7 +459,7 @@ export function ParentHome() {
                           ({getSubjectLabel(topic.subject)})
                         </span>
                       </span>
-                      <span className="shrink-0 font-extrabold text-primary-deep" dir="ltr">
+                      <span className="shrink-0 font-extrabold text-primary-deep">
                         {toFaDigits(topic.mastery)}٪
                       </span>
                     </li>

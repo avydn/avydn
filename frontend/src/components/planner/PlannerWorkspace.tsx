@@ -348,7 +348,7 @@ export function PlannerWorkspace() {
               <li key={plan.id} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{plan.title}</p>
-                  <p className="text-xs text-muted-fg" dir="ltr">
+                  <p className="text-xs text-muted-fg">
                     <span dir="ltr">{plan.weekStart}</span> · {toFaDigits(plan.items.length)} آیتم
                   </p>
                 </div>

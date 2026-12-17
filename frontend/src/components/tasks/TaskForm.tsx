@@ -3,7 +3,6 @@
 import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
-import { toFaDigits } from "@/lib/calendar/jalali";
 import { Field, FormError, TextInput } from "@/components/auth/FormFields";
 import { hasFieldErrors, taskFieldErrors } from "@/lib/forms/validation";
 import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
@@ -11,6 +10,7 @@ import { SUBJECTS, getSubjectsForGrade, type SubjectId } from "@/lib/auth/types"
 import type { User } from "@/lib/auth/types";
 import {
   EFFORT_OPTIONS,
+  formatMinutes,
   KIND_LABELS,
   PRIORITY_LABELS,
   type CreateTaskInput,
@@ -189,9 +189,7 @@ export function TaskForm({
             >
               {EFFORT_OPTIONS.map((minutes) => (
                 <option key={minutes} value={minutes}>
-                  {minutes < 60
-                    ? `${toFaDigits(minutes)} دقیقه`
-                    : `${toFaDigits(minutes / 60)} ساعت`}
+                  {formatMinutes(minutes)}
                 </option>
               ))}
             </select>

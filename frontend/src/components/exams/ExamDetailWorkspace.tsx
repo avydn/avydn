@@ -86,7 +86,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         title={exam?.title ?? "آزمون"}
         description={
           exam
-            ? `پایه ${exam.grade} · ${getSubjectLabel(exam.subject as never)}${
+            ? `پایه ${toFaDigits(exam.grade)} · ${getSubjectLabel(exam.subject as never)}${
                 exam.topic ? ` · ${exam.topic}` : ""
               }`
             : undefined

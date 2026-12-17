@@ -148,7 +148,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                   <div key={topic.topic}>
                     <div className="flex justify-between text-xs font-semibold text-muted-fg">
                       <span>{topic.topic}</span>
-                      <span dir="ltr">{toFaDigits(String(topic.percent))}%</span>
+                      <span>{toFaDigits(String(topic.percent))}%</span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-soft">
                       <div
