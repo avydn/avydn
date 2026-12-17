@@ -5,6 +5,7 @@ import axios, {
 } from "axios";
 import { clearSession, readSession, writeSession } from "@/lib/auth/storage";
 import type { Session } from "@/lib/auth/types";
+import { shouldSkipRefresh } from "@/lib/api/should-skip-refresh";
 import {
   mapApiProfileToUser,
   type AuthTokensResponse,
@@ -37,18 +38,12 @@ api.interceptors.response.use(
   async (error: AxiosError) => {
     const config = error.config as RetryConfig | undefined;
     const status = error.response?.status;
-    const url = config?.url ?? "";
 
     const skipRefresh =
       !config ||
       status !== 401 ||
       config._retry ||
-      url.includes("/auth/login") ||
-      url.includes("/auth/register") ||
-      url.includes("/auth/refresh") ||
-      url.includes("/auth/logout") ||
-      url.includes("/auth/password") ||
-      url.includes("/auth/email/verify");
+      shouldSkipRefresh(config.url);
 
     if (skipRefresh) {
       return Promise.reject(error);

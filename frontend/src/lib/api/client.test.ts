@@ -219,6 +219,8 @@ describe("api client 401 retry and refresh lock", () => {
     "/auth/logout",
     "/auth/password/reset",
     "/auth/email/verify",
+    "/auth/login/?next=/dashboard",
+    "/auth/password/reset?x=1",
   ])("on 401 for excluded path %s does not refresh and does not retry", async (url) => {
     await expect(api.get(url)).rejects.toMatchObject({
       response: { status: 401 },
@@ -230,6 +232,20 @@ describe("api client 401 retry and refresh lock", () => {
     // An excluded 401 must not clear the existing session.
     expect(readSession()?.token).toBe(OLD_ACCESS);
     expect(store.has(SESSION_KEY)).toBe(true);
+  });
+
+  it.each([
+    // `/auth/login` only as a substring of another path segment or of the query.
+    "/auth/login-history",
+    "/exams?next=/auth/login",
+    "/exams#/auth/login",
+  ])("on 401 for %s it still refreshes once and retries", async (url) => {
+    const response = await api.get(url);
+
+    expect(response.data).toMatchObject({ auth: `Bearer ${NEW_ACCESS}` });
+    expect(state.refreshCalls).toBe(1);
+    // Original request + retry, not a skipped refresh.
+    expect(state.calls.filter((call) => call.url === url)).toHaveLength(2);
   });
 
   it("two concurrent 401s share exactly one refresh and both retry with the new token", async () => {
