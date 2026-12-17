@@ -491,17 +491,12 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     }
   }
 
-  async function handleSearch(query: string) {
+  /** Debounced from the sidebar (#112). Only advances the query state; the
+   * history effect above is the single fetch path (it already ignores stale
+   * responses), so one search cannot fan out into duplicate requests. */
+  const handleSearch = useCallback((query: string) => {
     setHistoryQuery(query);
-    try {
-      const result = await listConversationsPage({ q: query, page: 1, pageSize: 20 });
-      setSummaries(result.items);
-      setHistoryTotal(result.total);
-      setHistoryPage(1);
-    } catch (err) {
-      setError(err instanceof ChatError ? err.message : "جستجو ناموفق بود. دوباره تلاش کنید.");
-    }
-  }
+  }, []);
 
   async function handleLoadMore() {
     const page = historyPage + 1;
@@ -670,7 +665,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         onDelete={requestDelete}
         onRename={(id, title) => void handleRename(id, title)}
         onArchive={(id) => void handleArchive(id)}
-        onSearch={(query) => void handleSearch(query)}
+        onSearch={handleSearch}
         onLoadMore={() => void handleLoadMore()}
         hasMore={summaries.length < historyTotal}
       />
