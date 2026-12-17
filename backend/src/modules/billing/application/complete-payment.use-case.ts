@@ -56,35 +56,21 @@ export class CompletePaymentUseCase {
     }
 
     if (!isGatewayOkStatus(input.status)) {
-      if (payment.status === 'pending') {
-        await this.billing.markPaymentFailed(payment.id, {
-          status: input.status,
-          authority,
-        });
-      }
+      // Conditional claim: if the payment completed concurrently this is a
+      // no-op and the successful path keeps its result (#113).
+      const marked = await this.billing.markPaymentFailed(payment.id, {
+        status: input.status,
+        authority,
+      });
       return failedResult('cancelled', {
-        alreadyProcessed: payment.status !== 'pending',
+        alreadyProcessed: !marked.applied,
         paymentId: payment.id,
         planCode: payment.planCode,
       });
     }
 
     if (payment.status === 'paid') {
-      const live = await this.billing.findLiveSubscription(
-        payment.beneficiaryUserId,
-        new Date(),
-      );
-      return {
-        alreadyProcessed: true,
-        status: 'paid',
-        outcome: 'already_processed',
-        paymentId: payment.id,
-        planCode: payment.planCode,
-        subscription: live
-          ? toEntitlement(live, payment.beneficiaryUserId)
-          : null,
-        receipt: toPaymentReceipt(payment),
-      };
+      return this.paidResult(payment);
     }
 
     if (payment.status !== 'pending') {
@@ -138,17 +124,43 @@ export class CompletePaymentUseCase {
         error instanceof BillingDomainError &&
         error.code === 'PAYMENT_FAILED'
       ) {
-        await this.billing.markPaymentFailed(payment.id, {
+        const marked = await this.billing.markPaymentFailed(payment.id, {
           authority,
           reason: 'verify_rejected',
         });
+        if (!marked.applied && marked.payment.status === 'paid') {
+          // A concurrent callback/webhook completed the payment while verify
+          // was rejecting this one: the successful path wins (#113).
+          return this.paidResult(marked.payment);
+        }
         return failedResult('gateway_failed', {
+          alreadyProcessed: !marked.applied,
           paymentId: payment.id,
           planCode: payment.planCode,
         });
       }
       throw error;
     }
+  }
+
+  private async paidResult(
+    payment: PaymentRecord,
+  ): Promise<CompletePaymentResult> {
+    const live = await this.billing.findLiveSubscription(
+      payment.beneficiaryUserId,
+      new Date(),
+    );
+    return {
+      alreadyProcessed: true,
+      status: 'paid',
+      outcome: 'already_processed',
+      paymentId: payment.id,
+      planCode: payment.planCode,
+      subscription: live
+        ? toEntitlement(live, payment.beneficiaryUserId)
+        : null,
+      receipt: toPaymentReceipt(payment),
+    };
   }
 
   private async sendReceiptEmail(payment: PaymentRecord): Promise<void> {
