@@ -11,6 +11,7 @@ import {
 } from "@/lib/api/messaging";
 import { MessagingError, type DirectMessage, type ThreadSummary } from "@/lib/messaging/types";
 import { pollDelay, startPollTimer } from "@/lib/messaging/poll-backoff";
+import { sendFirstMessage } from "@/lib/messaging/first-send";
 import { DashboardPage, DashboardSkeleton } from "@/components/dashboard/ui";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { MessagePane } from "./MessagePane";
@@ -27,6 +28,7 @@ export function MessagingWorkspace() {
   const [messages, setMessages] = useState<DirectMessage[]>([]);
   const [loading, setLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
+  const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [mobilePane, setMobilePane] = useState(false);
   const readTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -108,15 +110,35 @@ export function MessagingWorkspace() {
 
   async function handleSend(content: string) {
     if (!activeId) {
+      // Empty inbox: the first message must open the support thread first (#116).
+      const optimistic: DirectMessage = {
+        id: `pending-${Date.now()}`,
+        senderId: user?.id ?? "",
+        content,
+        createdAt: new Date().toISOString(),
+      };
+      setMessages((current) => [...current, optimistic]);
+      setSending(true);
       try {
-        const { thread } = await openSupportThread();
-        setActiveId(thread.id);
-        await refreshThreads();
-        return;
+        const { threadId, message } = await sendFirstMessage({
+          content,
+          openThread: openSupportThread,
+          send: sendMessage,
+        });
+        setMessages((current) =>
+          current.map((item) => (item.id === optimistic.id ? message : item)),
+        );
+        setActiveId(threadId);
+        setMobilePane(true);
+        // The activeId effect reloads the thread (welcome + sent message).
+        await refreshThreads().catch(() => undefined);
       } catch (err) {
-        setError(messageOf(err, "باز کردن گفتگو ناموفق بود. دوباره تلاش کنید."));
-        return;
+        setMessages((current) => current.filter((item) => item.id !== optimistic.id));
+        setError(messageOf(err, "ارسال پیام ناموفق بود. دوباره تلاش کنید."));
+      } finally {
+        setSending(false);
       }
+      return;
     }
     const optimistic: DirectMessage = {
       id: `pending-${Date.now()}`,
@@ -136,6 +158,7 @@ export function MessagingWorkspace() {
   }
 
   const active = threads.find((thread) => thread.id === activeId) ?? null;
+  const emptyInbox = threads.length === 0;
 
   function retryLoad() {
     setError(null);
@@ -158,7 +181,11 @@ export function MessagingWorkspace() {
         <ErrorState message={error} onRetry={retryLoad} className="mb-3" />
       ) : null}
       <div className="grid h-[calc(100dvh-8rem)] min-h-0 overflow-hidden rounded-2xl border border-border/70 bg-surface/80 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[20rem_minmax(0,1fr)]">
-        <aside className={`${mobilePane ? "hidden" : "flex"} min-h-0 flex-col border-e border-border/70`}>
+        <aside
+          className={`${
+            emptyInbox ? "hidden lg:flex" : mobilePane ? "hidden" : "flex"
+          } min-h-0 flex-col border-e border-border/70`}
+        >
           <div className="border-b border-border/70 px-4 py-3">
             <h1 className="text-base font-extrabold">پیام‌ها</h1>
             <p className="text-[11px] text-muted-fg">پشتیبانی دمو</p>
@@ -174,12 +201,17 @@ export function MessagingWorkspace() {
             />
           </div>
         </aside>
-        <div className={`${mobilePane ? "flex" : "hidden lg:flex"} min-h-0 flex-col`}>
+        <div
+          className={`${
+            emptyInbox || mobilePane ? "flex" : "hidden lg:flex"
+          } min-h-0 flex-col`}
+        >
           <MessagePane
             thread={active}
             messages={messages}
             currentUserId={user?.id ?? null}
             loading={messagesLoading}
+            sending={sending}
             onSend={(content) => void handleSend(content)}
             onBack={() => setMobilePane(false)}
           />
