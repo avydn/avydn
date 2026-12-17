@@ -17,6 +17,7 @@ import {
 } from "@/components/dashboard/ui";
 import { toFaDigits } from "@/lib/calendar/jalali";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { shouldSaveDrafts } from "@/lib/exams/drafts";
 import {
   DIFFICULTY_LABELS,
   ExamError,
@@ -122,9 +123,17 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
 
   const persist = useCallback(async () => {
     if (!attempt || attempt.status !== "in_progress") return;
+    const drafts = toDrafts(answers);
+    if (!shouldSaveDrafts(drafts)) {
+      // The answers endpoint rejects an empty array; there is nothing to
+      // save yet, so stay idle instead of sending `{ answers: [] }`.
+      setDirty(false);
+      setSaveState("idle");
+      return;
+    }
     setSaveState("saving");
     try {
-      const saved = await saveExamAnswers(attempt.id, toDrafts(answers));
+      const saved = await saveExamAnswers(attempt.id, drafts);
       setSavedAt(saved.answersSavedAt);
       setDirty(false);
       setSaveState("saved");
@@ -167,7 +176,12 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
     setSubmitting(true);
     setError(null);
     try {
-      await saveExamAnswers(attempt.id, toDrafts(answers));
+      const drafts = toDrafts(answers);
+      // Submit grades blank answers itself and is idempotent, so only save
+      // when there is at least one draft (the API rejects an empty array).
+      if (shouldSaveDrafts(drafts)) {
+        await saveExamAnswers(attempt.id, drafts);
+      }
       await submitExamAttempt(attempt.id);
       router.replace(`/exams/attempts/${attempt.id}/result`);
     } catch (err) {
