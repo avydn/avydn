@@ -1,5 +1,8 @@
 import { PrismaService } from '../../../../prisma/prisma.service';
-import type { SubmitAttemptInput } from './exam-attempt.repository';
+import type {
+  SaveAnswersInput,
+  SubmitAttemptInput,
+} from './exam-attempt.repository';
 import { PrismaExamAttemptRepository } from './prisma-exam-attempt.repository';
 
 const ATTEMPT_ID = '11111111-1111-1111-1111-111111111111';
@@ -50,27 +53,31 @@ function attemptRow(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function makeRepo(current: ReturnType<typeof attemptRow> = attemptRow()) {
+type RepoOptions = {
+  /** Row returned by `examAttempt.findUnique`; null models a vanished attempt. */
+  attempt?: ReturnType<typeof attemptRow> | null;
+  /** Result of the conditional `examAttempt.updateMany` claim/guard. */
+  claimCount?: number;
+};
+
+function makeRepo(options: RepoOptions = {}) {
+  const attempt =
+    options.attempt === undefined ? attemptRow() : options.attempt;
   const upsert = jest.fn().mockResolvedValue({});
-  const updateAnswer = jest.fn();
-  const updateAttempt = jest.fn().mockResolvedValue(
-    attemptRow({
-      status: 'submitted',
-      submittedAt: NOW,
-      score: '2.00',
-      correctCount: 1,
-      blankCount: 1,
-      answers: [answerRow({ isCorrect: true, awardedPoints: '2.00' })],
-    }),
-  );
+  const updateManyAttempt = jest
+    .fn()
+    .mockResolvedValue({ count: options.claimCount ?? 1 });
+  const findUniqueAttempt = jest.fn().mockResolvedValue(attempt);
   const tx = {
     examAttempt: {
-      findUnique: jest.fn().mockResolvedValue(current),
-      update: updateAttempt,
+      findUnique: findUniqueAttempt,
+      updateMany: updateManyAttempt,
     },
-    examAnswer: { upsert, update: updateAnswer },
+    examAnswer: { upsert },
   };
   const prisma = {
+    // `findById` reads outside the transaction when the guard rejects.
+    examAttempt: { findUnique: findUniqueAttempt },
     $transaction: jest.fn((callback: (txArg: typeof tx) => Promise<unknown>) =>
       callback(tx),
     ),
@@ -78,7 +85,7 @@ function makeRepo(current: ReturnType<typeof attemptRow> = attemptRow()) {
   const repo = new PrismaExamAttemptRepository(
     prisma as unknown as PrismaService,
   );
-  return { repo, upsert, updateAnswer, updateAttempt };
+  return { repo, upsert, updateManyAttempt, findUniqueAttempt };
 }
 
 function submitInput(): SubmitAttemptInput {
@@ -110,13 +117,49 @@ function submitInput(): SubmitAttemptInput {
   };
 }
 
-describe('PrismaExamAttemptRepository.submit (#109)', () => {
-  it('upserts every graded answer so untouched questions get a blank row', async () => {
-    const { repo, upsert, updateAnswer } = makeRepo();
+function saveInput(): SaveAnswersInput {
+  return {
+    attemptId: ATTEMPT_ID,
+    now: NOW,
+    answers: [{ examQuestionId: 'eq1', selectedKey: ' a ', essayText: '  ' }],
+  };
+}
+
+describe('PrismaExamAttemptRepository.submit (#109, #115)', () => {
+  it('claims the attempt first, then upserts every graded answer', async () => {
+    const submitted = attemptRow({
+      status: 'submitted',
+      submittedAt: NOW,
+      score: '2.00',
+      correctCount: 1,
+      blankCount: 1,
+      answers: [answerRow({ isCorrect: true, awardedPoints: '2.00' })],
+    });
+    const { repo, upsert, updateManyAttempt } = makeRepo({
+      attempt: submitted,
+    });
 
     const result = await repo.submit(submitInput());
 
-    expect(updateAnswer).not.toHaveBeenCalled();
+    // The claim is the attempt-row lock every writer takes first (#115), so an
+    // autosave can never interleave its draft write with grading.
+    expect(updateManyAttempt).toHaveBeenCalledWith({
+      where: { id: ATTEMPT_ID, status: 'in_progress' },
+      data: {
+        status: 'submitted',
+        submittedAt: NOW,
+        durationSeconds: 42,
+        score: '2.00',
+        maxScore: 5,
+        correctCount: 1,
+        wrongCount: 0,
+        blankCount: 1,
+        updatedAt: NOW,
+      },
+    });
+    expect(updateManyAttempt.mock.invocationCallOrder[0]).toBeLessThan(
+      upsert.mock.invocationCallOrder[0],
+    );
     expect(upsert).toHaveBeenCalledTimes(2);
     expect(upsert).toHaveBeenNthCalledWith(1, {
       where: {
@@ -179,12 +222,106 @@ describe('PrismaExamAttemptRepository.submit (#109)', () => {
 
   it('returns an already submitted attempt unchanged without writing answers', async () => {
     const submitted = attemptRow({ status: 'submitted', submittedAt: NOW });
-    const { repo, upsert, updateAttempt } = makeRepo(submitted);
+    const { repo, upsert, updateManyAttempt } = makeRepo({
+      attempt: submitted,
+      claimCount: 0,
+    });
 
     const result = await repo.submit(submitInput());
 
+    expect(updateManyAttempt).toHaveBeenCalledTimes(1);
     expect(upsert).not.toHaveBeenCalled();
-    expect(updateAttempt).not.toHaveBeenCalled();
     expect(result).toMatchObject({ id: ATTEMPT_ID, status: 'submitted' });
+  });
+
+  it('reports NOT_FOUND when the attempt vanished before the claim', async () => {
+    const { repo } = makeRepo({ attempt: null, claimCount: 0 });
+
+    await expect(repo.submit(submitInput())).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+  });
+});
+
+describe('PrismaExamAttemptRepository.saveAnswers (#115)', () => {
+  it('guards on the attempt status inside the transaction before writing drafts', async () => {
+    const saved = attemptRow({
+      updatedAt: NOW,
+      answers: [answerRow({ selectedKey: 'a', essayText: null })],
+    });
+    const { repo, upsert, updateManyAttempt } = makeRepo({ attempt: saved });
+
+    const result = await repo.saveAnswers(saveInput());
+
+    // The conditional update is both the status guard and the attempt-row lock.
+    expect(updateManyAttempt).toHaveBeenCalledWith({
+      where: { id: ATTEMPT_ID, status: 'in_progress' },
+      data: { updatedAt: NOW },
+    });
+    expect(updateManyAttempt.mock.invocationCallOrder[0]).toBeLessThan(
+      upsert.mock.invocationCallOrder[0],
+    );
+    expect(upsert).toHaveBeenCalledWith({
+      where: {
+        attemptId_examQuestionId: {
+          attemptId: ATTEMPT_ID,
+          examQuestionId: 'eq1',
+        },
+      },
+      create: {
+        id: anyUuid(),
+        attemptId: ATTEMPT_ID,
+        examQuestionId: 'eq1',
+        selectedKey: 'a',
+        essayText: null,
+        updatedAt: NOW,
+      },
+      // Draft fields only: grading written by submit is never cleared.
+      update: { selectedKey: 'a', essayText: null, updatedAt: NOW },
+    });
+    expect(result.id).toBe(ATTEMPT_ID);
+  });
+
+  it('rejects a late autosave with ATTEMPT_SUBMITTED and keeps graded answers', async () => {
+    const graded = answerRow({
+      selectedKey: 'a',
+      isCorrect: true,
+      awardedPoints: '2.00',
+      grader: 'auto',
+      gradedAt: NOW,
+    });
+    const submitted = attemptRow({
+      status: 'submitted',
+      submittedAt: NOW,
+      score: '2.00',
+      answers: [graded],
+    });
+    const { repo, upsert, updateManyAttempt } = makeRepo({
+      attempt: submitted,
+      claimCount: 0,
+    });
+
+    await expect(repo.saveAnswers(saveInput())).rejects.toMatchObject({
+      code: 'ATTEMPT_SUBMITTED',
+    });
+
+    expect(updateManyAttempt).toHaveBeenCalledTimes(1);
+    expect(upsert).not.toHaveBeenCalled();
+    // The fake state is untouched: the graded row still carries its grade.
+    expect(submitted.answers[0]).toMatchObject({
+      isCorrect: true,
+      awardedPoints: '2.00',
+      grader: 'auto',
+      gradedAt: NOW,
+    });
+  });
+
+  it('reports NOT_FOUND when the attempt no longer exists', async () => {
+    const { repo, upsert } = makeRepo({ attempt: null, claimCount: 0 });
+
+    await expect(repo.saveAnswers(saveInput())).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(upsert).not.toHaveBeenCalled();
   });
 });

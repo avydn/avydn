@@ -69,6 +69,9 @@ export class SaveAttemptAnswersUseCase {
       }
     }
 
+    // The repository re-checks the attempt status inside the write
+    // transaction (#115): if a submit commits after the check above, the late
+    // autosave is rejected with ATTEMPT_SUBMITTED instead of clearing grades.
     const saved = await this.attempts.saveAnswers({
       attemptId,
       answers: drafts,
