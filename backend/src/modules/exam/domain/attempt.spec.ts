@@ -66,10 +66,11 @@ describe('attempt domain', () => {
     ).toBe(0);
   });
 
-  it('caps a single autosave at 100 answers', () => {
+  it('caps a single autosave at 100 answers and allows an empty no-op', () => {
     const answers = Array.from({ length: 101 }, (_, index) => ({
       examQuestionId: `q-${index}`,
     }));
+    expect(() => assertAnswerCount([])).not.toThrow();
     expect(() => assertAnswerCount(answers.slice(0, 100))).not.toThrow();
     expect(() => assertAnswerCount(answers)).toThrow(
       expect.objectContaining({ code: 'VALIDATION' }),

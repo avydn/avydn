@@ -105,9 +105,6 @@ export function assertAnswerCount(answers: AnswerDraft[]): void {
   if (!Array.isArray(answers)) {
     throw new ExamDomainError('VALIDATION', 'لیست پاسخ‌ها معتبر نیست.');
   }
-  if (answers.length === 0) {
-    throw new ExamDomainError('VALIDATION', 'حداقل یک پاسخ لازم است.');
-  }
   if (answers.length > MAX_ANSWERS_PER_SAVE) {
     throw new ExamDomainError(
       'VALIDATION',

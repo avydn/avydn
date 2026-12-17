@@ -36,6 +36,12 @@ export class SaveAttemptAnswersUseCase {
     assertAttemptOwner(attempt, authUser.id);
     assertAttemptInProgress(attempt);
 
+    // An empty payload is a no-op (#111): a fresh attempt has no drafts yet,
+    // and submit grades untouched questions itself. Never write for it.
+    if (drafts.length === 0) {
+      return { answersSavedAt: attempt.updatedAt.toISOString() };
+    }
+
     const exam = await this.exams.findById(attempt.examId);
     if (!exam) throw new ExamDomainError('NOT_FOUND', 'آزمون یافت نشد.');
 
