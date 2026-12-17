@@ -15,7 +15,7 @@ export const APPLY_SAVE_FAILED_MESSAGE =
 
 /** Draft was saved but building the tasks failed. */
 export const APPLY_TASKS_FAILED_MESSAGE =
-  "پیشنویس ذخیره شد ولی ساخت تسکها ناموفق بود. دوباره تلاش کنید.";
+  "پیشنویس ذخیره شد ولی ساخت تسک‌ها ناموفق بود. دوباره تلاش کنید.";
 
 /** Tasks were built but refreshing the plans list failed afterwards. */
 export const APPLY_RELOAD_FAILED_MESSAGE =

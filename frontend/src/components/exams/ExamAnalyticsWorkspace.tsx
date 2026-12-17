@@ -234,7 +234,7 @@ export function ExamAnalyticsWorkspace() {
                 {analysis.scoreDistribution.map((bucket) => (
                   <div key={bucket.bucket}>
                     <div className="flex justify-between text-xs font-semibold text-muted-fg">
-                      <span dir="ltr">{bucket.bucket}%</span>
+                      <span dir="ltr">{toFaDigits(bucket.bucket)}%</span>
                       <span>{toFaDigits(String(bucket.count))}</span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-soft">

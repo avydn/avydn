@@ -39,7 +39,7 @@ export async function listThreads(): Promise<ThreadSummary[]> {
     const { data } = await api.get<ThreadSummary[]>("/messaging/threads");
     return data;
   } catch (error) {
-    throw toError(error, "بارگذاری پیامها ناموفق بود. دوباره تلاش کنید.");
+    throw toError(error, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 
@@ -60,7 +60,7 @@ export async function listMessages(
     );
     return data;
   } catch (error) {
-    throw toError(error, "بارگذاری پیامها ناموفق بود. دوباره تلاش کنید.");
+    throw toError(error, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 

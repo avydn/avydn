@@ -300,7 +300,7 @@ function renderWidget(
                 }
               : undefined
           }
-          error={status === "error" ? "بارگذاری تسکها ناموفق بود. دوباره تلاش کنید." : null}
+          error={status === "error" ? "بارگذاری تسک‌ها ناموفق بود. دوباره تلاش کنید." : null}
           onRetry={onRetry}
           className={SPANS[id]}
         />

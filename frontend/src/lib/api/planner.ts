@@ -53,7 +53,7 @@ export async function listStudyPlans(
     });
     return data;
   } catch (error) {
-    throw toPlannerError(error, "بارگذاری برنامهها ناموفق بود. دوباره تلاش کنید.");
+    throw toPlannerError(error, "بارگذاری برنامه‌ها ناموفق بود. دوباره تلاش کنید.");
   }
 }
 

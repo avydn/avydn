@@ -5,7 +5,7 @@ import { ChatHistoryWorkspace } from "@/components/chat/ChatHistoryWorkspace";
 
 export const metadata: Metadata = {
   title: "تاریخچه گفتگو | Novis",
-  description: "جستجو، ویرایش و بایگانی گفتگوهای معلم هوشمند",
+  description: "جستجو، ویرایش و بایگانی گفتگو‌های معلم هوشمند",
 };
 
 export default function ChatHistoryPage() {

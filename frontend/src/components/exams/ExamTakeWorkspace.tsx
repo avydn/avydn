@@ -239,7 +239,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       <DashboardPanel key={question.id} padding="p-4">
         <p className="text-xs font-bold text-muted-fg">
           سوال {toFaDigits(String(index + 1))} · {TYPE_LABELS[question.type]} ·{" "}
-          {DIFFICULTY_LABELS[question.difficulty]} · {question.points} نمره
+          {DIFFICULTY_LABELS[question.difficulty]} · {toFaDigits(question.points)} نمره
         </p>
         <p className="mt-2 text-sm leading-7">{question.stem}</p>
         {question.type === "essay" ? (
@@ -251,11 +251,11 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
               onChange={(event) =>
                 updateAnswer(question.id, { essayText: event.target.value })
               }
-              aria-label={`پاسخ تشریحی سوال ${index + 1}`}
+              aria-label={`پاسخ تشریحی سوال ${toFaDigits(index + 1)}`}
               placeholder="پاسخ خود را بنویسید…"
             />
-            <p className="mt-1 text-xs text-muted-fg" dir="ltr">
-              {(answer.essayText ?? "").length} / 5000
+            <p className="mt-1 text-xs text-muted-fg">
+              {toFaDigits((answer.essayText ?? "").length)} / {toFaDigits(5000)}
             </p>
           </div>
         ) : (
@@ -375,7 +375,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
                   <button
                     key={question.id}
                     type="button"
-                    aria-label={`رفتن به سوال ${index + 1}`}
+                    aria-label={`رفتن به سوال ${toFaDigits(index + 1)}`}
                     onClick={() => setActive(index)}
                     className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold ${
                       active === index
@@ -413,7 +413,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       <ConfirmDialog
         open={confirmSubmitOpen}
         title="ارسال آزمون"
-        description={`${unansweredCount} سوال بدون پاسخ است. با ارسال آزمون، پاسخ‌های خالی ثبت می‌شوند و امکان تغییر پاسخ‌ها وجود ندارد.`}
+        description={`${toFaDigits(unansweredCount)} سوال بدون پاسخ است. با ارسال آزمون، پاسخ‌های خالی ثبت می‌شوند و امکان تغییر پاسخ‌ها وجود ندارد.`}
         confirmLabel="ارسال آزمون"
         busy={submitting}
         onConfirm={() => void submitAttempt()}

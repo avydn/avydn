@@ -112,7 +112,7 @@ export function ReportsWorkspace() {
       <PageHero
         kicker="پیشرفت تحصیلی"
         title="کارنامه من"
-        description="گزارش غیررسمی از آزمونها و مطالعه ثبتشده شما در بازه انتخابی."
+        description="گزارش غیررسمی از آزمون‌ها و مطالعه ثبتشده شما در بازه انتخابی."
         action={
           card && studentId ? (
             <ReportPdfButton studentId={studentId} period={rangeFor(period)} />
@@ -176,7 +176,7 @@ export function ReportsWorkspace() {
             <ReportCardTable card={card} />
           </>
         ) : (
-          <p className="text-sm text-muted-fg">کارنامهای برای نمایش وجود ندارد.</p>
+          <p className="text-sm text-muted-fg">کارنامه‌ای برای نمایش وجود ندارد.</p>
         )}
       </DashboardPanel>
     </DashboardPage>

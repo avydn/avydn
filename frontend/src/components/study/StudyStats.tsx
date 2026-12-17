@@ -58,7 +58,7 @@ export function StudyStats({
           suffix="دقیقه"
           icon={TrendingUp}
         />
-        <StatCard label="زنجیره روزها" value={stats.streakDays} icon={Flame} />
+        <StatCard label="زنجیره روز‌ها" value={stats.streakDays} icon={Flame} />
         <DashboardPanel padding="px-3.5 py-3" className="h-full">
           <div className="flex h-full items-center gap-3">
             <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/20 to-primary/5 text-primary-deep">

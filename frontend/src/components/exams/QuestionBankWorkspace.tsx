@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Library, Pencil, Plus } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { listQuestionBank } from "@/lib/api/exams";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { GRADES, SUBJECTS, getSubjectLabel, isSubjectId } from "@/lib/curriculum";
 import { Field, TextInput } from "@/components/auth/FormFields";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -127,7 +128,7 @@ export function QuestionBankWorkspace() {
         }
         meta={
           <span className="rounded-xl border border-border bg-soft/50 px-3 py-2 text-xs font-bold text-muted-fg">
-            {total} سوال
+            {toFaDigits(total)} سوال
           </span>
         }
       />
@@ -319,7 +320,7 @@ export function QuestionBankWorkspace() {
             قبلی
           </button>
           <span className="text-sm font-bold text-muted-fg">
-            {page} از {pageCount}
+            {toFaDigits(page)} از {toFaDigits(pageCount)}
           </span>
           <button
             type="button"

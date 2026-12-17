@@ -66,7 +66,7 @@ export function TodayTasksCard({
       } catch (err) {
         if (!cancelled) {
           setError(
-            err instanceof TaskError ? err.message : "بارگذاری تسکها ناموفق بود. دوباره تلاش کنید.",
+            err instanceof TaskError ? err.message : "بارگذاری تسک‌ها ناموفق بود. دوباره تلاش کنید.",
           );
         }
       }
@@ -100,7 +100,7 @@ export function TodayTasksCard({
     >
       <PanelHeader
         icon={ListTodo}
-        title="تسکهای امروز"
+        title="تسک‌های امروز"
         description={
           (data ? data.overdue : overdue) > 0
             ? `${toFaDigits(data ? data.overdue : overdue)} مورد عقبافتاده`

@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { motion, useReducedMotion } from "framer-motion";
 import { ArrowDownRight, ArrowUpRight, Equal } from "lucide-react";
 import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import type { SubjectScore } from "@/lib/dashboard/types";
 
 type SubjectComparisonProps = {
@@ -46,14 +47,14 @@ export function SubjectComparison({
 
   const summary = isParent
     ? aheadCount > behindCount
-      ? `در ${aheadCount} درس از میانگین هم‌پایه جلوتر است`
+      ? `در ${toFaDigits(aheadCount)} درس از میانگین هم‌پایه جلوتر است`
       : behindCount > aheadCount
-        ? `در ${behindCount} درس جای پیشرفت دارد`
+        ? `در ${toFaDigits(behindCount)} درس جای پیشرفت دارد`
         : "نزدیک به میانگین هم‌پایه است"
     : aheadCount > behindCount
-      ? `در ${aheadCount} درس از میانگین هم‌پایه جلوتری`
+      ? `در ${toFaDigits(aheadCount)} درس از میانگین هم‌پایه جلوتری`
       : behindCount > aheadCount
-        ? `در ${behindCount} درس جای پیشرفت داری`
+        ? `در ${toFaDigits(behindCount)} درس جای پیشرفت داری`
         : "نزدیک به میانگین هم‌پایه‌ات هستی";
 
   return (
@@ -127,12 +128,12 @@ export function SubjectComparison({
                       className="font-display text-xl font-bold leading-none tracking-tight tabular-nums"
                       dir="ltr"
                     >
-                      {item.score}
+                      {toFaDigits(item.score)}
                     </p>
                     <p className="mt-0.5 text-[10px] font-medium text-muted-fg">
                       میانگین{" "}
                       <span className="font-bold tabular-nums" dir="ltr">
-                        {item.peerAverage}
+                        {toFaDigits(item.peerAverage)}
                       </span>
                     </p>
                   </div>
@@ -141,7 +142,7 @@ export function SubjectComparison({
                 <div
                   className="relative mt-2 h-2.5 w-full overflow-visible rounded-full bg-soft"
                   role="img"
-                  aria-label={`${subjectLabel(item.subject)}: نمره ${item.score}، میانگین هم‌پایه ${item.peerAverage}`}
+                  aria-label={`${subjectLabel(item.subject)}: نمره ${toFaDigits(item.score)}، میانگین هم‌پایه ${toFaDigits(item.peerAverage)}`}
                 >
                   <motion.div
                     className="absolute inset-y-0 start-0 rounded-full bg-gradient-to-l from-primary via-primary to-primary-deep"
@@ -158,7 +159,7 @@ export function SubjectComparison({
                     style={{ insetInlineStart: `calc(${peerPos}% - 5px)` }}
                   >
                     <span className="block h-2.5 w-2.5 rounded-full border border-border bg-night shadow-[0_0_0_2px_var(--color-surface)]" />
-                    <span className="sr-only">میانگین هم‌پایه: {item.peerAverage}</span>
+                    <span className="sr-only">میانگین هم‌پایه: {toFaDigits(item.peerAverage)}</span>
                   </div>
                 </div>
               </article>

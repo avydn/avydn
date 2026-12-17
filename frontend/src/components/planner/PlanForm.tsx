@@ -69,7 +69,7 @@ export function PlanForm({ value, onChange, onSubmit, generating }: PlanFormProp
       </label>
 
       <fieldset>
-        <legend className="mb-2 text-xs font-bold">روزهای تعطیل</legend>
+        <legend className="mb-2 text-xs font-bold">روز‌های تعطیل</legend>
         <div className="flex flex-wrap gap-2">
           {WEEKDAY_LABELS.map((label, day) => {
             const active = (value.daysOff ?? []).includes(day);
@@ -91,7 +91,7 @@ export function PlanForm({ value, onChange, onSubmit, generating }: PlanFormProp
       </fieldset>
 
       <fieldset>
-        <legend className="mb-2 text-xs font-bold">درسهای مورد تمرکز</legend>
+        <legend className="mb-2 text-xs font-bold">درس‌های مورد تمرکز</legend>
         <div className="flex flex-wrap gap-2">
           {SUBJECTS.slice(0, 10).map((subject) => {
             const active = (value.focusSubjects ?? []).includes(subject.id);

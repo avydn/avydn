@@ -6,7 +6,7 @@ import { toFaDigits } from "@/lib/calendar/jalali";
 import type { RankEstimate } from "@/lib/reports/types";
 
 const FACTOR_LABELS: Record<string, string> = {
-  exam_accuracy: "درستی آزمونها",
+  exam_accuracy: "درستی آزمون‌ها",
   topic_coverage: "پوشش مباحث",
   study_consistency: "تداوم مطالعه",
 };
@@ -30,7 +30,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
         </p>
         <div className="mt-3 flex flex-wrap gap-2 text-xs font-bold text-primary-deep">
           <Link href="/exams" className="rounded-xl bg-surface px-3 py-2">
-            رفتن به آزمونها
+            رفتن به آزمون‌ها
           </Link>
           <Link href="/study" className="rounded-xl bg-surface px-3 py-2">
             ثبت مطالعه
@@ -59,7 +59,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
           value={`${toFaDigits(estimate.trazRange[0])}–${toFaDigits(estimate.trazRange[1])}`}
         />
         <Stat label="رتبه تخمینی" value={toFaDigits(estimate.rank)} />
-        <Stat label="درصد هم\u200cپایهها" value={`${toFaDigits(estimate.percentile)}٪`} />
+        <Stat label="درصد هم\u200cپایه‌ها" value={`${toFaDigits(estimate.percentile)}٪`} />
       </div>
 
       <div className="space-y-2">

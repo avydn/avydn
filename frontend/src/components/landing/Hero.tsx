@@ -60,7 +60,7 @@ export function Hero() {
               transition={{ duration: 0.55, delay: 0.28 }}
               className="mt-4 max-w-md text-base leading-8 text-white/70 sm:text-lg"
             >
-              از پایه اول تا دوازدهم، مطابق کتاب درسی وزارت — راهنمایی سقراطی برای دانش‌آموز، گزارش شفاف برای ولی، و ابزارهای سریع برای معلم و مدرسه.
+              از پایه اول تا دوازدهم، مطابق کتاب درسی وزارت — راهنمایی سقراطی برای دانش‌آموز، گزارش شفاف برای ولی، و ابزار‌های سریع برای معلم و مدرسه.
             </motion.p>
 
             <motion.div
@@ -121,7 +121,7 @@ function TutorPreview() {
 
         <div className="space-y-3">
           <div className="ms-auto max-w-[88%] rounded-2xl rounded-es-md bg-white/10 px-3.5 py-3 text-sm leading-7 text-white/90">
-            جمع و تفریق کسرها رو از کجا باید شروع کنم؟
+            جمع و تفریق کسر‌ها رو از کجا باید شروع کنم؟
           </div>
           <div className="max-w-[92%] rounded-2xl rounded-ee-md bg-gradient-to-l from-primary/40 to-primary/20 px-3.5 py-3 text-sm leading-7 text-white">
             <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-teal-100">

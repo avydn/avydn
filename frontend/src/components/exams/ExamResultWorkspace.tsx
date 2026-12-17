@@ -184,7 +184,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-bold text-muted-fg">
                     سوال {toFaDigits(String(index + 1))} ·{" "}
-                    {TYPE_LABELS[question.type]} · {question.points} نمره
+                    {TYPE_LABELS[question.type]} · {toFaDigits(question.points)} نمره
                   </p>
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-bold ${

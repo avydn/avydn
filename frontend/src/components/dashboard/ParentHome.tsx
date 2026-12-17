@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { GRADES } from "@/lib/auth/types";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { fetchMyChildren } from "@/lib/api/profile";
 import { downloadWeeklyReportPdf, getParentDashboard } from "@/lib/api/dashboard";
 import { getSubjectLabel } from "@/lib/curriculum";
@@ -209,7 +210,7 @@ export function ParentHome() {
           delay={0.08}
           icon={Flame}
           tone="accent"
-          label="روزهای پیاپی"
+          label="روز‌های پیاپی"
           value={data.streakDays}
           hint="پیوستگی مطالعه فرزند"
         />
@@ -309,7 +310,7 @@ export function ParentHome() {
                   key={q.id}
                   className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2.5"
                 >
-                  <p className="text-[11px] font-bold text-muted-fg">سوال {index + 1}</p>
+                  <p className="text-[11px] font-bold text-muted-fg">سوال {toFaDigits(index + 1)}</p>
                   <p className="mt-0.5 text-sm font-bold leading-5">{q.question}</p>
                   <p className="mt-0.5 text-[11px] leading-5 text-muted-fg">{q.hint}</p>
                   <button
@@ -417,7 +418,7 @@ export function ParentHome() {
                         </p>
                       </div>
                       <span className="text-sm font-extrabold" dir="ltr">
-                        {topic.mastery}٪
+                        {toFaDigits(topic.mastery)}٪
                       </span>
                     </div>
                     <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-soft">
@@ -459,7 +460,7 @@ export function ParentHome() {
                         </span>
                       </span>
                       <span className="shrink-0 font-extrabold text-primary-deep" dir="ltr">
-                        {topic.mastery}٪
+                        {toFaDigits(topic.mastery)}٪
                       </span>
                     </li>
                   ))}

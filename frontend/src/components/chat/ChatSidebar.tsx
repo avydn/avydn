@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { Archive, History, MessageSquarePlus, Pencil, Search, Trash2, X } from "lucide-react";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { SUBJECTS } from "@/lib/auth/types";
 import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
 import { needsRenewalCta } from "@/lib/chat/types";
@@ -28,11 +29,11 @@ function formatRelative(iso: string) {
   const diff = Date.now() - new Date(iso).getTime();
   const minutes = Math.floor(diff / 60000);
   if (minutes < 1) return "همین الان";
-  if (minutes < 60) return `${minutes} دقیقه پیش`;
+  if (minutes < 60) return `${toFaDigits(minutes)} دقیقه پیش`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return `${hours} ساعت پیش`;
+  if (hours < 24) return `${toFaDigits(hours)} ساعت پیش`;
   const days = Math.floor(hours / 24);
-  if (days < 7) return `${days} روز پیش`;
+  if (days < 7) return `${toFaDigits(days)} روز پیش`;
   return new Intl.DateTimeFormat("fa-IR", {
     month: "short",
     day: "numeric",
@@ -154,12 +155,12 @@ export function ChatSidebar({
         className={`fixed inset-y-0 start-0 z-40 flex w-[min(100%,20rem)] flex-col border-e border-border/80 bg-surface/95 shadow-[var(--shadow-lift)] outline-none transition-transform duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:order-first lg:w-80 lg:translate-x-0 lg:shadow-none ${
           open ? "translate-x-0" : "translate-x-full lg:translate-x-0"
         }`}
-        aria-label="تاریخچه گفتگوها"
+        aria-label="تاریخچه گفتگو‌ها"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
           <div>
             <p className="text-xs font-semibold text-primary-deep">تاریخچه</p>
-            <h2 className="text-base font-extrabold">گفتگوهای شما</h2>
+            <h2 className="text-base font-extrabold">گفتگو‌های شما</h2>
           </div>
           <button
             type="button"
@@ -174,14 +175,14 @@ export function ChatSidebar({
         <div className="border-b border-border/70 px-4 py-3">
           {onSearch ? (
             <label className="mb-2 block">
-              <span className="sr-only">جستجوی گفتگوها</span>
+              <span className="sr-only">جستجوی گفتگو‌ها</span>
               <span className="flex items-center gap-2 rounded-xl border border-border bg-surface px-3">
                 <Search className="h-4 w-4 text-muted-fg" aria-hidden />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
                   maxLength={100}
-                  placeholder="جستجو در گفتگوها…"
+                  placeholder="جستجو در گفتگو‌ها…"
                   className="min-h-10 w-full bg-transparent text-sm outline-none"
                 />
               </span>
@@ -193,7 +194,7 @@ export function ChatSidebar({
           </button>
           {usage ? (
             <p className="mt-2 text-center text-xs text-muted-fg">
-              امروز {usage.used} از {usage.limit} سوال
+              امروز {toFaDigits(usage.used)} از {toFaDigits(usage.limit)} سوال
               {needsRenewalCta(usage) ? (
                 <>
                   {" · "}

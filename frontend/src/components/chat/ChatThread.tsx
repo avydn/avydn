@@ -8,6 +8,7 @@ import type {
   ChatMessageMeta,
   ChatToolStatus,
 } from "@/lib/chat/types";
+import { toFaDigits } from "@/lib/calendar/jalali";
 
 type ChatThreadProps = {
   messages: ChatMessage[];
@@ -22,9 +23,9 @@ type ChatThreadProps = {
 const TOOL_LABEL: Record<string, string> = {
   search_textbook: "جستجو در دانشنامه",
   get_my_weak_topics: "بررسی نقاط ضعف",
-  get_my_tasks: "بررسی تسکها",
+  get_my_tasks: "بررسی تسک‌ها",
   get_my_study_stats: "بررسی زمان مطالعه",
-  get_my_exam_history: "بررسی آزمونها",
+  get_my_exam_history: "بررسی آزمون‌ها",
 };
 
 function citationsOf(message: ChatMessage): ChatCitation[] {
@@ -160,13 +161,13 @@ function CitationList({ citations }: { citations: ChatCitation[] }) {
   return (
     <details className="mt-3 rounded-xl border border-border/70 bg-surface/60 px-3 py-2 text-xs">
       <summary className="cursor-pointer font-bold text-primary-deep">
-        منابع ({citations.length})
+        منابع ({toFaDigits(citations.length)})
       </summary>
       <ul className="mt-2 space-y-1">
         {citations.map((citation) => (
           <li key={`${citation.documentId}-${citation.page ?? "-"}`}>
             {citation.title}
-            {citation.page ? `، ص. ${citation.page}` : ""}
+            {citation.page ? `، ص. ${toFaDigits(citation.page)}` : ""}
           </li>
         ))}
       </ul>
