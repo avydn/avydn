@@ -299,9 +299,7 @@ export class IdentityFacade {
       await this.mailer.send(message);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      this.logger.error(
-        `Failed to send transactional email to ${message.to}: ${detail}`,
-      );
+      this.logger.error(`Failed to send transactional email: ${detail}`);
     }
   }
 
