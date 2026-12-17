@@ -10,6 +10,7 @@ import type {
   CompleteRefundInput,
   CreatePaymentInput,
   CreateRefundRequestInput,
+  MarkPaymentFailedResult,
   PaymentRecord,
   PaymentStatus,
   RefundRequestRecord,
@@ -243,15 +244,23 @@ export class PrismaBillingRepository implements BillingRepository {
   async markPaymentFailed(
     paymentId: string,
     rawPayload: unknown,
-  ): Promise<PaymentRecord> {
-    const row = await this.prisma.payment.update({
-      where: { id: paymentId },
+  ): Promise<MarkPaymentFailedResult> {
+    // Conditional claim: a paid/refunded payment is terminal and must never be
+    // downgraded by a late failure callback (#113).
+    const claimed = await this.prisma.payment.updateMany({
+      where: { id: paymentId, status: 'pending' },
       data: {
         status: 'failed',
         rawPayload: rawPayload as Prisma.InputJsonValue,
       },
     });
-    return this.mapPayment(row);
+    const row = await this.prisma.payment.findUnique({
+      where: { id: paymentId },
+    });
+    if (!row) {
+      throw new Error('Payment missing after failed transition');
+    }
+    return { applied: claimed.count > 0, payment: this.mapPayment(row) };
   }
 
   async listLiveSubscriptionsEndingSoon(
