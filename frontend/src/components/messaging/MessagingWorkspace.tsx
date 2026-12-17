@@ -10,6 +10,7 @@ import {
   sendMessage,
 } from "@/lib/api/messaging";
 import { MessagingError, type DirectMessage, type ThreadSummary } from "@/lib/messaging/types";
+import { pollDelay, startPollTimer } from "@/lib/messaging/poll-backoff";
 import { DashboardPage, DashboardSkeleton } from "@/components/dashboard/ui";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { MessagePane } from "./MessagePane";
@@ -79,23 +80,19 @@ export function MessagingWorkspace() {
   // Poll only while the tab is visible; back off after repeated failures.
   useEffect(() => {
     if (!activeId) return;
-    let stopped = false;
-    const poll = async () => {
-      if (stopped || document.visibilityState !== "visible") return;
-      try {
-        await loadMessages(activeId);
-        const next = await refreshThreads();
-        if (next.some((thread) => thread.id === activeId)) failureCount.current = 0;
-      } catch {
-        failureCount.current += 1;
-      }
-    };
-    const delay = Math.min(30_000, 4000 * Math.max(1, failureCount.current));
-    const timer = setInterval(() => void poll(), delay);
-    return () => {
-      stopped = true;
-      clearInterval(timer);
-    };
+    return startPollTimer({
+      poll: async () => {
+        try {
+          await loadMessages(activeId);
+          const next = await refreshThreads();
+          if (next.some((thread) => thread.id === activeId)) failureCount.current = 0;
+        } catch {
+          failureCount.current += 1;
+        }
+      },
+      nextDelay: () => pollDelay(failureCount.current),
+      isVisible: () => document.visibilityState === "visible",
+    });
   }, [activeId, loadMessages, refreshThreads]);
 
   useEffect(() => {
