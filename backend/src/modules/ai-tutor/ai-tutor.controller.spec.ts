@@ -39,6 +39,7 @@ import { GetConversationUseCase } from './application/get-conversation.use-case'
 import { GetDailyUsageUseCase } from './application/get-daily-usage.use-case';
 import { GetProgressSignalsUseCase } from './application/get-progress-signals.use-case';
 import { ListConversationsUseCase } from './application/list-conversations.use-case';
+import { UpdateConversationUseCase } from './application/update-conversation.use-case';
 import { SendMessageUseCase } from './application/send-message.use-case';
 import { UploadAttachmentUseCase } from './application/upload-attachment.use-case';
 import { AiTutorDomainError } from './domain/ai-tutor.errors';
@@ -130,6 +131,7 @@ describe('AiTutorController (http)', () => {
         { provide: BillingFacade, useValue: new FakeBillingFacade() },
         { provide: ShutdownSignalService, useValue: shutdown },
         ListConversationsUseCase,
+        UpdateConversationUseCase,
         GetConversationUseCase,
         GetDailyUsageUseCase,
         GetProgressSignalsUseCase,
@@ -541,5 +543,101 @@ describe('AiTutorController (http)', () => {
       payload,
     });
     expect(uploaded.statusCode).toBe(403);
+  });
+
+  // #118: the PATCH body is JSON, so `archived` must be a real boolean.
+  // Under the global ValidationPipe's implicit conversion, a plain
+  // @IsBoolean() would coerce the strings "true"/"false" (with "false"
+  // becoming true), so the DTO must keep the raw value for validation.
+  it('archives and unarchives a conversation with a JSON boolean body', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { subject: 'math' },
+    });
+    const conversation = JSON.parse(created.payload) as { id: string };
+
+    const archived = await app.inject({
+      method: 'PATCH',
+      url: `/conversations/${conversation.id}`,
+      headers: { authorization: STUDENT_HEADER },
+      payload: { archived: true },
+    });
+    expect(archived.statusCode).toBe(200);
+    expect((JSON.parse(archived.payload) as { id: string }).id).toBe(
+      conversation.id,
+    );
+
+    const active = await app.inject({
+      method: 'GET',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(JSON.parse(active.payload)).toHaveLength(0);
+
+    const archivedList = await app.inject({
+      method: 'GET',
+      url: '/conversations?archived=true',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    const archivedItems = (
+      JSON.parse(archivedList.payload) as {
+        items: Array<{ id: string; archivedAt: string | null }>;
+      }
+    ).items;
+    expect(archivedItems).toHaveLength(1);
+    expect(archivedItems[0].id).toBe(conversation.id);
+    expect(archivedItems[0].archivedAt).not.toBeNull();
+
+    const unarchived = await app.inject({
+      method: 'PATCH',
+      url: `/conversations/${conversation.id}`,
+      headers: { authorization: STUDENT_HEADER },
+      payload: { archived: false },
+    });
+    expect(unarchived.statusCode).toBe(200);
+
+    const activeAgain = await app.inject({
+      method: 'GET',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    const activeItems = JSON.parse(activeAgain.payload) as Array<{
+      id: string;
+      archivedAt: string | null;
+    }>;
+    expect(activeItems).toHaveLength(1);
+    expect(activeItems[0].archivedAt).toBeNull();
+  });
+
+  it.each(['true', 'false', '1', '0'])(
+    'rejects the boolean-string %s for archived in the PATCH body',
+    async (raw) => {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/conversations',
+        headers: { authorization: STUDENT_HEADER },
+        payload: { subject: 'math' },
+      });
+      const conversation = JSON.parse(created.payload) as { id: string };
+
+      const response = await app.inject({
+        method: 'PATCH',
+        url: `/conversations/${conversation.id}`,
+        headers: { authorization: STUDENT_HEADER },
+        payload: { archived: raw },
+      });
+      expect(response.statusCode).toBe(400);
+    },
+  );
+
+  it('keeps the archived query filter as a boolean-string', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/conversations?archived=not-a-boolean',
+      headers: { authorization: STUDENT_HEADER },
+    });
+    expect(response.statusCode).toBe(400);
   });
 });

@@ -277,10 +277,7 @@ export class AiTutorController {
   ) {
     const conversation = await this.tutor.update(user, id, {
       title: body.title,
-      archived:
-        body.archived === undefined
-          ? undefined
-          : body.archived === 'true' || body.archived === '1',
+      archived: body.archived,
     });
     return serializeConversation(conversation);
   }

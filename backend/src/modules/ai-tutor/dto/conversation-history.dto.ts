@@ -1,6 +1,7 @@
 import { ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  IsBoolean,
   IsBooleanString,
   IsInt,
   IsOptional,
@@ -47,10 +48,17 @@ export class UpdateConversationDto {
   @MaxLength(120)
   title?: string;
 
-  @ApiPropertyOptional()
+  // #118: the PATCH body is JSON, so `archived` is a real boolean. The
+  // global ValidationPipe enables implicit conversion, which would coerce
+  // the strings "true"/"false" for a boolean-typed property (and turn
+  // "false" into true); restoring the raw value keeps @IsBoolean() strict
+  // so boolean-strings are rejected. The list query keeps
+  // IsBooleanString because query params are always strings.
+  @ApiPropertyOptional({ type: Boolean })
   @IsOptional()
-  @IsBooleanString()
-  archived?: string;
+  @Transform(({ obj }) => (obj as { archived?: unknown }).archived)
+  @IsBoolean()
+  archived?: boolean;
 }
 
 export class ConversationMessagesQueryDto {
