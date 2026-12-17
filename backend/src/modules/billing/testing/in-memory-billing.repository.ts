@@ -8,6 +8,7 @@ import type {
   CompleteRefundInput,
   CreatePaymentInput,
   CreateRefundRequestInput,
+  MarkPaymentFailedResult,
   PaymentRecord,
   RefundRequestRecord,
   RefundRequestStatus,
@@ -214,13 +215,17 @@ export class InMemoryBillingRepository implements BillingRepository {
   async markPaymentFailed(
     paymentId: string,
     rawPayload: unknown,
-  ): Promise<PaymentRecord> {
+  ): Promise<MarkPaymentFailedResult> {
     const payment = this.payments.get(paymentId);
     if (!payment) throw new Error('missing payment');
+    // Mirror the Prisma `updateMany where status: 'pending'` claim (#113).
+    if (payment.status !== 'pending') {
+      return { applied: false, payment: clonePayment(payment) };
+    }
     payment.status = 'failed';
     payment.rawPayload = rawPayload;
     payment.updatedAt = new Date();
-    return clonePayment(payment);
+    return { applied: true, payment: clonePayment(payment) };
   }
 
   async listLiveSubscriptionsEndingSoon(

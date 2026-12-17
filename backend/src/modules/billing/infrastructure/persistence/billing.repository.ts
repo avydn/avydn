@@ -65,6 +65,13 @@ export type CompletePaidPaymentResult = {
   subscription: SubscriptionRecord;
 };
 
+export type MarkPaymentFailedResult = {
+  /** True only when this call moved the payment pending -> failed. */
+  applied: boolean;
+  /** Row after the attempt; a terminal row is returned unchanged. */
+  payment: PaymentRecord;
+};
+
 export type RefundRequestRecord = {
   id: string;
   paymentId: string;
@@ -114,10 +121,15 @@ export interface BillingRepository {
   completePaidPayment(
     input: CompletePaidPaymentInput,
   ): Promise<CompletePaidPaymentResult>;
+  /**
+   * Atomic pending -> failed transition. Never overwrites a terminal payment
+   * (paid/failed/refunded), so a late failure callback cannot clobber a
+   * concurrently completed payment.
+   */
   markPaymentFailed(
     paymentId: string,
     rawPayload: unknown,
-  ): Promise<PaymentRecord>;
+  ): Promise<MarkPaymentFailedResult>;
   listLiveSubscriptionsEndingSoon(
     now: Date,
     until: Date,

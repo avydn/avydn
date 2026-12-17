@@ -20,6 +20,7 @@ import type { PaymentGateway } from '../infrastructure/payment/payment.gateway';
 import { BillingDomainError } from '../domain/billing.errors';
 import { addCalendarDays } from '../domain/subscription-period';
 import { InMemoryBillingRepository } from '../testing/in-memory-billing.repository';
+import type { MarkPaymentFailedResult } from '../infrastructure/persistence/billing.repository';
 import { InMemoryMailer } from '../../mail/testing/in-memory.mailer';
 import { BillingFacade } from './billing.facade';
 import { CompletePaymentUseCase } from './complete-payment.use-case';
@@ -122,8 +123,8 @@ function buildFacade(
     'http://localhost:3001',
     'api/v1',
   ),
+  repo = new InMemoryBillingRepository(),
 ) {
-  const repo = new InMemoryBillingRepository();
   const config = testConfig(configOverrides);
   const mailer = new InMemoryMailer();
   const profileFacade = new ProfileFacade(
@@ -165,6 +166,24 @@ function buildFacade(
     new RejectRefundUseCase(repo),
   );
   return { facade, repo, profiles, mailer };
+}
+
+/**
+ * #113 race double: runs an interleaved action exactly when a failure callback
+ * is about to mark the payment failed, i.e. after it already read the payment.
+ */
+class InterleavedFailureRepository extends InMemoryBillingRepository {
+  beforeMarkFailed: (() => Promise<void>) | null = null;
+
+  override async markPaymentFailed(
+    paymentId: string,
+    rawPayload: unknown,
+  ): Promise<MarkPaymentFailedResult> {
+    const hook = this.beforeMarkFailed;
+    this.beforeMarkFailed = null;
+    if (hook) await hook();
+    return super.markPaymentFailed(paymentId, rawPayload);
+  }
 }
 
 describe('Billing use cases', () => {
@@ -498,5 +517,152 @@ describe('Billing use cases', () => {
     stored.reminderSentForEndsAt = null;
     const tooEarly = await facade.sendExpiryReminders(now);
     expect(tooEarly.sent).toBe(0);
+  });
+
+  describe('payment failure vs completion race (#113)', () => {
+    it('keeps a concurrently paid payment when a late failure callback arrives', async () => {
+      const racingRepo = new InterleavedFailureRepository();
+      const { facade: racingFacade } = buildFacade(
+        profiles,
+        {},
+        undefined,
+        racingRepo,
+      );
+      const checkout = await racingFacade.checkout(studentAuth(), {
+        planCode: 'student_monthly',
+        acceptedTerms: true,
+      });
+
+      // The failure callback already read the payment as pending; the
+      // successful callback completes it before the failure write lands.
+      racingRepo.beforeMarkFailed = async () => {
+        const paid = await racingFacade.completePayment({
+          authority: checkout.authority,
+          status: 'OK',
+        });
+        expect(paid.status).toBe('paid');
+      };
+
+      const late = await racingFacade.completePayment({
+        authority: checkout.authority,
+        status: 'NOK',
+      });
+
+      expect(late).toMatchObject({
+        status: 'failed',
+        outcome: 'cancelled',
+        alreadyProcessed: true,
+      });
+      expect(
+        (await racingRepo.findPaymentByAuthority(checkout.authority))?.status,
+      ).toBe('paid');
+      expect(
+        await racingRepo.findLiveSubscription(STUDENT_ID, new Date()),
+      ).not.toBeNull();
+      expect(await racingFacade.getDailyQuestionLimit(STUDENT_ID)).toBe(50);
+    });
+
+    it('does not downgrade a paid payment when a failure callback arrives later', async () => {
+      const checkout = await facade.checkout(studentAuth(), {
+        planCode: 'student_monthly',
+        acceptedTerms: true,
+      });
+      await facade.completePayment({
+        authority: checkout.authority,
+        status: 'OK',
+      });
+
+      const late = await facade.completePayment({
+        authority: checkout.authority,
+        status: 'NOK',
+      });
+
+      expect(late).toMatchObject({
+        status: 'failed',
+        outcome: 'cancelled',
+        alreadyProcessed: true,
+      });
+      expect(
+        (await repo.findPaymentByAuthority(checkout.authority))?.status,
+      ).toBe('paid');
+      expect(await facade.getDailyQuestionLimit(STUDENT_ID)).toBe(50);
+    });
+
+    it('treats a repeated failure callback as already processed without error', async () => {
+      const checkout = await facade.checkout(studentAuth(), {
+        planCode: 'student_monthly',
+        acceptedTerms: true,
+      });
+      const first = await facade.completePayment({
+        authority: checkout.authority,
+        status: 'NOK',
+      });
+      const second = await facade.completePayment({
+        authority: checkout.authority,
+        status: 'NOK',
+      });
+
+      expect(first.alreadyProcessed).toBe(false);
+      expect(second).toMatchObject({
+        status: 'failed',
+        outcome: 'cancelled',
+        alreadyProcessed: true,
+      });
+      expect(
+        (await repo.findPaymentByAuthority(checkout.authority))?.status,
+      ).toBe('failed');
+    });
+
+    it('returns the successful result when verify rejects after the payment was completed', async () => {
+      const racingRepo = new InterleavedFailureRepository();
+      const fake = new FakePaymentGateway('http://localhost:3001', 'api/v1');
+      const failingGateway: PaymentGateway = {
+        providerName: 'fake',
+        createPayment: (input) => fake.createPayment(input),
+        verifyPayment: () => {
+          throw new BillingDomainError('PAYMENT_FAILED', 'پرداخت تأیید نشد.');
+        },
+        refundPayment: (input) => fake.refundPayment(input),
+      };
+      const { facade: racingFacade } = buildFacade(
+        profiles,
+        {},
+        failingGateway,
+        racingRepo,
+      );
+      const checkout = await racingFacade.checkout(studentAuth(), {
+        planCode: 'student_monthly',
+        acceptedTerms: true,
+      });
+
+      // A concurrent webhook completes the payment while verify is rejecting.
+      racingRepo.beforeMarkFailed = async () => {
+        await racingRepo.completePaidPayment({
+          paymentId: checkout.paymentId,
+          refId: 'REF-RACE',
+          rawPayload: { race: true },
+          now: new Date(),
+          periodDays: 30,
+          planCode: 'student_monthly',
+          provider: 'fake',
+        });
+      };
+
+      const result = await racingFacade.completePayment({
+        authority: checkout.authority,
+        status: 'OK',
+      });
+
+      expect(result).toMatchObject({
+        status: 'paid',
+        outcome: 'already_processed',
+        alreadyProcessed: true,
+      });
+      expect(result.receipt?.refId).toBe('REF-RACE');
+      expect(
+        (await racingRepo.findPaymentByAuthority(checkout.authority))?.status,
+      ).toBe('paid');
+      expect(await racingFacade.getDailyQuestionLimit(STUDENT_ID)).toBe(50);
+    });
   });
 });
