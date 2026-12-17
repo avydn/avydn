@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { History } from "lucide-react";
 import { SUBJECTS, getSubjectsForGrade, type SubjectId } from "@/lib/auth/types";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { useAuth } from "@/contexts/auth-context";
 import {
   createConversation,
@@ -576,7 +577,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
               </button>
             ) : null}
             <p className="text-xs text-muted-fg">
-              {loadingList ? "…" : `${summaries.length} گفتگو`}
+              {loadingList ? "…" : `${toFaDigits(summaries.length)} گفتگو`}
             </p>
           </div>
         </div>

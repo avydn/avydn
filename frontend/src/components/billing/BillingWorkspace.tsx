@@ -13,6 +13,7 @@ import {
   startCheckout,
 } from "@/lib/api/billing";
 import { fetchMyChildren } from "@/lib/api/profile";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import {
   BillingError,
   formatFaDate,
@@ -225,7 +226,7 @@ export function BillingWorkspace() {
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {active && endsLabel ? (
               <p className="inline-flex rounded-xl border border-primary/30 bg-soft/60 px-3 py-1.5 text-xs font-semibold text-primary-deep">
-                اشتراک فعال تا {endsLabel} · {subscription?.dailyQuestionLimit} سوال در روز
+                اشتراک فعال تا {endsLabel} · {subscription ? toFaDigits(subscription.dailyQuestionLimit) : ""} سوال در روز
               </p>
             ) : expired && endsLabel ? (
               <p className="inline-flex rounded-xl border border-warning/30 bg-warning-soft px-3 py-1.5 text-xs font-semibold text-warning-deep">
@@ -325,7 +326,7 @@ export function BillingWorkspace() {
               <ul className="mt-3 flex-1 space-y-2 text-sm leading-6 text-muted-fg">
                 <li className="flex items-start gap-2">
                   <Check className="mt-1 h-4 w-4 shrink-0 text-primary-deep" aria-hidden />
-                  {plan.dailyQuestionLimit} سوال در روز با معلم هوشمند
+                  {toFaDigits(plan.dailyQuestionLimit)} سوال در روز با معلم هوشمند
                   {plan.dailyQuestionLimit === PAID_DAILY_QUESTION_LIMIT
                     ? " (۵ برابر پلن رایگان)"
                     : ""}

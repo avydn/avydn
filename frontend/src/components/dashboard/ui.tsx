@@ -3,6 +3,7 @@
 import { useEffect, useId, useState, type ReactNode } from "react";
 import { motion, useReducedMotion, type HTMLMotionProps } from "framer-motion";
 import type { LucideIcon } from "lucide-react";
+import { toFaDigits } from "@/lib/calendar/jalali";
 
 export const easeOut = [0.22, 1, 0.36, 1] as const;
 
@@ -150,8 +151,8 @@ export function AnimatedNumber({
   }, [value, duration, reduce]);
 
   return (
-    <span className={className} dir="ltr">
-      {reduce ? value : display}
+    <span className={className}>
+      {toFaDigits(reduce ? value : display)}
     </span>
   );
 }

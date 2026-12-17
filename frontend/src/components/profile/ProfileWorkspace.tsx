@@ -553,7 +553,7 @@ function ProfileEditForm({ user }: { user: User }) {
             <Field
               label="کد دعوت فرزند"
               error={visibleErrors.childInviteCode}
-              hint="کد را از پروفایل دانش‌آموز بگیرید — کدهای جدید ۸ نویسه‌ای‌اند و کدهای قدیمی ۴ نویسه‌ای هم پذیرفته می‌شوند"
+              hint="کد را از پروفایل دانش‌آموز بگیرید — کد‌های جدید ۸ نویسه‌ای‌اند و کد‌های قدیمی ۴ نویسه‌ای هم پذیرفته می‌شوند"
             >
             <TextInput
               name="childInviteCode"

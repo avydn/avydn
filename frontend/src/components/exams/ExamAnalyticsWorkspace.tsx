@@ -234,7 +234,7 @@ export function ExamAnalyticsWorkspace() {
                 {analysis.scoreDistribution.map((bucket) => (
                   <div key={bucket.bucket}>
                     <div className="flex justify-between text-xs font-semibold text-muted-fg">
-                      <span dir="ltr">{bucket.bucket}%</span>
+                      <span>{toFaDigits(bucket.bucket)}%</span>
                       <span>{toFaDigits(String(bucket.count))}</span>
                     </div>
                     <div className="mt-1 h-2 overflow-hidden rounded-full bg-soft">
@@ -276,7 +276,7 @@ export function ExamAnalyticsWorkspace() {
                         </td>
                         <td>{toFaDigits(String(question.answered))}</td>
                         <td>{toFaDigits(String(question.correct))}</td>
-                        <td dir="ltr">{toFaDigits(String(question.correctRate))}%</td>
+                        <td>{toFaDigits(String(question.correctRate))}%</td>
                         <td>{question.misconception ?? "—"}</td>
                       </tr>
                     ))}
@@ -382,7 +382,7 @@ export function ExamAnalyticsWorkspace() {
                     className="flex items-center justify-between gap-3 border-b border-border/60 pb-2 text-sm last:border-0"
                   >
                     <span>{point.examTitle}</span>
-                    <span dir="ltr" className="font-bold">
+                    <span className="font-bold">
                       {toFaDigits(String(point.percent))}%
                     </span>
                   </li>
@@ -401,7 +401,7 @@ export function ExamAnalyticsWorkspace() {
                   student.subjects.map((subject) => (
                     <div key={subject.subject} className="flex justify-between text-sm">
                       <span>{getSubjectLabel(subject.subject as never)}</span>
-                      <span dir="ltr">{toFaDigits(String(subject.averagePercent))}%</span>
+                      <span>{toFaDigits(String(subject.averagePercent))}%</span>
                     </div>
                   ))
                 )}
@@ -416,7 +416,7 @@ export function ExamAnalyticsWorkspace() {
                   student.topics.map((topic) => (
                     <div key={topic.topic} className="flex justify-between text-sm">
                       <span>{topic.topic}</span>
-                      <span dir="ltr">{toFaDigits(String(topic.correctRate))}%</span>
+                      <span>{toFaDigits(String(topic.correctRate))}%</span>
                     </div>
                   ))
                 )}

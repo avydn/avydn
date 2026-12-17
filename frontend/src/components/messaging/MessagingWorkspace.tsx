@@ -47,7 +47,7 @@ export function MessagingWorkspace() {
         if (!cancelled && next.length > 0) setActiveId((current) => current ?? next[0].id);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری پیامها ناموفق بود. دوباره تلاش کنید."));
+        if (!cancelled) setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -65,7 +65,7 @@ export function MessagingWorkspace() {
         current.map((thread) => (thread.id === threadId ? { ...thread, unreadCount: 0 } : thread)),
       );
     } catch (err) {
-      setError(messageOf(err, "بارگذاری پیامها ناموفق بود. دوباره تلاش کنید."));
+      setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setMessagesLoading(false);
     }
@@ -152,7 +152,7 @@ export function MessagingWorkspace() {
   }
 
   if (loading) {
-    return <DashboardSkeleton label="در حال بارگذاری پیامها" />;
+    return <DashboardSkeleton label="در حال بارگذاری پیام‌ها" />;
   }
 
   return (
@@ -163,7 +163,7 @@ export function MessagingWorkspace() {
       <div className="grid h-[calc(100dvh-8rem)] min-h-0 overflow-hidden rounded-2xl border border-border/70 bg-surface/80 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside className={`${mobilePane ? "hidden" : "flex"} min-h-0 flex-col border-e border-border/70`}>
           <div className="border-b border-border/70 px-4 py-3">
-            <h1 className="text-base font-extrabold">پیامها</h1>
+            <h1 className="text-base font-extrabold">پیام‌ها</h1>
             <p className="text-[11px] text-muted-fg">پشتیبانی دمو</p>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto">

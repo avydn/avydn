@@ -20,6 +20,7 @@ import {
   type StudyPlan,
 } from "@/lib/planner/types";
 import { runApplyFlow } from "@/lib/planner/apply-flow";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import {
   DashboardPage,
   DashboardPanel,
@@ -79,7 +80,7 @@ export function PlannerWorkspace() {
     void Promise.resolve()
       .then(() => reload())
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری برنامهها ناموفق بود. دوباره تلاش کنید."));
+        if (!cancelled) setError(messageOf(err, "بارگذاری برنامه‌ها ناموفق بود. دوباره تلاش کنید."));
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -157,7 +158,7 @@ export function PlannerWorkspace() {
       },
       onApplied: (applied) => {
         setDraft({ ...draft, ...applied });
-        setNotice("برنامه اعمال شد و تسکها ساخته شدند.");
+        setNotice("برنامه اعمال شد و تسک‌ها ساخته شدند.");
       },
       onError: setError,
       onSettled: () => {
@@ -230,7 +231,7 @@ export function PlannerWorkspace() {
       <PageHero
         kicker="دستیار تحصیلی"
         title="برنامه\u200cریزی مطالعه"
-        description="برنامه پیشنهادی بر اساس آزمونها، مطالعه ثبتشده و ظرفیت شماست. هیچ تسکی پیش از تأیید شما ساخته نمیشود."
+        description="برنامه پیشنهادی بر اساس آزمون‌ها، مطالعه ثبتشده و ظرفیت شماست. هیچ تسکی پیش از تأیید شما ساخته نمیشود."
         action={
           <Link href="/home" className="btn-secondary btn-compact">
             بازگشت به خانه
@@ -272,7 +273,7 @@ export function PlannerWorkspace() {
 
         <DashboardPanel>
           <PanelHeader
-            title={draft ? "پیشنویس هفته" : "برنامهای ساخته نشده"}
+            title={draft ? "پیشنویس هفته" : "برنامه‌ای ساخته نشده"}
             icon={CalendarCheck}
             action={
               draft && draft.status === "draft" ? (
@@ -299,7 +300,7 @@ export function PlannerWorkspace() {
           />
           {overCapacity ? (
             <p role="alert" className="mb-3 text-xs text-danger">
-              مجموع زمان یک روز از ظرفیت تعیینشده تجاوز کرد. لطفاً زمانها را کاهش دهید.
+              مجموع زمان یک روز از ظرفیت تعیینشده تجاوز کرد. لطفاً زمان‌ها را کاهش دهید.
             </p>
           ) : null}
           {!draft ? (
@@ -334,12 +335,12 @@ export function PlannerWorkspace() {
       </div>
 
       <DashboardPanel className="mt-4">
-        <PanelHeader title="برنامههای من" icon={CalendarCheck} />
+        <PanelHeader title="برنامه‌های من" icon={CalendarCheck} />
         {loading ? (
           <div className="h-16 animate-pulse rounded-xl bg-soft/40" role="status" />
         ) : plans.length === 0 ? (
           <p className="text-sm text-muted-fg">
-            برنامه ذخیرهشدهای وجود ندارد. یک برنامه پیشنهادی بسازید.
+            برنامه ذخیره‌شده‌ای وجود ندارد. یک برنامه پیشنهادی بسازید.
           </p>
         ) : (
           <ul className="divide-y divide-border/60">
@@ -347,8 +348,8 @@ export function PlannerWorkspace() {
               <li key={plan.id} className="flex flex-wrap items-center gap-3 py-3">
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{plan.title}</p>
-                  <p className="text-xs text-muted-fg" dir="ltr">
-                    {plan.weekStart} · {plan.items.length} آیتم
+                  <p className="text-xs text-muted-fg">
+                    <span dir="ltr">{plan.weekStart}</span> · {toFaDigits(plan.items.length)} آیتم
                   </p>
                 </div>
                 <PlanStatus status={plan.status} />
@@ -379,7 +380,7 @@ export function PlannerWorkspace() {
         title="اعمال برنامه"
         description={
           draft
-            ? `برنامه «${draft.title}» اعمال شود و ${items.length} تسک ساخته شود؟ پس از اعمال، این تسک‌ها در فهرست تسک‌های شما ساخته می‌شوند.`
+            ? `برنامه «${draft.title}» اعمال شود و ${toFaDigits(items.length)} تسک ساخته شود؟ پس از اعمال، این تسک‌ها در فهرست تسک‌های شما ساخته می‌شوند.`
             : ""
         }
         confirmLabel="اعمال برنامه"

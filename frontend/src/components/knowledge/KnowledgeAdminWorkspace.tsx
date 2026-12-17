@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, FileText, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { SUBJECTS, getSubjectLabel, type SubjectId } from "@/lib/curriculum";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import {
   createTextDocument,
   deleteKnowledgeDocument,
@@ -372,10 +373,10 @@ export function KnowledgeAdminWorkspace() {
                   >
                     <p className="font-bold">
                       {citation.title}
-                      {citation.page ? ` — ص. ${citation.page}` : ""}
+                      {citation.page ? ` — ص. ${toFaDigits(citation.page)}` : ""}
                     </p>
                     <p className="text-xs text-muted-fg">
-                      امتیاز مشابهت: {citation.score.toFixed(2)}
+                      امتیاز مشابهت: {toFaDigits(citation.score.toFixed(2))}
                     </p>
                   </div>
                 ))
@@ -406,7 +407,7 @@ export function KnowledgeAdminWorkspace() {
             aria-label="فیلتر درس"
             className="rounded-xl border border-border bg-surface px-3 py-2 text-sm"
           >
-            <option value="">همه درسها</option>
+            <option value="">همه درس‌ها</option>
             {SUBJECTS.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.label}
@@ -421,7 +422,7 @@ export function KnowledgeAdminWorkspace() {
             aria-label="فیلتر وضعیت"
             className="rounded-xl border border-border bg-surface px-3 py-2 text-sm"
           >
-            <option value="">همه وضعیتها</option>
+            <option value="">همه وضعیت‌ها</option>
             {(Object.keys(STATUS_LABEL) as KnowledgeStatus[]).map((value) => (
               <option key={value} value={value}>
                 {STATUS_LABEL[value]}
@@ -447,7 +448,7 @@ export function KnowledgeAdminWorkspace() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{document.title}</p>
                   <p className="text-xs text-muted-fg">
-                    {getSubjectLabel(document.subject as SubjectId)} • {document.chunkCount} تکه
+                    {getSubjectLabel(document.subject as SubjectId)} • {toFaDigits(document.chunkCount)} تکه
                   </p>
                   {document.errorMessage ? (
                     <p className="text-xs text-danger">{document.errorMessage}</p>

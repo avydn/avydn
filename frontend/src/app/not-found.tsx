@@ -26,7 +26,7 @@ export default function NotFound() {
           این صفحه پیدا نشد
         </h1>
         <p className="mt-2 text-sm leading-7 text-muted-fg sm:text-base">
-          آدرسی که باز کردید وجود ندارد یا جابه‌جا شده است. از یکی از مسیرهای زیر ادامه دهید.
+          آدرسی که باز کردید وجود ندارد یا جابه‌جا شده است. از یکی از مسیر‌های زیر ادامه دهید.
         </p>
         <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
           <Link href="/home" className="btn-primary">

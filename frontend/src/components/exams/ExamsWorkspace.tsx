@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchMyChildren } from "@/lib/api/profile";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import {
   deleteExam,
   getExamQuota,
@@ -155,11 +156,16 @@ export function ExamsWorkspace() {
     }
   }
 
-  const quotaLabel = quota?.unlimited
-    ? "بدون سقف"
-    : quota
-      ? `${quota.used} از ${quota.limit} در ماه ${quota.month}`
-      : "—";
+  const quotaLabel = quota?.unlimited ? (
+    "بدون سقف"
+  ) : quota ? (
+    <>
+      {toFaDigits(quota.used)} از {quota.limit != null ? toFaDigits(quota.limit) : "نامحدود"} در ماه{" "}
+      <span dir="ltr">{quota.month}</span>
+    </>
+  ) : (
+    "—"
+  );
   const showLoading = isParent && !childrenReady ? true : loading;
 
   if (isParent && childrenReady && children.length === 0) {
@@ -283,17 +289,17 @@ export function ExamsWorkspace() {
                         {exam.title}
                       </Link>
                       <p className="mt-1 text-sm text-muted-fg">
-                        پایه {exam.grade} · {getSubjectLabel(exam.subject as never)}
+                        پایه {toFaDigits(exam.grade)} · {getSubjectLabel(exam.subject as never)}
                         {exam.topic ? ` · ${exam.topic}` : ""}
                         {exam.difficulty
                           ? ` · ${DIFFICULTY_LABELS[exam.difficulty]}`
                           : ""}
                       </p>
                       <p className="mt-1 text-xs font-semibold text-muted-fg">
-                        {exam.questionCount} سوال · {STATUS_LABELS[exam.status]} ·{" "}
+                        {toFaDigits(exam.questionCount)} سوال · {STATUS_LABELS[exam.status]} ·{" "}
                         {ACCESS_LABELS[exam.access]}
                         {exam.durationMinutes
-                          ? ` · ${exam.durationMinutes} دقیقه`
+                          ? ` · ${toFaDigits(exam.durationMinutes)} دقیقه`
                           : ""}
                       </p>
                     </div>
@@ -350,9 +356,9 @@ export function ExamsWorkspace() {
                     <h2 className="text-base font-extrabold">{exam.title}</h2>
                     <p className="mt-1 text-sm text-muted-fg">
                       {getSubjectLabel(exam.subject as never)} · {exam.grade} ·{" "}
-                      {exam.questionCount} سوال
+                      {toFaDigits(exam.questionCount)} سوال
                       {exam.durationMinutes
-                        ? ` · ${exam.durationMinutes} دقیقه`
+                        ? ` · ${toFaDigits(exam.durationMinutes)} دقیقه`
                         : ""}
                     </p>
                   </div>

@@ -300,7 +300,7 @@ function renderWidget(
                 }
               : undefined
           }
-          error={status === "error" ? "بارگذاری تسکها ناموفق بود. دوباره تلاش کنید." : null}
+          error={status === "error" ? "بارگذاری تسک‌ها ناموفق بود. دوباره تلاش کنید." : null}
           onRetry={onRetry}
           className={SPANS[id]}
         />
@@ -416,7 +416,7 @@ function renderWidget(
       return shell(
         value?.enabled ? (
           <div>
-            <p className="font-display text-3xl font-extrabold text-primary-deep" dir="ltr">
+            <p className="font-display text-3xl font-extrabold text-primary-deep">
               {toFaDigits(value.traz)}
             </p>
             <p className="mt-1 text-xs text-muted-fg">

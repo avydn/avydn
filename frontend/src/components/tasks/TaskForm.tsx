@@ -10,6 +10,7 @@ import { SUBJECTS, getSubjectsForGrade, type SubjectId } from "@/lib/auth/types"
 import type { User } from "@/lib/auth/types";
 import {
   EFFORT_OPTIONS,
+  formatMinutes,
   KIND_LABELS,
   PRIORITY_LABELS,
   type CreateTaskInput,
@@ -188,9 +189,7 @@ export function TaskForm({
             >
               {EFFORT_OPTIONS.map((minutes) => (
                 <option key={minutes} value={minutes}>
-                  {minutes < 60
-                    ? `${minutes} دقیقه`
-                    : `${minutes / 60} ساعت`}
+                  {formatMinutes(minutes)}
                 </option>
               ))}
             </select>

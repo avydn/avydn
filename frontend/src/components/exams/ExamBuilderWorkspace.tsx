@@ -11,6 +11,7 @@ import {
   listQuestionTopics,
 } from "@/lib/api/exams";
 import { GRADES, SUBJECTS, getSubjectLabel } from "@/lib/curriculum";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import type { User } from "@/lib/auth/types";
 import { FormError, SubmitButton, TextInput, Field } from "@/components/auth/FormFields";
 import {
@@ -340,7 +341,7 @@ export function ExamBuilderWorkspace() {
                 بانک سوال · {getSubjectLabel(subject as never)}
               </h2>
               <span className="text-xs font-bold text-muted-fg">
-                {selected.size} انتخاب‌شده
+                {toFaDigits(selected.size)} انتخاب‌شده
               </span>
             </div>
             {loadingBank ? (

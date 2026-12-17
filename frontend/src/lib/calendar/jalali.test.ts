@@ -45,6 +45,11 @@ describe("day keys and formatting", () => {
   it("converts digits to Persian", () => {
     expect(toFaDigits("a12-1403")).toBe("a۱۲-۱۴۰۳");
     expect(toFaDigits(7)).toBe("۷");
+    expect(toFaDigits(1.5)).toBe("۱.۵");
+    expect(toFaDigits(-3)).toBe("-۳");
+    expect(toFaDigits("\u0660\u0661\u0662")).toBe("۰۱۲");
+    expect(toFaDigits("۰۱۲")).toBe("۰۱۲");
+    expect(toFaDigits(toFaDigits("12.5"))).toBe("۱۲.۵");
   });
 
   it("uses the Tehran timezone for the day key", () => {

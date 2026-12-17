@@ -41,7 +41,7 @@ export function PlanDraftTable({
       {
         day,
         subject: SUBJECTS[0]?.id ?? "math",
-        title: "مرور تمرینها",
+        title: "مرور تمرین‌ها",
         durationMinutes: 30,
         sortOrder: items.length,
       },

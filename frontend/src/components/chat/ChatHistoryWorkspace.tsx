@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, Download, Pencil, Search, Trash2 } from "lucide-react";
 import { SUBJECTS } from "@/lib/auth/types";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import {
   deleteConversation,
   exportConversation,
@@ -123,8 +124,8 @@ export function ChatHistoryWorkspace() {
     <DashboardPage>
       <PageHero
         kicker="معلم هوشمند"
-        title="تاریخچه گفتگوها"
-        description="گفتگوهای خود را جستجو، ویرایش و بایگانی کنید."
+        title="تاریخچه گفتگو‌ها"
+        description="گفتگو‌های خود را جستجو، ویرایش و بایگانی کنید."
         action={
           <Link href="/chat" className="btn-secondary btn-compact">
             گفتگوی جدید
@@ -158,7 +159,7 @@ export function ChatHistoryWorkspace() {
               onChange={(event) => setSubject(event.target.value)}
               className="field-control mt-1"
             >
-              <option value="">همه درسها</option>
+              <option value="">همه درس‌ها</option>
               {SUBJECTS.map((item) => (
                 <option key={item.id} value={item.id}>
                   {item.label}
@@ -181,11 +182,11 @@ export function ChatHistoryWorkspace() {
               checked={archived}
               onChange={(event) => setArchived(event.target.checked)}
             />
-            نمایش بایگانی شدهها
+            نمایش بایگانی شده‌ها
           </label>
         </div>
 
-        <p className="mt-3 text-xs text-muted-fg">{total} گفتگو یافت شد</p>
+        <p className="mt-3 text-xs text-muted-fg">{toFaDigits(total)} گفتگو یافت شد</p>
 
         {loading ? (
           <div className="mt-3 space-y-2" role="status">
@@ -194,7 +195,7 @@ export function ChatHistoryWorkspace() {
             ))}
           </div>
         ) : visible.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-fg">گفتگویی مطابق فیلترها پیدا نشد.</p>
+          <p className="mt-3 text-sm text-muted-fg">گفتگویی مطابق فیلتر‌ها پیدا نشد.</p>
         ) : (
           <ul className="mt-3 divide-y divide-border/60">
             {visible.map((item) => (

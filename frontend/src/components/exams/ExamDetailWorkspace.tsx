@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Download, Play } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { downloadExamPdf, getExam } from "@/lib/api/exams";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { getSubjectLabel } from "@/lib/curriculum";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
@@ -85,7 +86,7 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         title={exam?.title ?? "آزمون"}
         description={
           exam
-            ? `پایه ${exam.grade} · ${getSubjectLabel(exam.subject as never)}${
+            ? `پایه ${toFaDigits(exam.grade)} · ${getSubjectLabel(exam.subject as never)}${
                 exam.topic ? ` · ${exam.topic}` : ""
               }`
             : undefined
@@ -138,9 +139,9 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
         <div className="mt-4 grid gap-3">
           <DashboardPanel>
             <p className="text-sm text-muted-fg">
-              {exam.questionCount} سوال · {STATUS_LABELS[exam.status]} ·{" "}
+              {toFaDigits(exam.questionCount)} سوال · {STATUS_LABELS[exam.status]} ·{" "}
               {ACCESS_LABELS[exam.access]}
-              {exam.durationMinutes ? ` · ${exam.durationMinutes} دقیقه` : ""}
+              {exam.durationMinutes ? ` · ${toFaDigits(exam.durationMinutes)} دقیقه` : ""}
               {exam.difficulty
                 ? ` · ${DIFFICULTY_LABELS[exam.difficulty]}`
                 : ""}
@@ -149,9 +150,9 @@ export function ExamDetailWorkspace({ examId }: { examId: string }) {
           {(exam.questions ?? []).map((link) => (
             <DashboardPanel key={link.id}>
               <p className="text-xs font-bold text-muted-fg">
-                سوال {link.sortOrder} · {TYPE_LABELS[link.question.type]} ·{" "}
+                سوال {toFaDigits(link.sortOrder)} · {TYPE_LABELS[link.question.type]} ·{" "}
                 {DIFFICULTY_LABELS[link.question.difficulty]} ·{" "}
-                {link.points} نمره
+                {toFaDigits(link.points)} نمره
               </p>
               <p className="mt-2 text-sm leading-7">{link.question.stem}</p>
               {link.question.choices ? (

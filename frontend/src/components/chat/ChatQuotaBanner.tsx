@@ -8,6 +8,7 @@ import {
   type DailyUsage,
 } from "@/lib/chat/types";
 import { formatFaDate, PAID_DAILY_QUESTION_LIMIT } from "@/lib/billing/types";
+import { toFaDigits } from "@/lib/calendar/jalali";
 
 type ChatQuotaBannerProps = {
   usage: DailyUsage | null;
@@ -39,7 +40,7 @@ export function ChatQuotaBanner({
           <div>
             <p className="font-semibold">اشتراک تمام شد</p>
             <p className="mt-1 leading-7 text-muted-fg">
-              سهمیه امروز ۱۰ سوال است. با تمدید تا {PAID_DAILY_QUESTION_LIMIT} سوال در روز برمی‌گردد.
+              سهمیه امروز ۱۰ سوال است. با تمدید تا {toFaDigits(PAID_DAILY_QUESTION_LIMIT)} سوال در روز برمی‌گردد.
             </p>
             <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-10 px-4 text-sm">
               تمدید اشتراک
@@ -84,8 +85,8 @@ export function ChatQuotaBanner({
           <div>
             <p className="font-semibold">سهمیه رایگان امروز تمام شد</p>
             <p className="mt-1 leading-7 text-muted-fg">
-              پلن رایگان {limit} سوال در روز است. با اشتراک دانش‌آموز تا{" "}
-              {PAID_DAILY_QUESTION_LIMIT} سوال در روز می‌توانید همان امروز ادامه دهید.
+              پلن رایگان {toFaDigits(limit)} سوال در روز است. با اشتراک دانش‌آموز تا{" "}
+              {toFaDigits(PAID_DAILY_QUESTION_LIMIT)} سوال در روز می‌توانید همان امروز ادامه دهید.
             </p>
             <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-10 px-4 text-sm">
               ارتقا اشتراک
@@ -104,7 +105,7 @@ export function ChatQuotaBanner({
       >
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
         <p>
-          سهمیه امروز تمام شد ({usage?.limit} سوال). فردا دوباره تلاش کنید.
+          سهمیه امروز تمام شد ({usage ? toFaDigits(usage.limit) : "…"} سوال). فردا دوباره تلاش کنید.
         </p>
       </div>
     );

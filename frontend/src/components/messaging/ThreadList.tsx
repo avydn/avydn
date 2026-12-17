@@ -18,7 +18,7 @@ export function ThreadList({ threads, activeId, onSelect }: ThreadListProps) {
     );
   }
   return (
-    <ul className="divide-y divide-border/60" aria-label="گفتگوها">
+    <ul className="divide-y divide-border/60" aria-label="گفتگو‌ها">
       {threads.map((thread) => (
         <li key={thread.id}>
           <button

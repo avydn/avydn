@@ -33,8 +33,19 @@ export const JALALI_WEEKDAYS = [
 
 const FA_DIGITS = ["۰", "۱", "۲", "۳", "۴", "۵", "۶", "۷", "۸", "۹"] as const;
 
+/**
+ * Converts ASCII and Arabic-Indic digits to Persian digits.
+ * Persian input passes through unchanged (idempotent). Separators such as the
+ * decimal point are intentionally left as-is, because a dot can also be
+ * sentence punctuation.
+ */
 export function toFaDigits(value: number | string): string {
-  return String(value).replace(/\d/g, (digit) => FA_DIGITS[Number(digit)] ?? digit);
+  return String(value)
+    .replace(/\d/g, (digit) => FA_DIGITS[Number(digit)] ?? digit)
+    .replace(
+      /[\u0660-\u0669]/g,
+      (digit) => FA_DIGITS[digit.charCodeAt(0) - 0x0660] ?? digit,
+    );
 }
 
 export function tehranDayKey(now = new Date()): string {

@@ -34,7 +34,7 @@ export function MessagePane({
           type="button"
           onClick={onBack}
           className="min-h-10 rounded-xl px-2 text-sm font-bold lg:hidden"
-          aria-label="بازگشت به فهرست گفتگوها"
+          aria-label="بازگشت به فهرست گفتگو‌ها"
         >
           ←
         </button>
@@ -43,14 +43,14 @@ export function MessagePane({
             {thread?.subject ?? "پشتیبانی (دمو)"}
           </h2>
           <p className="text-[11px] text-muted-fg">
-            پشتیبانی دمو — پاسخها خودکار و آزمایشیاند
+            پشتیبانی دمو — پاسخ‌ها خودکار و آزمایشیاند
           </p>
         </div>
       </header>
 
       <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4">
         {loading ? (
-          <div className="space-y-2" role="status" aria-label="در حال بارگذاری پیامها">
+          <div className="space-y-2" role="status" aria-label="در حال بارگذاری پیام‌ها">
             {[0, 1, 2].map((item) => (
               <div key={item} className="h-12 animate-pulse rounded-xl bg-soft/40" />
             ))}
