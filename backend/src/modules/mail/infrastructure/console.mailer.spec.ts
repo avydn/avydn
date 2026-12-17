@@ -31,6 +31,18 @@ describe('redactMailText', () => {
     expect(redacted).toContain('keep=1');
   });
 
+  it('masks every token in a poisoned multi-token text', () => {
+    const redacted = redactMailText(
+      'https://app.novis.app/reset?token=alpha&code=bravo&access_token=charlie&next=keep and &token=delta',
+    );
+
+    for (const secret of ['alpha', 'bravo', 'charlie', 'delta']) {
+      expect(redacted).not.toContain(secret);
+    }
+    expect(redacted.match(/<redacted>/g)).toHaveLength(4);
+    expect(redacted).toContain('next=keep');
+  });
+
   it('leaves token-free text untouched', () => {
     const text = 'سلام کاربر\nکد ارسال شد.';
     expect(redactMailText(text)).toBe(text);
