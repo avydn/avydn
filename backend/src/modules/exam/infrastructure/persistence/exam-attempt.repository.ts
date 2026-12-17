@@ -36,6 +36,12 @@ export interface ExamAttemptRepository {
     studentId: string,
   ): Promise<ExamAttemptRecord | null>;
   create(input: CreateAttemptInput): Promise<ExamAttemptRecord>;
+  /**
+   * Writes drafts only while the attempt is in progress: the status is
+   * re-checked inside the write transaction, so a late autosave that raced a
+   * submit is rejected with ATTEMPT_SUBMITTED (NOT_FOUND if it vanished) and
+   * never clears graded answers (#115).
+   */
   saveAnswers(input: SaveAnswersInput): Promise<ExamAttemptRecord>;
   /** Idempotent: an already submitted attempt is returned unchanged. */
   submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord>;

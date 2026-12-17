@@ -1,6 +1,10 @@
 /* eslint-disable @typescript-eslint/require-await */
 import { randomUUID } from 'node:crypto';
-import type { ExamAttemptRecord } from '../domain/attempt';
+import {
+  assertAttemptInProgress,
+  type ExamAttemptRecord,
+} from '../domain/attempt';
+import { ExamDomainError } from '../domain/exam.errors';
 import type {
   CreateAttemptInput,
   ExamAttemptRepository,
@@ -59,7 +63,11 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
 
   async saveAnswers(input: SaveAnswersInput): Promise<ExamAttemptRecord> {
     const attempt = this.attempts.get(input.attemptId);
-    if (!attempt) throw new Error(`missing attempt ${input.attemptId}`);
+    if (!attempt)
+      throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
+    // Mirror the Prisma transaction guard (#115): a late autosave must not
+    // touch a submitted attempt's graded answers.
+    assertAttemptInProgress(attempt);
     const answers = attempt.answers ?? [];
     for (const draft of input.answers) {
       const existing = answers.find(
@@ -70,10 +78,7 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
       if (existing) {
         existing.selectedKey = selectedKey;
         existing.essayText = essayText;
-        existing.isCorrect = null;
-        existing.awardedPoints = null;
-        existing.grader = null;
-        existing.gradedAt = null;
+        // Draft fields only: grading written by submit is never cleared.
         existing.updatedAt = input.now;
       } else {
         answers.push({
@@ -97,7 +102,8 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
 
   async submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord> {
     const attempt = this.attempts.get(input.attemptId);
-    if (!attempt) throw new Error(`missing attempt ${input.attemptId}`);
+    if (!attempt)
+      throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
     if (attempt.status !== 'in_progress') return structuredClone(attempt);
 
     const answers = attempt.answers ?? [];

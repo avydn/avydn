@@ -2,7 +2,10 @@ import type { AuthUser } from '../../../common/auth';
 import type { ProfileFacade } from '../../profile/application/profile.facade';
 import { ExamDomainError } from '../domain/exam.errors';
 import type { ExamRecord } from '../domain/exam';
-import type { ExamAttemptRepository } from '../infrastructure/persistence/exam-attempt.repository';
+import type {
+  ExamAttemptRepository,
+  SaveAnswersInput,
+} from '../infrastructure/persistence/exam-attempt.repository';
 import type { ExamRepository } from '../infrastructure/persistence/exam.repository';
 import { InMemoryExamAttemptRepository } from '../testing/in-memory-exam-attempt.repository';
 import {
@@ -71,6 +74,38 @@ function makeProfiles(): ProfileFacade {
       ),
     ),
   } as unknown as ProfileFacade;
+}
+
+function deferred() {
+  let resolve!: () => void;
+  const promise = new Promise<void>((r) => {
+    resolve = r;
+  });
+  return { promise, resolve };
+}
+
+/** Parks the next autosave write so a test can let submit commit first (#115). */
+class GatedAttemptRepository extends InMemoryExamAttemptRepository {
+  private pending: {
+    gate: ReturnType<typeof deferred>;
+    reached: ReturnType<typeof deferred>;
+  } | null = null;
+
+  blockNextSave() {
+    const entry = { gate: deferred(), reached: deferred() };
+    this.pending = entry;
+    return entry;
+  }
+
+  override async saveAnswers(input: SaveAnswersInput) {
+    const entry = this.pending;
+    this.pending = null;
+    if (entry) {
+      entry.reached.resolve();
+      await entry.gate.promise;
+    }
+    return super.saveAnswers(input);
+  }
 }
 
 describe('exam attempt use cases', () => {
@@ -328,5 +363,81 @@ describe('exam attempt use cases', () => {
       expect.objectContaining({ examTitle: 'آزمون ریاضی', score: 5 }),
     );
     expect(attempt.id).toEqual(expect.any(String));
+  });
+
+  it('keeps submit grading when a late autosave retries with the same payload (#115)', async () => {
+    const { attempt } = await start.execute(student, exam.id);
+    const drafts = [
+      { examQuestionId: 'eq1', selectedKey: 'a' },
+      { examQuestionId: 'eq2', selectedKey: 'b' },
+    ];
+    await save.execute(student, attempt.id, drafts);
+    await submit.execute(student, attempt.id);
+
+    // The stale tab retries its autosave after the attempt was graded.
+    await expect(
+      attempts.saveAnswers({
+        attemptId: attempt.id,
+        answers: drafts,
+        now: new Date(),
+      }),
+    ).rejects.toMatchObject({ code: 'ATTEMPT_SUBMITTED' });
+
+    const stored = (await attempts.findById(attempt.id))!;
+    expect(stored.status).toBe('submitted');
+    expect(stored.score).toBe(5);
+    expect(stored.answers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          examQuestionId: 'eq1',
+          selectedKey: 'a',
+          isCorrect: true,
+          awardedPoints: 2,
+          grader: 'auto',
+        }),
+        expect.objectContaining({
+          examQuestionId: 'eq2',
+          selectedKey: 'b',
+          isCorrect: true,
+          awardedPoints: 3,
+          grader: 'auto',
+        }),
+      ]),
+    );
+  });
+
+  it('serializes an in-flight autosave against submit and rejects the late write (#115)', async () => {
+    const gated = new GatedAttemptRepository();
+    const gatedStart = new StartExamAttemptUseCase(exams, gated, profiles);
+    const gatedSave = new SaveAttemptAnswersUseCase(exams, gated);
+    const gatedSubmit = new SubmitExamAttemptUseCase(exams, gated);
+    const { attempt } = await gatedStart.execute(student, exam.id);
+    const drafts = [{ examQuestionId: 'eq1', selectedKey: 'a' }];
+    await gatedSave.execute(student, attempt.id, drafts);
+
+    const blocked = gated.blockNextSave();
+    const racing = gatedSave.execute(student, attempt.id, drafts).then(
+      () => 'saved',
+      (error: unknown) => error,
+    );
+    // The autosave passed the out-of-transaction status check and is parked
+    // right before the write...
+    await blocked.reached.promise;
+    // ...submit commits first...
+    await gatedSubmit.execute(student, attempt.id);
+    blocked.gate.resolve();
+    // ...and the late write must not resurrect drafts over the grades.
+    expect(await racing).toMatchObject({ code: 'ATTEMPT_SUBMITTED' });
+
+    const stored = (await gated.findById(attempt.id))!;
+    expect(stored.status).toBe('submitted');
+    expect(
+      stored.answers?.find((answer) => answer.examQuestionId === 'eq1'),
+    ).toMatchObject({
+      selectedKey: 'a',
+      isCorrect: true,
+      awardedPoints: 2,
+      grader: 'auto',
+    });
   });
 });

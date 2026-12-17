@@ -137,7 +137,18 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
 
   async saveAnswers(input: SaveAnswersInput): Promise<ExamAttemptRecord> {
     const attemptId = input.attemptId;
-    await this.prisma.$transaction(async (tx) => {
+    const saved = await this.prisma.$transaction(async (tx) => {
+      // The status check in the use case is only a snapshot: a submit may
+      // commit between it and this write. The conditional update is both the
+      // guard and the attempt-row lock (submit claims the same row first), so
+      // under READ COMMITTED it re-evaluates the status once any in-flight
+      // submit ends. A late autosave therefore never reaches the answers.
+      const guarded = await tx.examAttempt.updateMany({
+        where: { id: attemptId, status: 'in_progress' },
+        data: { updatedAt: input.now },
+      });
+      if (guarded.count === 0) return null;
+
       for (const draft of input.answers) {
         const selectedKey = draft.selectedKey?.trim() || null;
         const essayText = draft.essayText?.trim() || null;
@@ -156,38 +167,58 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
             essayText,
             updatedAt: input.now,
           },
+          // Draft fields only: grading written by submit is never cleared.
           update: {
             selectedKey,
             essayText,
-            isCorrect: null,
-            awardedPoints: null,
-            grader: null,
-            gradedAt: null,
             updatedAt: input.now,
           },
         });
       }
-      // @updatedAt only moves when the attempt row itself is written.
-      await tx.examAttempt.update({
+      return tx.examAttempt.findUnique({
         where: { id: attemptId },
-        data: { updatedAt: input.now },
+        include: ATTEMPT_INCLUDE,
       });
     });
-    const saved = await this.findById(attemptId);
-    if (!saved) throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
-    return saved;
+    if (!saved) {
+      const current = await this.findById(attemptId);
+      if (!current)
+        throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
+      throw new ExamDomainError(
+        'ATTEMPT_SUBMITTED',
+        'این تلاش آزمون ارسال شده و قابل ویرایش نیست.',
+      );
+    }
+    return mapAttempt(saved);
   }
 
   async submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord> {
     return this.prisma.$transaction(async (tx) => {
-      const current = await tx.examAttempt.findUnique({
-        where: { id: input.attemptId },
-        include: ATTEMPT_INCLUDE,
+      // Claim the attempt before grading: the same first lock as saveAnswers
+      // (#115) serializes autosave and submit, and the conditional status
+      // makes a concurrent second submit a no-op instead of a regrade.
+      const claimed = await tx.examAttempt.updateMany({
+        where: { id: input.attemptId, status: 'in_progress' },
+        data: {
+          status: 'submitted',
+          submittedAt: input.now,
+          durationSeconds: input.durationSeconds,
+          score: input.score.toFixed(2),
+          maxScore: input.maxScore,
+          correctCount: input.correctCount,
+          wrongCount: input.wrongCount,
+          blankCount: input.blankCount,
+          updatedAt: input.now,
+        },
       });
-      if (!current) {
-        throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
-      }
-      if (current.status !== 'in_progress') {
+      if (claimed.count === 0) {
+        const current = await tx.examAttempt.findUnique({
+          where: { id: input.attemptId },
+          include: ATTEMPT_INCLUDE,
+        });
+        if (!current) {
+          throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
+        }
         return mapAttempt(current);
       }
 
@@ -225,21 +256,13 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
         });
       }
 
-      const updated = await tx.examAttempt.update({
+      const updated = await tx.examAttempt.findUnique({
         where: { id: input.attemptId },
-        data: {
-          status: 'submitted',
-          submittedAt: input.now,
-          durationSeconds: input.durationSeconds,
-          score: input.score.toFixed(2),
-          maxScore: input.maxScore,
-          correctCount: input.correctCount,
-          wrongCount: input.wrongCount,
-          blankCount: input.blankCount,
-          updatedAt: input.now,
-        },
         include: ATTEMPT_INCLUDE,
       });
+      if (!updated) {
+        throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
+      }
       return mapAttempt(updated);
     });
   }
