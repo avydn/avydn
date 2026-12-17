@@ -8,6 +8,10 @@ import { toFaDigits } from "@/lib/calendar/jalali";
 import { SUBJECTS } from "@/lib/auth/types";
 import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
 import { needsRenewalCta } from "@/lib/chat/types";
+import {
+  createDebouncedSearch,
+  type DebouncedSearch,
+} from "@/lib/chat/search-debounce";
 
 type ChatSidebarProps = {
   items: ConversationSummary[];
@@ -132,11 +136,24 @@ export function ChatSidebar({
   // static, so the trap only engages while it is actually a layered surface.
   useFocusTrap(asideRef, { active: open, onEscape: onClose });
 
+  // #112: the debounce must depend on the typed query only. The parent may
+  // pass a fresh callback identity every render; keeping it in a ref stops
+  // that from rescheduling the timer, which used to loop GET /conversations
+  // every ~300ms until the API answered 429.
+  const onSearchRef = useRef(onSearch);
   useEffect(() => {
-    if (!onSearch) return;
-    const timer = setTimeout(() => onSearch(search.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [search, onSearch]);
+    onSearchRef.current = onSearch;
+  }, [onSearch]);
+
+  const searchDebounceRef = useRef<DebouncedSearch | null>(null);
+  useEffect(() => {
+    searchDebounceRef.current ??= createDebouncedSearch((query: string) => {
+      onSearchRef.current?.(query);
+    });
+    const searchDebounce = searchDebounceRef.current;
+    searchDebounce.schedule(search.trim());
+    return () => searchDebounce.cancel();
+  }, [search]);
 
   return (
     <>
