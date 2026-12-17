@@ -3,12 +3,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { Check, RefreshCw, X } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
+import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   approveRefund,
   listAdminRefunds,
   rejectRefund,
 } from "@/lib/api/billing";
+import {
+  approveConfirmDescription,
+  approvePending,
+  refundCommand,
+  rejectConfirmDescription,
+  rejectPending,
+  type AdminRefundPending,
+} from "@/lib/billing/admin-refund-flow";
 import {
   BillingError,
   formatFaDateTime,
@@ -30,6 +39,7 @@ export function AdminRefundsWorkspace() {
   const [notice, setNotice] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [rejectReasons, setRejectReasons] = useState<Record<string, string>>({});
+  const [pending, setPending] = useState<AdminRefundPending | null>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -48,40 +58,51 @@ export function AdminRefundsWorkspace() {
     void Promise.resolve().then(() => reload());
   }, [user, reload]);
 
-  async function handleApprove(refund: RefundRequest) {
-    setError(null);
-    setNotice(null);
-    setBusyId(refund.id);
-    try {
-      await approveRefund(refund.id);
-      setNotice("استرداد انجام شد.");
-      await reload();
-    } catch (err) {
-      setError(messageOf(err, "تأیید استرداد ناموفق بود. دوباره تلاش کنید."));
-      await reload();
-    } finally {
-      setBusyId(null);
-    }
+  // Only a confirmed dialog produces a command; cancel and the initial state
+  // produce none.
+  const confirmBusy = pending !== null && busyId === pending.refund.id;
+
+  function requestApprove(refund: RefundRequest) {
+    setPending(approvePending(refund));
   }
 
-  async function handleReject(refund: RefundRequest) {
-    const reason = (rejectReasons[refund.id] ?? "").trim();
-    if (!reason) {
-      setError("برای رد درخواست، دلیل را وارد کنید.");
+  function requestReject(refund: RefundRequest) {
+    const result = rejectPending(refund, rejectReasons[refund.id]);
+    if ("error" in result) {
+      setError(result.error);
       return;
     }
+    setPending(result.pending);
+  }
+
+  async function handleConfirm() {
+    const command = refundCommand(pending);
+    if (!command) return;
     setError(null);
     setNotice(null);
-    setBusyId(refund.id);
+    setBusyId(command.refundId);
     try {
-      await rejectRefund(refund.id, reason);
-      setNotice("درخواست رد شد.");
+      if (command.type === "approve") {
+        await approveRefund(command.refundId);
+        setNotice("استرداد انجام شد.");
+      } else {
+        await rejectRefund(command.refundId, command.reason);
+        setNotice("درخواست رد شد.");
+      }
       await reload();
     } catch (err) {
-      setError(messageOf(err, "رد درخواست استرداد ناموفق بود. دوباره تلاش کنید."));
+      setError(
+        messageOf(
+          err,
+          command.type === "approve"
+            ? "تأیید استرداد ناموفق بود. دوباره تلاش کنید."
+            : "رد درخواست استرداد ناموفق بود. دوباره تلاش کنید.",
+        ),
+      );
       await reload();
     } finally {
       setBusyId(null);
+      setPending(null);
     }
   }
 
@@ -134,7 +155,7 @@ export function AdminRefundsWorkspace() {
         <ul className="mt-4 space-y-3">
           {refunds.map((refund) => {
             const createdAt = formatFaDateTime(refund.createdAt);
-            const pending = refund.status === "pending_review";
+            const pendingReview = refund.status === "pending_review";
             const busy = busyId === refund.id;
             return (
               <li
@@ -171,14 +192,14 @@ export function AdminRefundsWorkspace() {
                   </p>
                 </dl>
 
-                {pending ? (
+                {pendingReview ? (
                   <div className="mt-4 space-y-3">
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
                         className="btn-primary inline-flex min-h-10 items-center gap-1.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={busy}
-                        onClick={() => void handleApprove(refund)}
+                        onClick={() => requestApprove(refund)}
                       >
                         <Check className="h-4 w-4" aria-hidden />
                         {busy ? "در حال انجام…" : "تأیید و استرداد"}
@@ -204,7 +225,7 @@ export function AdminRefundsWorkspace() {
                       type="button"
                       className="btn-secondary inline-flex min-h-10 items-center gap-1.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                       disabled={busy}
-                      onClick={() => void handleReject(refund)}
+                      onClick={() => requestReject(refund)}
                     >
                       <X className="h-4 w-4" aria-hidden />
                       رد درخواست
@@ -216,6 +237,33 @@ export function AdminRefundsWorkspace() {
           })}
         </ul>
       )}
+
+      <ConfirmDialog
+        open={pending?.action === "approve"}
+        title="تأیید استرداد"
+        description={
+          pending?.action === "approve"
+            ? approveConfirmDescription(pending.refund)
+            : ""
+        }
+        confirmLabel={confirmBusy ? "در حال انجام…" : "تأیید و استرداد"}
+        busy={confirmBusy}
+        onConfirm={() => void handleConfirm()}
+        onCancel={() => setPending(null)}
+      />
+      <ConfirmDialog
+        open={pending?.action === "reject"}
+        title="رد درخواست"
+        description={
+          pending?.action === "reject"
+            ? rejectConfirmDescription(pending)
+            : ""
+        }
+        confirmLabel={confirmBusy ? "در حال انجام…" : "رد درخواست"}
+        busy={confirmBusy}
+        onConfirm={() => void handleConfirm()}
+        onCancel={() => setPending(null)}
+      />
     </DashboardPage>
   );
 }
