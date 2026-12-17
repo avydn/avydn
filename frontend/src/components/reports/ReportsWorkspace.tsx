@@ -1,10 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchMyChildren } from "@/lib/api/profile";
 import { getRankEstimate, getReportCard } from "@/lib/api/reports";
 import type { RankEstimate, ReportCard } from "@/lib/reports/types";
+import { resolveReportStudentId } from "@/lib/reports/student-selection";
 import {
   DashboardPage,
   DashboardPanel,
@@ -29,8 +31,10 @@ function rangeFor(period: Period): { from?: string; to?: string } {
 
 export function ReportsWorkspace() {
   const { user } = useAuth();
-  const [studentId, setStudentId] = useState<string | null>(null);
+  const isParent = user?.role === "parent";
+  const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [children, setChildren] = useState<Array<{ id: string; fullName: string }>>([]);
+  const [childrenReady, setChildrenReady] = useState(false);
   const [period, setPeriod] = useState<Period>("term");
   const [card, setCard] = useState<ReportCard | null>(null);
   const [estimate, setEstimate] = useState<RankEstimate | null>(null);
@@ -38,33 +42,43 @@ export function ReportsWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
+  // #117: a parent must never request with their own id. The default comes
+  // from the resolved children list (first child); an explicit select choice
+  // wins, and nothing is requested while children are still loading.
+  const studentId = resolveReportStudentId({
+    role: user?.role,
+    userId: user?.id,
+    childIds: children.map((child) => child.id),
+    childrenResolved: childrenReady,
+    current: selectedStudentId,
+  });
+
   useEffect(() => {
     if (user?.role !== "parent") return;
     let cancelled = false;
     void fetchMyChildren()
       .then((items) => {
         if (cancelled) return;
+        // Pending links (verifiedAt=null) cannot open a report card, so only
+        // verified children are offered here.
         setChildren(
-          items.map((item) => ({ id: item.id, fullName: item.profile.fullName })),
+          items
+            .filter((item) => item.profile.linkVerified)
+            .map((item) => ({ id: item.id, fullName: item.profile.fullName })),
         );
-        setStudentId((current) => current ?? items[0]?.id ?? null);
       })
       .catch(() => {
         if (!cancelled) {
           setError("بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.");
         }
+      })
+      .finally(() => {
+        if (!cancelled) setChildrenReady(true);
       });
     return () => {
       cancelled = true;
     };
   }, [user?.role, reloadKey]);
-
-  useEffect(() => {
-    if (!user) return;
-    void Promise.resolve().then(() => {
-      setStudentId((current) => current ?? user.id);
-    });
-  }, [user]);
 
   const reload = useCallback(async () => {
     if (!studentId) return;
@@ -99,6 +113,42 @@ export function ReportsWorkspace() {
     };
   }, [studentId, reload, reloadKey]);
 
+  const retry = useCallback(() => {
+    setError(null);
+    setReloadKey((key) => key + 1);
+  }, []);
+
+  if (!user || (isParent && !childrenReady)) {
+    return (
+      <DashboardPage>
+        <div className="h-64 animate-pulse rounded-2xl bg-soft/40" role="status" />
+      </DashboardPage>
+    );
+  }
+
+  // #117: a parent without a usable child sees a clear empty state and no
+  // report request is sent (the backend would answer FORBIDDEN otherwise).
+  if (isParent && children.length === 0) {
+    return (
+      <DashboardPage>
+        {error ? (
+          <ErrorState message={error} onRetry={retry} />
+        ) : (
+          <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
+            <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
+            <p className="mt-2 text-sm leading-7 text-muted-fg">
+              کد دعوت دانش‌آموز را در پروفایل وارد کنید؛ پس از تأیید او،
+              کارنامه‌اش اینجا نمایش داده می‌شود.
+            </p>
+            <Link href="/profile" className="btn-primary mt-5 inline-flex">
+              پروفایل و کد دعوت
+            </Link>
+          </DashboardPanel>
+        )}
+      </DashboardPage>
+    );
+  }
+
   if (loading) {
     return (
       <DashboardPage>
@@ -123,20 +173,17 @@ export function ReportsWorkspace() {
       {error ? (
         <ErrorState
           message={error}
-          onRetry={() => {
-            setError(null);
-            setReloadKey((key) => key + 1);
-          }}
+          onRetry={retry}
           className="mt-4"
         />
       ) : null}
 
       <div className="mt-5 flex flex-wrap gap-3">
-        {user?.role === "parent" && children.length > 0 ? (
+        {isParent && children.length > 0 ? (
           <select
             aria-label="انتخاب فرزند"
             value={studentId ?? ""}
-            onChange={(event) => setStudentId(event.target.value)}
+            onChange={(event) => setSelectedStudentId(event.target.value)}
             className="rounded-xl border border-border bg-surface px-3 py-2 text-sm"
           >
             {children.map((child) => (
