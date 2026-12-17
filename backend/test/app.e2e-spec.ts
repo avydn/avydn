@@ -868,12 +868,13 @@ describe('Novis API (e2e)', () => {
     );
     expect([403, 404]).toContain(deniedSave.statusCode);
 
+    // #109: answer only the first question; the second stays untouched and
+    // has no answer row at all when submit grades it blank.
     const saved = await inject('PATCH', `${API}/exams/attempts/${attempt.id}`, {
       token: accessToken,
       payload: {
         answers: [
           { examQuestionId: attempt.questions[0].id, selectedKey: 'a' },
-          { examQuestionId: attempt.questions[1].id, selectedKey: 'b' },
         ],
       },
     });
@@ -888,18 +889,33 @@ describe('Novis API (e2e)', () => {
     expect(submitted.statusCode).toBe(200);
     const result = JSON.parse(submitted.payload) as {
       attemptId: string;
+      status: string;
       score: number;
       maxScore: number;
       correctCount: number;
-      questions: Array<{ correctKey: string }>;
+      wrongCount: number;
+      blankCount: number;
+      questions: Array<{
+        correctKey: string;
+        awardedPoints: number | null;
+        isCorrect: boolean | null;
+      }>;
     };
     expect(result).toMatchObject({
       attemptId: attempt.id,
-      score: 2,
+      status: 'submitted',
+      score: 1,
       maxScore: 2,
-      correctCount: 2,
+      correctCount: 1,
+      wrongCount: 0,
+      blankCount: 1,
     });
     expect(result.questions[0].correctKey).toBeTruthy();
+    // The untouched question is graded blank, not skipped or 500.
+    expect(result.questions[1]).toMatchObject({
+      awardedPoints: 0,
+      isCorrect: false,
+    });
 
     const again = await inject(
       'POST',

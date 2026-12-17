@@ -192,23 +192,36 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
       }
 
       for (const scored of input.answers) {
-        await tx.examAnswer.update({
+        // An untouched question has no answer row yet (answers are only
+        // autosaved once the student interacts). Upsert so submit grades it
+        // blank instead of failing on a missing row (#109); the update branch
+        // only carries grading fields so a saved selection is never lost.
+        const grading = {
+          isCorrect: scored.isCorrect,
+          awardedPoints:
+            scored.awardedPoints == null
+              ? null
+              : scored.awardedPoints.toFixed(2),
+          grader: scored.grader,
+          gradedAt: scored.grader ? input.now : null,
+          updatedAt: input.now,
+        };
+        await tx.examAnswer.upsert({
           where: {
             attemptId_examQuestionId: {
               attemptId: input.attemptId,
               examQuestionId: scored.examQuestionId,
             },
           },
-          data: {
-            isCorrect: scored.isCorrect,
-            awardedPoints:
-              scored.awardedPoints == null
-                ? null
-                : scored.awardedPoints.toFixed(2),
-            grader: scored.grader,
-            gradedAt: scored.grader ? input.now : null,
-            updatedAt: input.now,
+          create: {
+            id: randomUUID(),
+            attemptId: input.attemptId,
+            examQuestionId: scored.examQuestionId,
+            selectedKey: null,
+            essayText: null,
+            ...grading,
           },
+          update: grading,
         });
       }
 

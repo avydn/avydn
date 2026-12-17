@@ -202,6 +202,45 @@ describe('exam attempt use cases', () => {
     ).resolves.toBeDefined();
   });
 
+  it('submits an attempt that has untouched questions, grading them blank (#109)', async () => {
+    const { attempt } = await start.execute(student, exam.id);
+    await save.execute(student, attempt.id, [
+      { examQuestionId: 'eq1', selectedKey: 'a' },
+    ]);
+
+    const submitted = await submit.execute(student, attempt.id);
+    expect(submitted.attempt).toMatchObject({
+      status: 'submitted',
+      score: 2,
+      maxScore: 5,
+      correctCount: 1,
+      wrongCount: 0,
+      blankCount: 1,
+    });
+
+    const stored = (await attempts.findById(attempt.id))!;
+    expect(stored.answers).toHaveLength(2);
+    expect(
+      stored.answers?.find((answer) => answer.examQuestionId === 'eq1'),
+    ).toMatchObject({
+      selectedKey: 'a',
+      isCorrect: true,
+      awardedPoints: 2,
+      grader: 'auto',
+    });
+    // The untouched question must be materialized as a blank answer row,
+    // exactly like the Prisma repository does, instead of being skipped.
+    expect(
+      stored.answers?.find((answer) => answer.examQuestionId === 'eq2'),
+    ).toMatchObject({
+      selectedKey: null,
+      essayText: null,
+      isCorrect: false,
+      awardedPoints: 0,
+      grader: null,
+    });
+  });
+
   it('reports analysis and participant lists only to the creator', async () => {
     const { attempt } = await start.execute(student, exam.id);
     await save.execute(student, attempt.id, [
