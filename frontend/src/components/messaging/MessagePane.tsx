@@ -9,6 +9,7 @@ type MessagePaneProps = {
   messages: DirectMessage[];
   currentUserId: string | null;
   loading: boolean;
+  sending: boolean;
   onSend: (content: string) => void;
   onBack: () => void;
 };
@@ -18,6 +19,7 @@ export function MessagePane({
   messages,
   currentUserId,
   loading,
+  sending,
   onSend,
   onBack,
 }: MessagePaneProps) {
@@ -57,7 +59,7 @@ export function MessagePane({
           </div>
         ) : messages.length === 0 ? (
           <p className="text-sm text-muted-fg">
-            هنوز پیامی وجود ندارد. اولین پیام را بفرستید.
+            هنوز پیامی وجود ندارد. اولین پیام را بفرستید تا گفتگو با پشتیبانی شروع شود.
           </p>
         ) : (
           <ul className="mx-auto flex max-w-3xl flex-col gap-3">
@@ -91,7 +93,7 @@ export function MessagePane({
         <div ref={bottomRef} />
       </div>
 
-      <MessageComposer onSend={onSend} disabled={!thread} />
+      <MessageComposer onSend={onSend} disabled={sending} />
     </section>
   );
 }
