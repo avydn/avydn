@@ -818,6 +818,16 @@ describe('Novis API (e2e)', () => {
     expect(started.payload).not.toContain('correctKey');
     expect(started.payload).not.toContain('essayRubric');
 
+    // #111: a fresh attempt has no drafts, so the empty autosave payload is
+    // a no-op (200) instead of a 400 that used to block the following submit.
+    const emptySave = await inject(
+      'PATCH',
+      `${API}/exams/attempts/${attempt.id}`,
+      { token: accessToken, payload: { answers: [] } },
+    );
+    expect(emptySave.statusCode).toBe(200);
+    expect(JSON.parse(emptySave.payload)).toHaveProperty('answersSavedAt');
+
     const earlyResult = await inject(
       'GET',
       `${API}/exams/attempts/${attempt.id}/result`,
