@@ -409,4 +409,36 @@ describe('IdentityFacade mail failures (#114)', () => {
     expect(logged).not.toContain('new@novis.app');
     expect(logged).toContain('smtp down');
   });
+
+  it('redacts an email address echoed by the mail provider from the error log', async () => {
+    const errorLog = jest
+      .spyOn(Logger.prototype, 'error')
+      .mockImplementation(() => undefined);
+    const { facade, prisma, sendMail } = setup(null);
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.create.mockResolvedValue({
+      id: USER_ID,
+      role: 'student',
+      email: 'new@novis.app',
+      fullName: 'New Student',
+    });
+    sendMail.mockRejectedValue(
+      new Error('550 <new@novis.app> rejected by relay (code 550)'),
+    );
+
+    await facade.register({
+      email: 'new@novis.app',
+      password: 'password1',
+      fullName: 'New Student',
+      role: 'student',
+      acceptedTerms: true,
+      parentalConsent: true,
+    });
+
+    const logged = JSON.stringify(errorLog.mock.calls);
+    expect(logged).not.toContain('new@novis.app');
+    expect(logged).toContain('550');
+    expect(logged).toContain('rejected by relay');
+    expect(logged).toContain('Failed to send transactional email');
+  });
 });

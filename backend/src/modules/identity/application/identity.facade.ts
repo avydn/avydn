@@ -299,7 +299,9 @@ export class IdentityFacade {
       await this.mailer.send(message);
     } catch (error) {
       const detail = error instanceof Error ? error.message : String(error);
-      this.logger.error(`Failed to send transactional email: ${detail}`);
+      this.logger.error(
+        `Failed to send transactional email: ${redactEmailAddresses(detail)}`,
+      );
     }
   }
 
@@ -317,6 +319,17 @@ export class IdentityFacade {
     });
     return { ...tokens, user: profile };
   }
+}
+
+/**
+ * SMTP/provider errors can echo the recipient back (`550 <user@x> rejected`).
+ * Mask anything address-shaped; keep the provider code and text for debugging.
+ */
+function redactEmailAddresses(text: string): string {
+  return text.replace(
+    /[^\s<>()[\]@,;:"]+@[^\s<>()[\]@,;:"]+/g,
+    '[email redacted]',
+  );
 }
 
 function normalizeEmail(email: string): string {
