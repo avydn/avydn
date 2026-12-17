@@ -151,6 +151,15 @@ export const envSchema = z
       });
     }
 
+    if (env.MAIL_DRIVER === 'console') {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['MAIL_DRIVER'],
+        message:
+          'MAIL_DRIVER=console is not allowed in production; set MAIL_DRIVER=smtp with MAIL_HOST',
+      });
+    }
+
     if (!env.ZARINPAL_MERCHANT_ID.trim()) {
       ctx.addIssue({
         code: 'custom',

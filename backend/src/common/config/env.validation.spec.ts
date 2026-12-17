@@ -203,3 +203,31 @@ describe('validateEnv feature flags', () => {
     );
   });
 });
+
+describe('validateEnv mail driver (production, #114)', () => {
+  it('rejects MAIL_DRIVER=console in production', () => {
+    expect(() =>
+      validateEnv(productionEnv({ MAIL_DRIVER: 'console' })),
+    ).toThrow(/MAIL_DRIVER=console is not allowed in production/);
+  });
+
+  it('accepts MAIL_DRIVER=smtp in production', () => {
+    const env = validateEnv(productionEnv({ MAIL_DRIVER: 'smtp' }));
+    expect(env.MAIL_DRIVER).toBe('smtp');
+  });
+
+  it('accepts an unset MAIL_DRIVER in production (configuration defaults to smtp)', () => {
+    const env = validateEnv(productionEnv());
+    expect(env.MAIL_DRIVER).toBeUndefined();
+  });
+
+  it.each(['development', 'test'])(
+    'allows MAIL_DRIVER=console in %s',
+    (nodeEnv) => {
+      const env = validateEnv(
+        baseEnv({ NODE_ENV: nodeEnv, MAIL_DRIVER: 'console' }),
+      );
+      expect(env.MAIL_DRIVER).toBe('console');
+    },
+  );
+});
