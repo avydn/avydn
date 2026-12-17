@@ -152,9 +152,6 @@ describe('exam attempt use cases', () => {
       { examQuestionId: 'eq2', selectedKey: 'a' },
     ]);
     expect(saved.answersSavedAt).toEqual(expect.any(String));
-    await expect(save.execute(student, attempt.id, [])).rejects.toMatchObject({
-      code: 'VALIDATION',
-    });
   });
 
   it('grades once, stays idempotent and exposes the key only after submit', async () => {
@@ -238,6 +235,33 @@ describe('exam attempt use cases', () => {
       isCorrect: false,
       awardedPoints: 0,
       grader: null,
+    });
+  });
+
+  it('treats an empty autosave as a no-op and still submits a fresh attempt (#111)', async () => {
+    const { attempt } = await start.execute(student, exam.id);
+    const before = (await attempts.findById(attempt.id))!;
+
+    const saved = await save.execute(student, attempt.id, []);
+    expect(saved.answersSavedAt).toBe(before.updatedAt.toISOString());
+    const after = (await attempts.findById(attempt.id))!;
+    expect(after.updatedAt).toEqual(before.updatedAt);
+    expect(after.answers).toEqual([]);
+
+    // The empty PATCH used to 400 before submit; now it is a no-op and the
+    // submit grades every untouched question blank (#109).
+    const submitted = await submit.execute(student, attempt.id);
+    expect(submitted.attempt).toMatchObject({
+      status: 'submitted',
+      score: 0,
+      maxScore: 5,
+      correctCount: 0,
+      wrongCount: 0,
+      blankCount: 2,
+    });
+
+    await expect(save.execute(student, attempt.id, [])).rejects.toMatchObject({
+      code: 'ATTEMPT_SUBMITTED',
     });
   });
 

@@ -2,7 +2,6 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   ArrayMaxSize,
-  ArrayMinSize,
   IsArray,
   IsInt,
   IsOptional,
@@ -37,9 +36,13 @@ export class AnswerInputDto {
 }
 
 export class SaveAttemptAnswersDto {
-  @ApiProperty({ type: [AnswerInputDto], maxItems: MAX_ANSWERS_PER_SAVE })
+  @ApiProperty({
+    type: [AnswerInputDto],
+    maxItems: MAX_ANSWERS_PER_SAVE,
+    description:
+      'Draft answers to persist. An empty array is accepted as a no-op (#111).',
+  })
   @IsArray()
-  @ArrayMinSize(1)
   @ArrayMaxSize(MAX_ANSWERS_PER_SAVE)
   @ValidateNested({ each: true })
   @Type(() => AnswerInputDto)
