@@ -73,14 +73,68 @@ export async function executeRefundCommand(
   return "reject";
 }
 
+export const REFUND_APPROVED_NOTICE = "استرداد انجام شد.";
+export const REFUND_REJECTED_NOTICE = "درخواست رد شد.";
+
+export type AdminRefundSettleDeps = AdminRefundApi & {
+  /** Reloads the queue; a successful reload clears the page error. */
+  reload: () => Promise<void>;
+  setError: (message: string | null) => void;
+  setNotice: (message: string | null) => void;
+  /** Turns a failed approve/reject into the message shown to the admin. */
+  failureMessage: (error: unknown, type: AdminRefundCommand["type"]) => string;
+};
+
+/**
+ * Runs the confirmed command exactly once and leaves the page feedback in the
+ * right order. On failure the queue reloads BEFORE the failure message is set:
+ * a successful reload clears the page error, so setting the message first
+ * would hide it. Returns `null` without touching anything when no dialog was
+ * confirmed.
+ */
+export async function settleRefundCommand(
+  command: AdminRefundCommand | null,
+  deps: AdminRefundSettleDeps,
+): Promise<boolean | null> {
+  if (!command) return null;
+  deps.setError(null);
+  deps.setNotice(null);
+  try {
+    await executeRefundCommand(command, deps);
+    deps.setNotice(
+      command.type === "approve"
+        ? REFUND_APPROVED_NOTICE
+        : REFUND_REJECTED_NOTICE,
+    );
+    await deps.reload();
+    return true;
+  } catch (err) {
+    const message = deps.failureMessage(err, command.type);
+    await deps.reload();
+    deps.setError(message);
+    return false;
+  }
+}
+
+const LTR_ISOLATE_START = "\u2066"; // LEFT-TO-RIGHT ISOLATE
+const LTR_ISOLATE_END = "\u2069"; // POP DIRECTIONAL ISOLATE
+
+/**
+ * Wraps a left-to-right identifier so it keeps its character order inside RTL
+ * Persian copy, matching the `dir="ltr"` isolation used in the queue list.
+ */
+export function isolateLtr(value: string): string {
+  return `${LTR_ISOLATE_START}${value}${LTR_ISOLATE_END}`;
+}
+
 export function approveConfirmDescription(refund: RefundRequest): string {
   const createdAt = formatFaDateTime(refund.createdAt);
   const when = createdAt ? ` (ثبت‌شده در ${createdAt})` : "";
-  return `درخواست استرداد ${formatToman(refund.amountToman)}${when} برای پرداخت با شناسه ${refund.paymentId} تأیید و اجرا شود؟ با تأیید، مبلغ از درگاه به پرداخت‌کننده برمی‌گردد، اشتراک کاربر لغو می‌شود و این اقدام برگشت‌ناپذیر است.`;
+  return `درخواست استرداد ${formatToman(refund.amountToman)}${when} برای پرداخت با شناسه ${isolateLtr(refund.paymentId)} تأیید و اجرا شود؟ با تأیید، مبلغ از درگاه به پرداخت‌کننده برمی‌گردد، اشتراک کاربر لغو می‌شود و این اقدام برگشت‌ناپذیر است.`;
 }
 
 export function rejectConfirmDescription(
   pending: AdminRefundRejectPending,
 ): string {
-  return `درخواست استرداد ${formatToman(pending.refund.amountToman)} برای پرداخت با شناسه ${pending.refund.paymentId} با دلیل «${pending.reason}» رد شود؟ این اقدام برگشت‌ناپذیر است و پس از آن این درخواست دیگر قابل تأیید نیست.`;
+  return `درخواست استرداد ${formatToman(pending.refund.amountToman)} برای پرداخت با شناسه ${isolateLtr(pending.refund.paymentId)} با دلیل «${pending.reason}» رد شود؟ این اقدام برگشت‌ناپذیر است و پس از آن این درخواست دیگر قابل تأیید نیست.`;
 }

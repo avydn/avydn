@@ -13,10 +13,10 @@ import {
 import {
   approveConfirmDescription,
   approvePending,
-  executeRefundCommand,
   refundCommand,
   rejectConfirmDescription,
   rejectPending,
+  settleRefundCommand,
   type AdminRefundPending,
 } from "@/lib/billing/admin-refund-flow";
 import {
@@ -79,30 +79,25 @@ export function AdminRefundsWorkspace() {
   async function handleConfirm() {
     const command = refundCommand(pending);
     if (!command) return;
-    setError(null);
-    setNotice(null);
     setBusyId(command.refundId);
     try {
       // The helper runs the confirmed command exactly once; cancel never
-      // produces one, so no request can leave before confirmation.
-      await executeRefundCommand(command, {
+      // produces one, so no request can leave before confirmation. On failure
+      // it reloads first and sets the error last, so the reload cannot clear it.
+      await settleRefundCommand(command, {
         approve: approveRefund,
         reject: rejectRefund,
+        reload,
+        setError,
+        setNotice,
+        failureMessage: (err, type) =>
+          messageOf(
+            err,
+            type === "approve"
+              ? "تأیید استرداد ناموفق بود. دوباره تلاش کنید."
+              : "رد درخواست استرداد ناموفق بود. دوباره تلاش کنید.",
+          ),
       });
-      setNotice(
-        command.type === "approve" ? "استرداد انجام شد." : "درخواست رد شد.",
-      );
-      await reload();
-    } catch (err) {
-      setError(
-        messageOf(
-          err,
-          command.type === "approve"
-            ? "تأیید استرداد ناموفق بود. دوباره تلاش کنید."
-            : "رد درخواست استرداد ناموفق بود. دوباره تلاش کنید.",
-        ),
-      );
-      await reload();
     } finally {
       setBusyId(null);
       setPending(null);

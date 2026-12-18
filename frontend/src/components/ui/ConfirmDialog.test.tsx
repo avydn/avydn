@@ -19,7 +19,6 @@ describe("ConfirmDialog refund confirmation (#184)", () => {
       <ConfirmDialog open={false} {...baseProps} />,
     );
     expect(html).toBe("");
-    expect(html).not.toContain('role="dialog"');
   });
 
   it("renders the consequence copy with enabled actions when open", () => {
