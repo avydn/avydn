@@ -108,18 +108,18 @@ export function MessagingWorkspace() {
     };
   }, [activeId, messages.length]);
 
-  async function handleSend(content: string) {
-    if (!activeId) {
-      // Empty inbox: the first message must open the support thread first (#116).
-      const optimistic: DirectMessage = {
-        id: `pending-${Date.now()}`,
-        senderId: user?.id ?? "",
-        content,
-        createdAt: new Date().toISOString(),
-      };
-      setMessages((current) => [...current, optimistic]);
-      setSending(true);
-      try {
+  async function handleSend(content: string): Promise<boolean> {
+    const optimistic: DirectMessage = {
+      id: `pending-${Date.now()}`,
+      senderId: user?.id ?? "",
+      content,
+      createdAt: new Date().toISOString(),
+    };
+    setMessages((current) => [...current, optimistic]);
+    setSending(true);
+    try {
+      if (!activeId) {
+        // Empty inbox: the first message must open the support thread first (#116).
         const { threadId, message } = await sendFirstMessage({
           content,
           openThread: openSupportThread,
@@ -132,28 +132,23 @@ export function MessagingWorkspace() {
         setMobilePane(true);
         // The activeId effect reloads the thread (welcome + sent message).
         await refreshThreads().catch(() => undefined);
-      } catch (err) {
-        setMessages((current) => current.filter((item) => item.id !== optimistic.id));
-        setError(messageOf(err, "ارسال پیام ناموفق بود. دوباره تلاش کنید."));
-      } finally {
-        setSending(false);
+        return true;
       }
-      return;
-    }
-    const optimistic: DirectMessage = {
-      id: `pending-${Date.now()}`,
-      senderId: user?.id ?? "",
-      content,
-      createdAt: new Date().toISOString(),
-    };
-    setMessages((current) => [...current, optimistic]);
-    try {
       const saved = await sendMessage(activeId, content);
-      setMessages((current) => current.map((item) => (item.id === optimistic.id ? saved : item)));
-      await refreshThreads();
+      setMessages((current) =>
+        current.map((item) => (item.id === optimistic.id ? saved : item)),
+      );
+      // The message is saved; a thread-list refresh failure must not turn
+      // this into a "failed" send that restores the draft (#129).
+      await refreshThreads().catch(() => undefined);
+      return true;
     } catch (err) {
+      // `false` keeps the typed text in the composer (#129).
       setMessages((current) => current.filter((item) => item.id !== optimistic.id));
       setError(messageOf(err, "ارسال پیام ناموفق بود. دوباره تلاش کنید."));
+      return false;
+    } finally {
+      setSending(false);
     }
   }
 
@@ -212,7 +207,7 @@ export function MessagingWorkspace() {
             currentUserId={user?.id ?? null}
             loading={messagesLoading}
             sending={sending}
-            onSend={(content) => void handleSend(content)}
+            onSend={handleSend}
             onBack={() => setMobilePane(false)}
           />
         </div>
