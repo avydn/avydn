@@ -18,6 +18,7 @@ import {
 import { toFaDigits } from "@/lib/calendar/jalali";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { shouldSaveDrafts } from "@/lib/exams/drafts";
+import { saveIndicator } from "@/lib/exams/autosave";
 import {
   DIFFICULTY_LABELS,
   ExamError,
@@ -62,17 +63,18 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
   const router = useRouter();
   const [attempt, setAttempt] = useState<ExamAttemptView | null>(null);
   const [answers, setAnswers] = useState<AnswerMap>({});
-  const [dirty, setDirty] = useState(false);
+  const [answersVersion, setAnswersVersion] = useState(0);
+  const [savedVersion, setSavedVersion] = useState(0);
   const [active, setActive] = useState(0);
-  const [saveState, setSaveState] = useState<"idle" | "saving" | "saved" | "error">(
-    "idle",
-  );
+  const [saveState, setSaveState] = useState<"idle" | "saving" | "error">("idle");
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
   const autoSubmitted = useRef(false);
+  // One PATCH per attempt at a time; the debounce effect reschedules after.
+  const saveInFlightRef = useRef(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -123,34 +125,44 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
 
   const persist = useCallback(async () => {
     if (!attempt || attempt.status !== "in_progress") return;
+    if (saveInFlightRef.current) return;
     const drafts = toDrafts(answers);
     if (!shouldSaveDrafts(drafts)) {
       // The answers endpoint rejects an empty array; there is nothing to
       // save yet, so stay idle instead of sending `{ answers: [] }`.
-      setDirty(false);
+      setSavedVersion(answersVersion);
       setSaveState("idle");
       return;
     }
+    saveInFlightRef.current = true;
     setSaveState("saving");
     try {
       const saved = await saveExamAnswers(attempt.id, drafts);
+      // Only this snapshot reached the server: recording its version (not the
+      // latest one) keeps an edit made meanwhile pending, so the effect below
+      // schedules the next save and the indicator never claims it is saved.
       setSavedAt(saved.answersSavedAt);
-      setDirty(false);
-      setSaveState("saved");
+      setSavedVersion(answersVersion);
+      setSaveState("idle");
       setError(null);
     } catch (err) {
       setSaveState("error");
       setError(
         err instanceof ExamError ? err.message : "ذخیره پاسخ\u200cها ناموفق بود. دوباره تلاش کنید.",
       );
+    } finally {
+      saveInFlightRef.current = false;
     }
-  }, [attempt, answers]);
+  }, [attempt, answers, answersVersion]);
 
   useEffect(() => {
-    if (!dirty || !attempt || attempt.status !== "in_progress") return;
+    if (answersVersion <= savedVersion) return;
+    if (!attempt || attempt.status !== "in_progress") return;
+    // `savedVersion` is a dependency so a save that settled while newer
+    // answers were pending schedules the next one even without a new edit.
     const timeout = setTimeout(() => void persist(), 1800);
     return () => clearTimeout(timeout);
-  }, [dirty, attempt, persist]);
+  }, [answersVersion, savedVersion, attempt, persist]);
 
   function updateAnswer(
     questionId: string,
@@ -164,7 +176,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         ...patch,
       },
     }));
-    setDirty(true);
+    setAnswersVersion((version) => version + 1);
     setSaveState("idle");
   }
 
@@ -246,6 +258,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
   const questions = attempt.questions;
   const activeQuestion = questions[active] ?? questions[0];
   const unansweredCount = countUnansweredQuestions(attempt, answers);
+  const indicator = saveIndicator({ saveState, answersVersion, savedVersion });
 
   function questionCard(question: TakerQuestion, index: number) {
     const answer = answers[question.id] ?? { selectedKey: null, essayText: null };
@@ -325,15 +338,15 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       <FormError message={error} />
 
       <p className="mt-2 min-h-5 text-xs font-semibold text-muted-fg" role="status">
-        {saveState === "saving"
+        {indicator === "saving"
           ? "در حال ذخیره پاسخ\u200cها…"
-          : saveState === "saved"
+          : indicator === "saved"
             ? `ذخیره شد · ${savedAt ? new Date(savedAt).toLocaleTimeString("fa-IR") : ""}`
-            : saveState === "error"
+            : indicator === "error"
               ? "ذخیره ناموفق بود. دوباره تلاش کنید."
               : ""}
       </p>
-      {saveState === "error" ? (
+      {indicator === "error" ? (
         <button
           type="button"
           onClick={() => void persist()}
