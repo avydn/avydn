@@ -10,9 +10,10 @@ import { SUBJECTS } from "@/lib/auth/types";
 import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
 import { needsRenewalCta } from "@/lib/chat/types";
 import {
-  createDebouncedSearch,
-  type DebouncedSearch,
+  createSearchDispatcher,
+  type SearchDispatcher,
 } from "@/lib/chat/search-debounce";
+import { ChatHistoryError } from "./ChatHistoryError";
 
 type ChatSidebarProps = {
   items: ConversationSummary[];
@@ -26,8 +27,14 @@ type ChatSidebarProps = {
   onRename?: (id: string, title: string) => void;
   onArchive?: (id: string) => void;
   onSearch?: (query: string) => void;
+  /** Last failed list search (#183): shows a manual retry instead of
+   * letting the debounce re-trigger the request loop. */
+  searchError?: string | null;
+  onRetrySearch?: () => void;
   onLoadMore?: () => void;
   hasMore?: boolean;
+  /** A "بیشتر" request is in flight: the button is disabled (#183). */
+  loadingMore?: boolean;
 };
 
 function formatRelative(iso: string) {
@@ -123,8 +130,11 @@ export function ChatSidebar({
   onRename,
   onArchive,
   onSearch,
+  searchError,
+  onRetrySearch,
   onLoadMore,
   hasMore,
+  loadingMore,
 }: ChatSidebarProps) {
   const asideRef = useRef<HTMLElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -137,23 +147,26 @@ export function ChatSidebar({
   // static, so the trap only engages while it is actually a layered surface.
   useFocusTrap(asideRef, { active: open, onEscape: onClose });
 
-  // #112: the debounce must depend on the typed query only. The parent may
-  // pass a fresh callback identity every render; keeping it in a ref stops
-  // that from rescheduling the timer, which used to loop GET /conversations
-  // every ~300ms until the API answered 429.
+  // #112/#183: the debounce must depend on the typed query only. The parent
+  // may pass a fresh callback identity every render; keeping it in a ref
+  // stops that from rescheduling the timer, which used to loop
+  // GET /conversations every ~300ms until the API answered 429.
   const onSearchRef = useRef(onSearch);
   useEffect(() => {
     onSearchRef.current = onSearch;
   }, [onSearch]);
 
-  const searchDebounceRef = useRef<DebouncedSearch | null>(null);
+  // The dispatcher owns the last-sent gate (#183): it survives effect
+  // re-runs, so a fresh onSearch identity and the initial empty mount cannot
+  // re-issue the query the workspace already has.
+  const searchDispatcherRef = useRef<SearchDispatcher | null>(null);
   useEffect(() => {
-    searchDebounceRef.current ??= createDebouncedSearch((query: string) => {
+    searchDispatcherRef.current ??= createSearchDispatcher((query: string) => {
       onSearchRef.current?.(query);
     });
-    const searchDebounce = searchDebounceRef.current;
-    searchDebounce.schedule(search.trim());
-    return () => searchDebounce.cancel();
+    const dispatcher = searchDispatcherRef.current;
+    dispatcher.push(search);
+    return () => dispatcher.cancel();
   }, [search]);
 
   return (
@@ -205,6 +218,13 @@ export function ChatSidebar({
                 />
               </span>
             </label>
+          ) : null}
+          {searchError ? (
+            <ChatHistoryError
+              message={searchError}
+              onRetry={onRetrySearch}
+              className="mb-2"
+            />
           ) : null}
           <button type="button" className="btn-primary w-full text-sm" onClick={onNew}>
             <MessageSquarePlus className="h-4 w-4" aria-hidden />
@@ -338,9 +358,10 @@ export function ChatSidebar({
             <button
               type="button"
               onClick={onLoadMore}
-              className="mt-2 min-h-10 w-full rounded-xl border border-border text-xs font-bold"
+              disabled={loadingMore}
+              className="mt-2 min-h-10 w-full rounded-xl border border-border text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
             >
-              بیشتر
+              {loadingMore ? "در حال بارگذاری…" : "بیشتر"}
             </button>
           ) : null}
         </div>
