@@ -19,6 +19,8 @@ WorkingDirectory=/srv/novis-staging
 EnvironmentFile=-/srv/novis-staging/.env.staging
 # Same persistent dump location as the daily backup service
 Environment=BACKUP_DIR=/var/backups/novis
+# Dumps contain PII: owner-only files (0600) and dirs (0700), issue #130.
+UMask=0077
 ExecStartPre=/bin/mkdir -p /var/backups/novis
 ExecStart=/bin/sh /srv/novis-staging/ops/postgres/verify-backup.sh
 # Run as root for docker access (same contract as novis-backup.service)
