@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { drawerA11yProps, drawerVisibilityClass } from "./drawer";
+import {
+  drawerA11yProps,
+  drawerBackgroundInert,
+  drawerVisibilityClass,
+} from "./drawer";
 
 describe("drawerVisibilityClass (#125)", () => {
   it("hides a closed drawer below lg only", () => {
@@ -38,5 +42,17 @@ describe("drawerA11yProps (#185)", () => {
     expect(props["aria-label"]).toBe(labels.dialog);
     expect(props.inert).toBeUndefined();
     expect(props["aria-hidden"]).toBeUndefined();
+  });
+});
+
+describe("drawerBackgroundInert (#185)", () => {
+  it("inerts the page behind an open mobile drawer", () => {
+    expect(drawerBackgroundInert(true, true)).toBe(true);
+  });
+
+  it("leaves the page interactive when the drawer is closed or desktop", () => {
+    expect(drawerBackgroundInert(true, false)).toBe(false);
+    expect(drawerBackgroundInert(false, true)).toBe(false);
+    expect(drawerBackgroundInert(false, false)).toBe(false);
   });
 });

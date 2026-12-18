@@ -45,3 +45,13 @@ export function drawerA11yProps(
   }
   return { role: "dialog", "aria-modal": true, "aria-label": labels.dialog };
 }
+
+/**
+ * Whether the page behind a drawer must be `inert` (#185). An open mobile
+ * drawer is a modal overlay, so the content behind it leaves pointer and
+ * accessibility-tree interaction; the desktop sidebar is static and never
+ * blocks the page.
+ */
+export function drawerBackgroundInert(isMobile: boolean, open: boolean): boolean {
+  return isMobile && open;
+}

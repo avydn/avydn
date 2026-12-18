@@ -30,7 +30,11 @@ import {
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerifyBanner } from "@/components/auth/EmailVerifyBanner";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/app/SkipLink";
-import { drawerA11yProps, drawerVisibilityClass } from "@/lib/a11y/drawer";
+import {
+  drawerA11yProps,
+  drawerBackgroundInert,
+  drawerVisibilityClass,
+} from "@/lib/a11y/drawer";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { useAuth } from "@/contexts/auth-context";
 import { useIsMobile } from "@/lib/hooks/use-media-query";
@@ -314,7 +318,10 @@ export function AppShell({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.2 }}
-            onClick={() => setMobileOpen(false)}
+            onClick={() => {
+              setMobileOpen(false);
+              menuButtonRef.current?.focus();
+            }}
           />
         ) : null}
       </AnimatePresence>
@@ -504,6 +511,7 @@ export function AppShell({
         <main
           id={MAIN_CONTENT_ID}
           tabIndex={-1}
+          inert={drawerBackgroundInert(isMobile, mobileOpen)}
           className={
             variant === "workspace"
               ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"

@@ -147,7 +147,7 @@ export function ChatSidebar({
 
   // The sidebar is a slide-over drawer on mobile (`open`); on desktop it is
   // static, so the trap only engages while it is actually a layered surface.
-  useFocusTrap(asideRef, { active: open, onEscape: onClose });
+  useFocusTrap(asideRef, { active: isMobile && open, onEscape: onClose });
 
   // #112/#183: the debounce must depend on the typed query only. The parent
   // may pass a fresh callback identity every render; keeping it in a ref

@@ -6,6 +6,19 @@ import { useCallback, useSyncExternalStore } from "react";
 export const MOBILE_QUERY = "(max-width: 1023px)";
 
 /**
+ * Subscribe to a media query's change events (#185); returns the
+ * unsubscribe. Pure DOM wiring so it is unit-testable without a renderer.
+ */
+export function subscribeMediaQuery(
+  query: string,
+  onChange: () => void,
+): () => void {
+  const media = window.matchMedia(query);
+  media.addEventListener("change", onChange);
+  return () => media.removeEventListener("change", onChange);
+}
+
+/**
  * Tracks a CSS media query (#185). The server render and the hydration pass
  * use `false` (desktop), then the real value applies; subscribers re-render on
  * viewport changes so a drawer can switch between its mobile (inert / modal)
@@ -13,11 +26,7 @@ export const MOBILE_QUERY = "(max-width: 1023px)";
  */
 export function useMediaQuery(query: string): boolean {
   const subscribe = useCallback(
-    (onChange: () => void) => {
-      const media = window.matchMedia(query);
-      media.addEventListener("change", onChange);
-      return () => media.removeEventListener("change", onChange);
-    },
+    (onChange: () => void) => subscribeMediaQuery(query, onChange),
     [query],
   );
   return useSyncExternalStore(

@@ -191,6 +191,14 @@ describe("AppShell responsive drawer a11y (#185)", () => {
     expect(aside).not.toContain('aria-modal="true"');
   });
 
+  it("never inerts the page content while the drawer is closed", () => {
+    for (const mobile of [true, false]) {
+      const main = renderAt(mobile).match(/<main[^>]*>/)?.[0] ?? "";
+      expect(main).not.toBe("");
+      expect(main).not.toContain("inert");
+    }
+  });
+
   it("renders the full nav on desktop without inert or aria-hidden", () => {
     const html = renderAt(false);
     const aside = asideTag(html);

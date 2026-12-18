@@ -1,10 +1,22 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 const viewport = vi.hoisted(() => ({ mobile: false }));
+const trapOptions = vi.hoisted(() => [] as Array<{ active?: boolean }>);
 
 vi.mock("@/lib/hooks/use-media-query", () => ({
   useIsMobile: () => viewport.mobile,
 }));
+
+vi.mock("@/lib/a11y/focus-trap", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("@/lib/a11y/focus-trap")>();
+  return {
+    ...actual,
+    useFocusTrap: (_ref: unknown, options: { active?: boolean } = {}) => {
+      trapOptions.push({ active: options.active });
+    },
+  };
+});
 
 import { ChatSidebar } from "./ChatSidebar";
 
@@ -116,5 +128,28 @@ describe("ChatSidebar responsive drawer a11y (#185)", () => {
     expect(aside).not.toContain("inert");
     expect(aside).not.toContain("aria-hidden");
     expect(aside).not.toContain('role="dialog"');
+  });
+});
+
+describe("ChatSidebar focus trap gating (#185)", () => {
+  function trapActiveFor(mobile: boolean, open: boolean) {
+    viewport.mobile = mobile;
+    trapOptions.length = 0;
+    try {
+      renderToStaticMarkup(<ChatSidebar {...baseProps} open={open} />);
+      return trapOptions.map((options) => options.active);
+    } finally {
+      viewport.mobile = false;
+    }
+  }
+
+  it("traps only an open mobile drawer", () => {
+    expect(trapActiveFor(true, true)).toEqual([true]);
+    expect(trapActiveFor(true, false)).toEqual([false]);
+  });
+
+  it("never traps the static desktop sidebar, even while open", () => {
+    expect(trapActiveFor(false, true)).toEqual([false]);
+    expect(trapActiveFor(false, false)).toEqual([false]);
   });
 });
