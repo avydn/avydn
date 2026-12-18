@@ -1,5 +1,11 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+const viewport = vi.hoisted(() => ({ mobile: false }));
+
+vi.mock("@/lib/hooks/use-media-query", () => ({
+  useIsMobile: () => viewport.mobile,
+}));
+
 import { ChatSidebar } from "./ChatSidebar";
 
 const baseProps = {
@@ -72,5 +78,43 @@ describe("ChatSidebar load more (#183)", () => {
     );
     expect(html).toContain("بیشتر");
     expect(html).not.toContain("در حال بارگذاری…");
+  });
+});
+
+describe("ChatSidebar responsive drawer a11y (#185)", () => {
+  function renderAt(mobile: boolean, open: boolean) {
+    viewport.mobile = mobile;
+    try {
+      return renderToStaticMarkup(<ChatSidebar {...baseProps} open={open} />);
+    } finally {
+      viewport.mobile = false;
+    }
+  }
+
+  function asideTag(html: string) {
+    return html.match(/<aside[^>]*>/)?.[0] ?? "";
+  }
+
+  it("inerts the closed drawer on mobile", () => {
+    const aside = asideTag(renderAt(true, false));
+    expect(aside).not.toBe("");
+    expect(aside).toContain("inert");
+    expect(aside).toContain('aria-hidden="true"');
+  });
+
+  it("exposes the open drawer as a modal dialog on mobile", () => {
+    const aside = asideTag(renderAt(true, true));
+    expect(aside).toContain('role="dialog"');
+    expect(aside).toContain('aria-modal="true"');
+    expect(aside).not.toContain("inert");
+    expect(aside).not.toContain("aria-hidden");
+  });
+
+  it("never inerts the static desktop sidebar", () => {
+    const aside = asideTag(renderAt(false, false));
+    expect(aside).not.toBe("");
+    expect(aside).not.toContain("inert");
+    expect(aside).not.toContain("aria-hidden");
+    expect(aside).not.toContain('role="dialog"');
   });
 });

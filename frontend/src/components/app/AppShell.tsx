@@ -30,9 +30,10 @@ import {
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerifyBanner } from "@/components/auth/EmailVerifyBanner";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/app/SkipLink";
-import { drawerVisibilityClass } from "@/lib/a11y/drawer";
+import { drawerA11yProps, drawerVisibilityClass } from "@/lib/a11y/drawer";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { useAuth } from "@/contexts/auth-context";
+import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { getUnreadCount } from "@/lib/api/messaging";
 import { isStaffRole, type UserRole } from "@/lib/auth/types";
 
@@ -189,6 +190,9 @@ export function AppShell({
   const [mobileOpen, setMobileOpen] = useState(false);
   const [moreOpen, setMoreOpen] = useState(false);
   const moreSheetRef = useRef<HTMLDivElement>(null);
+  const drawerRef = useRef<HTMLElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const isMobile = useIsMobile();
   const [polledUnread, setPolledUnread] = useState(0);
   const [logoutError, setLogoutError] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
@@ -230,6 +234,13 @@ export function AppShell({
   useFocusTrap(moreSheetRef, {
     active: moreOpen && hasMore,
     onEscape: () => setMoreOpen(false),
+  });
+  // #185: below lg the sidebar is a modal drawer; at lg+ it is a static
+  // sidebar, so the trap must never engage there (it would lock scroll).
+  useFocusTrap(drawerRef, {
+    active: isMobile && mobileOpen,
+    onEscape: () => setMobileOpen(false),
+    openerRef: menuButtonRef,
   });
   const activeHref = useMemo(() => {
     return items
@@ -310,12 +321,16 @@ export function AppShell({
 
       <aside
         id="app-sidebar"
+        ref={drawerRef}
+        {...drawerA11yProps(isMobile, mobileOpen, {
+          dialog: "منوی ناوبری",
+          region: "ناوبری داشبورد",
+        })}
         className={`app-sidebar fixed inset-y-0 start-0 z-50 flex h-dvh flex-col border-e border-border/70 bg-surface/95 shadow-[var(--shadow-lift)] backdrop-blur-xl transition-[transform,visibility] duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:shadow-none ${
           collapsed ? "lg:w-[4.75rem]" : "lg:w-[16.75rem]"
         } w-[min(100%,16.75rem)] ${
           mobileOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
         } ${drawerVisibilityClass(mobileOpen)}`}
-        aria-label="ناوبری داشبورد"
       >
         <div
           className={`flex items-center gap-3 border-b border-border/60 px-3 py-4 ${
@@ -448,6 +463,7 @@ export function AppShell({
         <EmailVerifyBanner />
         <header className="sticky top-0 z-30 flex min-h-12 shrink-0 items-center gap-3 border-b border-border/60 bg-surface/80 px-3 backdrop-blur-xl sm:px-5">
           <button
+            ref={menuButtonRef}
             type="button"
             className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-foreground lg:hidden"
             onClick={() => setMobileOpen(true)}
