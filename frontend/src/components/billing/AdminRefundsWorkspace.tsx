@@ -13,6 +13,7 @@ import {
 import {
   approveConfirmDescription,
   approvePending,
+  executeRefundCommand,
   refundCommand,
   rejectConfirmDescription,
   rejectPending,
@@ -82,13 +83,15 @@ export function AdminRefundsWorkspace() {
     setNotice(null);
     setBusyId(command.refundId);
     try {
-      if (command.type === "approve") {
-        await approveRefund(command.refundId);
-        setNotice("استرداد انجام شد.");
-      } else {
-        await rejectRefund(command.refundId, command.reason);
-        setNotice("درخواست رد شد.");
-      }
+      // The helper runs the confirmed command exactly once; cancel never
+      // produces one, so no request can leave before confirmation.
+      await executeRefundCommand(command, {
+        approve: approveRefund,
+        reject: rejectRefund,
+      });
+      setNotice(
+        command.type === "approve" ? "استرداد انجام شد." : "درخواست رد شد.",
+      );
       await reload();
     } catch (err) {
       setError(
