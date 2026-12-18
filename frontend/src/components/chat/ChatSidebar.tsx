@@ -3,9 +3,10 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { Archive, History, MessageSquarePlus, Pencil, Search, Trash2, X } from "lucide-react";
-import { drawerVisibilityClass } from "@/lib/a11y/drawer";
+import { drawerA11yProps, drawerVisibilityClass } from "@/lib/a11y/drawer";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { toFaDigits } from "@/lib/calendar/jalali";
+import { useIsMobile } from "@/lib/hooks/use-media-query";
 import { SUBJECTS } from "@/lib/auth/types";
 import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
 import { needsRenewalCta } from "@/lib/chat/types";
@@ -142,10 +143,11 @@ export function ChatSidebar({
   const [menuId, setMenuId] = useState<string | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
+  const isMobile = useIsMobile();
 
   // The sidebar is a slide-over drawer on mobile (`open`); on desktop it is
   // static, so the trap only engages while it is actually a layered surface.
-  useFocusTrap(asideRef, { active: open, onEscape: onClose });
+  useFocusTrap(asideRef, { active: isMobile && open, onEscape: onClose });
 
   // #112/#183: the debounce must depend on the typed query only. The parent
   // may pass a fresh callback identity every render; keeping it in a ref
@@ -183,10 +185,13 @@ export function ChatSidebar({
       <aside
         ref={asideRef}
         tabIndex={-1}
+        {...drawerA11yProps(isMobile, open, {
+          dialog: "تاریخچه گفتگو‌ها",
+          region: "تاریخچه گفتگو‌ها",
+        })}
         className={`fixed inset-y-0 start-0 z-40 flex w-[min(100%,20rem)] flex-col border-e border-border/80 bg-surface/95 shadow-[var(--shadow-lift)] outline-none transition-[transform,visibility] duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:order-first lg:w-80 lg:translate-x-0 lg:shadow-none ${
           open ? "translate-x-0" : "translate-x-full lg:translate-x-0"
         } ${drawerVisibilityClass(open)}`}
-        aria-label="تاریخچه گفتگو‌ها"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
           <div>
