@@ -7,6 +7,7 @@ import type {
   StudyPlanRecord,
   StudyPlanStatus,
 } from '../../domain/study-plan';
+import { WorkspaceDomainError } from '../../domain/workspace.errors';
 import type { CreateTaskRecordInput } from './task.repository';
 import type {
   NewStudyPlan,
@@ -127,6 +128,33 @@ export class PrismaStudyPlanRepository implements StudyPlanRepository {
     return this.prisma.$transaction(async (tx) => {
       const plan = await tx.studyPlan.findFirst({ where: { id, studentId } });
       if (!plan) throw new Error('plan not found');
+      // Claim the draft with a conditional update (#134): of two concurrent
+      // applies only one can flip draft -> active. The loser blocks on the
+      // row lock until the winner commits, re-evaluates the condition to
+      // zero rows, and becomes a no-op instead of creating tasks twice.
+      const claimed = await tx.studyPlan.updateMany({
+        where: { id, studentId, status: 'draft' },
+        data: { status: 'active' },
+      });
+      if (claimed.count === 0) {
+        const current = await tx.studyPlan.findFirst({
+          where: { id, studentId },
+          include: {
+            items: { orderBy: [{ day: 'asc' }, { sortOrder: 'asc' }] },
+          },
+        });
+        if (!current) throw new Error('plan not found');
+        // The pre-transaction guard can be stale: another apply may have
+        // archived the plan between that read and this claim (#134).
+        if (current.status === 'archived') {
+          throw new WorkspaceDomainError('CONFLICT', 'برنامه بایگانی شده است.');
+        }
+        return mapPlan(current);
+      }
+      // Best-effort single active plan per week: two applies of *different*
+      // plans for the same week can still both commit as active, because each
+      // only sees the other's uncommitted claim as draft. The claim above
+      // serializes concurrent applies of the same plan only (#134).
       await tx.studyPlan.updateMany({
         where: {
           studentId,
@@ -155,9 +183,8 @@ export class PrismaStudyPlanRepository implements StudyPlanRepository {
           data: { taskId: task.id },
         });
       }
-      const row = await tx.studyPlan.update({
+      const row = await tx.studyPlan.findUniqueOrThrow({
         where: { id },
-        data: { status: 'active' },
         include: { items: { orderBy: [{ day: 'asc' }, { sortOrder: 'asc' }] } },
       });
       return mapPlan(row);
