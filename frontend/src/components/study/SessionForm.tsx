@@ -19,32 +19,21 @@ import {
   tehranDateTimeToIso,
   tehranTodayKey,
 } from "@/lib/study/time";
+import {
+  prefillFromSession,
+  resolveSessionInitial,
+  toApiSource,
+  type SessionPrefill,
+} from "@/lib/study/session-form";
 
-export type SessionPrefill = Omit<Partial<CreateStudySessionInput>, "subject"> & {
-  subject?: string;
-};
+export type { SessionPrefill } from "@/lib/study/session-form";
+export { prefillFromSession };
 
 const SOURCE_LABELS: Record<StudyApiSource, string> = {
   manual: "دستی",
   timer: "زمانسنج",
   pomodoro: "پومودورو",
 };
-
-function prefillFromSession(session: StudySession): SessionPrefill {
-  return {
-    subject: session.subject,
-    topic: session.topic ?? "",
-    taskId: session.taskId ?? null,
-    startedAt: session.startedAt,
-    endedAt: session.endedAt ?? null,
-    durationMinutes: session.durationMinutes,
-    focusScore: session.focusScore ?? null,
-    source: session.source === "task" ? "manual" : session.source,
-    note: session.note ?? "",
-  };
-}
-
-export { prefillFromSession };
 
 type SessionFormProps = {
   user: User;
@@ -65,16 +54,10 @@ export function SessionForm({
   onClose,
   onSubmit,
 }: SessionFormProps) {
-  const source =
-    initial && "startedAt" in initial && "durationMinutes" in initial
-      ? (initial as SessionPrefill)
-      : initial
-        ? prefillFromSession(initial as StudySession)
-        : null;
+  const { source, editing } = resolveSessionInitial(initial);
   const startParts = source?.startedAt
     ? isoToTehranParts(source.startedAt)
     : null;
-  const editing = Boolean(initial && "id" in initial);
 
   const [subject, setSubject] = useState(
     source?.subject ?? user.profile.subjects[0] ?? "",
@@ -98,7 +81,7 @@ export function SessionForm({
     String(source?.focusScore ?? ""),
   );
   const [sourceKind, setSourceKind] = useState<StudyApiSource>(
-    source?.source ?? "manual",
+    toApiSource(source?.source),
   );
   const [note, setNote] = useState(source?.note ?? "");
   const [localError, setLocalError] = useState<string | null>(null);
