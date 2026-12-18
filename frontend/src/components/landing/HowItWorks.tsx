@@ -58,7 +58,7 @@ export function HowItWorks() {
                       <Icon className="h-5 w-5" strokeWidth={2} aria-hidden />
                     </span>
                     <span
-                      className="font-display text-4xl font-extrabold text-white/15"
+                      className="font-sans text-4xl font-extrabold tabular-nums text-white/15"
                       aria-hidden
                     >
                       {step.n}

@@ -19,7 +19,7 @@ export default function NotFound() {
         <span className="icon-tile mx-auto" aria-hidden>
           <Compass className="h-6 w-6" />
         </span>
-        <p className="mt-6 font-display text-5xl font-bold tracking-tight text-primary-deep" aria-hidden>
+        <p className="mt-6 font-sans text-5xl font-bold tracking-tight tabular-nums text-primary-deep" aria-hidden>
           ۴۰۴
         </p>
         <h1 className="mt-2 text-2xl font-extrabold tracking-tight text-foreground">

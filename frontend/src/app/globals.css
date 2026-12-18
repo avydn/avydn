@@ -131,7 +131,7 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-syne), system-ui, sans-serif;
+  font-family: var(--font-syne), var(--font-vazirmatn), system-ui, sans-serif;
 }
 
 .mesh-light {

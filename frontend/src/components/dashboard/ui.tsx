@@ -124,13 +124,20 @@ export function PanelHeader({
   );
 }
 
+/**
+ * Numeric display for scores, counters and timers. Owns the numeric font
+ * choice (Vazirmatn + tabular figures) so callers only add size/weight.
+ * Persian digits by default; pass `latin` for Latin-digit output.
+ */
 export function AnimatedNumber({
   value,
   duration = 900,
+  latin = false,
   className = "",
 }: {
   value: number;
   duration?: number;
+  latin?: boolean;
   className?: string;
 }) {
   const reduce = useReducedMotion();
@@ -150,9 +157,10 @@ export function AnimatedNumber({
     return () => cancelAnimationFrame(frame);
   }, [value, duration, reduce]);
 
+  const shown = reduce ? value : display;
   return (
-    <span className={className}>
-      {toFaDigits(reduce ? value : display)}
+    <span className={`font-sans tabular-nums ${className}`}>
+      {latin ? String(shown) : toFaDigits(shown)}
     </span>
   );
 }
@@ -207,9 +215,7 @@ export function ScoreRing({
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <AnimatedNumber
           value={clamped}
-          className={`font-display font-bold tabular-nums leading-none ${
-            size < 90 ? "text-lg" : "text-xl"
-          }`}
+          className={`font-bold leading-none ${size < 90 ? "text-lg" : "text-xl"}`}
         />
         {label ? (
           <span className="mt-0.5 text-[10px] font-semibold text-muted-fg">{label}</span>
@@ -255,7 +261,7 @@ export function StatCard({
         </span>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] font-semibold text-muted-fg">{label}</p>
-          <p className="mt-0.5 flex items-baseline gap-1.5 font-display text-2xl font-bold tabular-nums leading-none tracking-tight">
+          <p className="mt-0.5 flex items-baseline gap-1.5 font-sans text-2xl font-bold leading-none tracking-tight">
             <AnimatedNumber value={value} />
             {suffix}
           </p>

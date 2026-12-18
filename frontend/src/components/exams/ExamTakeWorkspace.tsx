@@ -317,13 +317,13 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <p className="text-xs font-bold text-muted-fg">در حال شرکت در آزمون</p>
-          <h1 className="font-display text-xl font-extrabold">{attempt.exam.title}</h1>
+          <h1 className="text-xl font-extrabold">{attempt.exam.title}</h1>
         </div>
         {remaining != null ? (
           <div
             role="timer"
             aria-label="زمان باقی‌مانده"
-            className={`rounded-xl border px-4 py-2 font-display text-lg font-bold tabular-nums ${
+            className={`rounded-xl border px-4 py-2 font-sans text-lg font-bold tabular-nums ${
               remaining <= 300
                 ? "border-warning text-warning"
                 : "border-border"

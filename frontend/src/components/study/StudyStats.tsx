@@ -103,7 +103,7 @@ export function StudyStats({
                     setEditing(true);
                   }}
                 >
-                  <p className="font-display text-2xl font-bold leading-none text-primary-deep">
+                  <p className="font-sans text-2xl font-bold leading-none tabular-nums text-primary-deep">
                     {stats.targetMinutes == null
                       ? "تنظیم نشده"
                       : toFaDigits(stats.targetMinutes)}
