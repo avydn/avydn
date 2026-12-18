@@ -4,12 +4,7 @@ import type { AuthUser } from '../../../common/auth';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { assertMessageContent, previewFromContent } from '../domain/message';
 import { MessagingDomainError } from '../domain/messaging.errors';
-import {
-  assertParticipant,
-  unreadCount,
-  type ParticipantRecord,
-  type ThreadRecord,
-} from '../domain/thread';
+import { assertParticipant, type ParticipantRecord } from '../domain/thread';
 import { SupportAccountResolver } from '../infrastructure/support-account';
 import {
   MESSAGING_REPOSITORY,
@@ -20,18 +15,6 @@ import { DemoAutoresponder } from './demo-autoresponder';
 
 const WELCOME_MESSAGE =
   'سلام! من پشتیبانی دموی Novis هستم. سوال خود را درباره مطالعه یا آزمونها بپرسید تا راهنمایی کنم.';
-
-function toThreadRecord(thread: MessagingThread): ThreadRecord {
-  return {
-    id: thread.id,
-    subject: thread.subject,
-    createdByUserId: thread.createdByUserId,
-    lastMessageAt: thread.lastMessageAt,
-    createdAt: thread.createdAt,
-    participants: thread.participants,
-    messages: thread.messages,
-  };
-}
 
 async function participantView(
   thread: MessagingThread,
@@ -54,7 +37,7 @@ async function ownedThread(
   if (!thread) {
     throw new MessagingDomainError('NOT_FOUND', 'گفتگو پیدا نشد.');
   }
-  assertParticipant(toThreadRecord(thread), userId);
+  assertParticipant(thread, userId);
   return thread;
 }
 
@@ -111,18 +94,14 @@ export class ListThreadsUseCase {
       ? await this.repository.listForUser(authUser.id)
       : threads;
     return Promise.all(
-      fresh.map(async (thread) => {
-        const record = toThreadRecord(thread);
-        const last = thread.messages[thread.messages.length - 1];
-        return {
-          id: thread.id,
-          subject: thread.subject,
-          lastMessageAt: thread.lastMessageAt.toISOString(),
-          unreadCount: unreadCount(record, authUser.id),
-          preview: previewFromContent(last?.content ?? ''),
-          participants: await participantView(thread, this.profiles),
-        };
-      }),
+      fresh.map(async (thread) => ({
+        id: thread.id,
+        subject: thread.subject,
+        lastMessageAt: thread.lastMessageAt.toISOString(),
+        unreadCount: thread.unreadCount,
+        preview: previewFromContent(thread.lastMessage?.content ?? ''),
+        participants: await participantView(thread, this.profiles),
+      })),
     );
   }
 }
@@ -256,9 +235,6 @@ export class MessagingUnreadUseCase {
 
   async execute(studentId: string): Promise<number> {
     const threads = await this.repository.listForUser(studentId);
-    return threads.reduce(
-      (sum, thread) => sum + unreadCount(toThreadRecord(thread), studentId),
-      0,
-    );
+    return threads.reduce((sum, thread) => sum + thread.unreadCount, 0);
   }
 }

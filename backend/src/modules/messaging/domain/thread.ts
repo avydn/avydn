@@ -15,42 +15,34 @@ export type ParticipantRecord = {
   displayName: string;
 };
 
-export type ThreadRecord = {
-  id: string;
-  subject: string;
-  createdByUserId: string;
-  lastMessageAt: Date;
-  createdAt: Date;
-  participants: Array<
-    Pick<ParticipantRecord, 'userId' | 'role' | 'lastReadAt'>
-  >;
-  messages: MessageRecord[];
-};
-
-export function isParticipant(thread: ThreadRecord, userId: string): boolean {
+export function isParticipant(
+  thread: { participants: Array<{ userId: string }> },
+  userId: string,
+): boolean {
   return thread.participants.some(
     (participant) => participant.userId === userId,
   );
 }
 
-export function assertParticipant(thread: ThreadRecord, userId: string): void {
+export function assertParticipant(
+  thread: { participants: Array<{ userId: string }> },
+  userId: string,
+): void {
   if (!isParticipant(thread, userId)) {
     throw new Error('NOT_FOUND');
   }
 }
 
+/** Pure rule mirrored by the SQL unread count in the Prisma repository. */
 export function unreadCount(
-  thread: Pick<ThreadRecord, 'messages' | 'participants'>,
+  messages: Array<Pick<MessageRecord, 'senderId' | 'createdAt'>>,
+  lastReadAt: Date | null,
   userId: string,
 ): number {
-  const participant = thread.participants.find(
-    (item) => item.userId === userId,
-  );
-  if (!participant) return 0;
-  return thread.messages.filter(
+  return messages.filter(
     (message) =>
       message.senderId !== userId &&
-      (!participant.lastReadAt || message.createdAt > participant.lastReadAt),
+      (!lastReadAt || message.createdAt > lastReadAt),
   ).length;
 }
 

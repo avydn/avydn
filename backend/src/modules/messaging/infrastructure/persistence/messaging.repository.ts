@@ -24,7 +24,10 @@ export type MessagingThread = {
   lastMessageAt: Date;
   createdAt: Date;
   participants: MessagingParticipant[];
-  messages: MessagingMessage[];
+  /** Latest message only; the full history comes from listMessages. */
+  lastMessage: MessagingMessage | null;
+  /** Messages from other participants newer than the viewer's lastReadAt. */
+  unreadCount: number;
 };
 
 export type NewThreadInput = {
