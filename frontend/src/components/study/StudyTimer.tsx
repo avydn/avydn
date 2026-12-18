@@ -28,9 +28,18 @@ function formatElapsed(ms: number): string {
 export function StudyTimer({
   user,
   onStop,
+  onDiscard,
+  onResume,
 }: {
   user: User;
   onStop: (result: TimerResult) => void;
+  /** Called when the kept measurement resumes; owners drop stale prefills. */
+  onResume?: () => void;
+  /**
+   * Explicit «لغو». The owner decides whether a confirmation is needed first;
+   * without one the timer is simply discarded.
+   */
+  onDiscard?: () => void;
 }) {
   const [subject, setSubject] = useState<string>(user.profile.subjects[0] ?? "");
   const [now, setNow] = useState(() => Date.now());
@@ -68,7 +77,11 @@ export function StudyTimer({
   function handleStop() {
     const result = stop(new Date());
     if (!result) {
-      setMessage("حداقل یک دقیقه باید ثبت شود؛ زمانسنج ادامه دارد.");
+      setMessage(
+        running
+          ? "حداقل یک دقیقه باید ثبت شود؛ زمان‌سنج ادامه دارد."
+          : "حداقل یک دقیقه باید ثبت شود؛ برای ثبت، زمان‌سنج را ادامه دهید.",
+      );
       return;
     }
     setMessage(null);
@@ -138,7 +151,10 @@ export function StudyTimer({
           <button
             type="button"
             className="btn-primary btn-compact flex-1"
-            onClick={resume}
+            onClick={() => {
+              resume();
+              onResume?.();
+            }}
           >
             <Play className="h-4 w-4" aria-hidden />
             ادامه
@@ -158,8 +174,9 @@ export function StudyTimer({
               type="button"
               className="btn-secondary btn-compact"
               onClick={() => {
-                useStudyTimerStore.getState().clear();
                 setMessage(null);
+                if (onDiscard) onDiscard();
+                else useStudyTimerStore.getState().discard();
               }}
             >
               لغو

@@ -5,6 +5,7 @@ import { Plus } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
 import { getSubjectLabel } from "@/lib/curriculum";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { listTasks } from "@/lib/api/tasks";
 import type { Task } from "@/lib/tasks/types";
 import {
@@ -34,6 +35,7 @@ import { SessionForm, type SessionPrefill } from "./SessionForm";
 import { SessionList } from "./SessionList";
 import { StudyStats as StudyStatsPanel } from "./StudyStats";
 import { StudyTimer } from "./StudyTimer";
+import { useStudyTimerStore } from "@/stores/study-timer-store";
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof StudyError ? error.message : fallback;
@@ -59,6 +61,9 @@ export function StudyWorkspace() {
   const [pendingDeleteSession, setPendingDeleteSession] =
     useState<StudySession | null>(null);
   const [deletingSession, setDeletingSession] = useState(false);
+  const [discardPrompt, setDiscardPrompt] = useState<
+    "form" | "timer" | null
+  >(null);
 
   const reload = useCallback(async (silent = false) => {
     if (!silent) {
@@ -109,6 +114,9 @@ export function StudyWorkspace() {
       setFormOpen(false);
       setEditing(null);
       setPrefill(null);
+      // Only a form prefilled from the timer owns the measured time; saving a
+      // manual session or an edit must not reset a timer that is still going.
+      if (prefill) useStudyTimerStore.getState().clear();
       await reload(true);
     } catch (err) {
       setFormError(messageOf(err, "ذخیره جلسه ناموفق بود. دوباره تلاش کنید."));
@@ -147,6 +155,11 @@ export function StudyWorkspace() {
     } finally {
       setSavingTarget(false);
     }
+  }
+
+  function discardMeasurement() {
+    setPrefill(null);
+    useStudyTimerStore.getState().discard();
   }
 
   function openNew() {
@@ -208,6 +221,36 @@ export function StudyWorkspace() {
         </div>
       ) : null}
 
+      {prefill && !formOpen ? (
+        <div
+          role="status"
+          className="mt-3 flex flex-wrap items-center gap-2 rounded-2xl border border-border bg-soft/40 px-3 py-2"
+        >
+          <p className="text-sm font-bold">
+            نتیجهٔ زمان‌سنج ({toFaDigits(prefill.durationMinutes ?? 0)} دقیقه)
+            هنوز ثبت نشده است.
+          </p>
+          <button
+            type="button"
+            className="btn-primary btn-compact"
+            onClick={() => {
+              setEditing(null);
+              setFormError(null);
+              setFormOpen(true);
+            }}
+          >
+            ثبت جلسه
+          </button>
+          <button
+            type="button"
+            className="btn-secondary btn-compact"
+            onClick={() => setDiscardPrompt("timer")}
+          >
+            دور انداختن
+          </button>
+        </div>
+      ) : null}
+
       {loading && !stats ? <DashboardSkeleton label="در حال بارگذاری مطالعه" /> : null}
 
       {!loading && stats ? (
@@ -261,6 +304,17 @@ export function StudyWorkspace() {
                   setFormError(null);
                   setFormOpen(true);
                 }}
+                onResume={() => setPrefill(null)}
+                onDiscard={() => {
+                  const timer = useStudyTimerStore.getState();
+                  // A frozen measurement can outlive the prefill (reload,
+                  // editing another session); never discard it silently.
+                  if (prefill || timer.endedAt) {
+                    setDiscardPrompt("timer");
+                    return;
+                  }
+                  timer.discard();
+                }}
               />
             </div>
             <div className="min-w-0 lg:col-span-7">
@@ -304,9 +358,12 @@ export function StudyWorkspace() {
           submitting={submitting}
           error={formError}
           onClose={() => {
+            if (prefill) {
+              setDiscardPrompt("form");
+              return;
+            }
             setFormOpen(false);
             setEditing(null);
-            setPrefill(null);
           }}
           onSubmit={submitForm}
         />
@@ -324,6 +381,34 @@ export function StudyWorkspace() {
         busy={deletingSession}
         onConfirm={() => void confirmRemove()}
         onCancel={() => setPendingDeleteSession(null)}
+      />
+
+      <ConfirmDialog
+        open={discardPrompt !== null}
+        title="دور انداختن نتیجهٔ زمان‌سنج"
+        description="جلسه ذخیره نشده است؛ دور انداخته شود؟"
+        confirmLabel="دور انداختن"
+        cancelLabel={
+          discardPrompt === "form"
+            ? "بستن فرم و نگه داشتن نتیجه"
+            : "انصراف"
+        }
+        onConfirm={() => {
+          discardMeasurement();
+          if (discardPrompt === "form") {
+            setFormOpen(false);
+            setEditing(null);
+          }
+          setDiscardPrompt(null);
+        }}
+        onCancel={() => {
+          if (discardPrompt === "form") {
+            // Keep the measured result; only the form closes.
+            setFormOpen(false);
+            setEditing(null);
+          }
+          setDiscardPrompt(null);
+        }}
       />
     </DashboardPage>
   );

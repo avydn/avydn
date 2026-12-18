@@ -11,27 +11,86 @@ export type TimerResult = {
   durationMinutes: number;
 };
 
-type TimerState = {
+export type TimerSnapshot = {
   firstStartedAt: string | null;
   startedAt: string | null;
   accumulatedMs: number;
+  /** Frozen end timestamp: set once by the first stop, dropped on resume. */
+  endedAt: string | null;
   running: boolean;
   subject: string;
+};
+
+type TimerState = TimerSnapshot & {
   start: (subject: string) => void;
   pause: () => void;
   resume: () => void;
+  /** Resets the timer once the measured session was saved. */
   clear: () => void;
-  /** Returns null when less than a full minute was actually measured. */
+  /** Resets the timer when the user explicitly throws the measurement away. */
+  discard: () => void;
+  /** Freezes the timer and returns the measured result without clearing it. */
   stop: (now?: Date) => TimerResult | null;
 };
 
-const empty = {
+const empty: TimerSnapshot = {
   firstStartedAt: null,
   startedAt: null,
   accumulatedMs: 0,
+  endedAt: null,
   running: false,
   subject: "",
 };
+
+export type StopOutcome =
+  | { kind: "idle" }
+  | { kind: "too-short"; elapsedMs: number }
+  | {
+      kind: "measured";
+      elapsedMs: number;
+      result: TimerResult;
+      next: TimerSnapshot;
+    };
+
+/**
+ * Pure stop decision (#128): freezes the timer at `now` and builds the
+ * session prefill, or reports why there is nothing to register. The measured
+ * time stays in state so a cancelled form can reopen with the same duration;
+ * only `clear` (after a successful save) or `discard` (explicit) reset it.
+ *
+ * `endedAt` is frozen by the first stop and reused afterwards: the form
+ * defaults to end-time mode from it, so regenerating it on every reopen would
+ * silently count the idle time between stop and save as study time.
+ */
+export function decideStop(snapshot: TimerSnapshot, now: Date): StopOutcome {
+  if (!snapshot.firstStartedAt) return { kind: "idle" };
+  const liveMs =
+    snapshot.running && snapshot.startedAt
+      ? Math.max(0, now.getTime() - Date.parse(snapshot.startedAt))
+      : 0;
+  const elapsedMs = snapshot.accumulatedMs + liveMs;
+  // Under a full minute nothing is registrable yet; deliberately keep the
+  // timer as-is (running or paused) so the measured time is not lost.
+  if (elapsedMs < 60_000) return { kind: "too-short", elapsedMs };
+  const endedAt = snapshot.endedAt ?? now.toISOString();
+  return {
+    kind: "measured",
+    elapsedMs,
+    next: {
+      ...snapshot,
+      accumulatedMs: elapsedMs,
+      startedAt: null,
+      running: false,
+      endedAt,
+    },
+    result: {
+      subject: snapshot.subject,
+      startedAt: snapshot.firstStartedAt,
+      endedAt,
+      durationMinutes: Math.floor(elapsedMs / 60_000),
+    },
+  };
+}
 
 /**
  * Persisted so a reload never loses a running session. Elapsed time is
@@ -62,25 +121,16 @@ export const useStudyTimerStore = create<TimerState>()(
       resume: () => {
         const state = get();
         if (state.running || !state.firstStartedAt) return;
-        set({ startedAt: new Date().toISOString(), running: true });
+        // A resumed session is no longer frozen: a later stop ends it anew.
+        set({ startedAt: new Date().toISOString(), running: true, endedAt: null });
       },
       clear: () => set({ ...empty }),
+      discard: () => get().clear(),
       stop: (now = new Date()) => {
-        const state = get();
-        if (!state.firstStartedAt) return null;
-        const liveMs =
-          state.running && state.startedAt
-            ? now.getTime() - Date.parse(state.startedAt)
-            : 0;
-        const totalMs = state.accumulatedMs + liveMs;
-        set({ ...empty });
-        if (totalMs < 60_000) return null;
-        return {
-          subject: state.subject,
-          startedAt: state.firstStartedAt,
-          endedAt: now.toISOString(),
-          durationMinutes: Math.floor(totalMs / 60_000),
-        };
+        const outcome = decideStop(get(), now);
+        if (outcome.kind !== "measured") return null;
+        set(outcome.next);
+        return outcome.result;
       },
     }),
     { name: "novis-study-timer" },
