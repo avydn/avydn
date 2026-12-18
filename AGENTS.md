@@ -47,6 +47,7 @@ Env gotchas (all verified in `env.validation.ts` + `configuration.ts`):
 
 ## Verify
 
+Node 22 LTS is the single supported major (#141): Docker base images (`node:22-alpine`, prod + dev), GitHub Actions and GitLab CI, and the `engines` floors (backend `>=22.12.0`, frontend `>=20.9.0`) move together.
 Backend (`backend/`, Node >=22.12, CI `NODE_ENV=test`, `TZ=Asia/Tehran`, engine-strict):
 ```bash
 npm run lint:check          # CI uses this; `lint` has --fix, don't use in CI

@@ -13,7 +13,7 @@ NestJS modular monolith for the Edu Smart / Novis platform (Scope 1).
 
 ## Prerequisites
 
-- Node.js 20+
+- Node.js 22.12+
 - Docker Desktop (for Postgres, Redis, MinIO)
 
 ## Quick start (API + local Node)
