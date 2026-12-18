@@ -27,12 +27,11 @@ type AuthBody = {
  * implementation against PostgreSQL (integration CI job, `prisma migrate
  * deploy`) so a regression in the SQL cannot stay green.
  *
- * KNOWN BUG found by these tests: the family deletes in `consume()` run
- * inside `$transaction` and are followed by a thrown IdentityDomainError, so
- * Prisma rolls them back - reuse detection never actually revokes a family
- * (the in-memory store does). The `it.failing` cases below pin that gap; a
- * fix will make Jest report them as "passed unexpectedly" so they can be
- * promoted to plain `it`.
+ * #175: the family deletes in `consume()` used to run inside `$transaction`
+ * followed by a thrown IdentityDomainError, so Prisma rolled them back -
+ * reuse detection never actually revoked a family (the in-memory store did).
+ * The revoke now commits before the error is thrown; the former `it.failing`
+ * cases are plain regression tests.
  */
 describe('refresh token rotation and reuse detection on real PostgreSQL (#137)', () => {
   let app: NestFastifyApplication;
@@ -160,30 +159,27 @@ describe('refresh token rotation and reuse detection on real PostgreSQL (#137)',
     ).rejects.toBeInstanceOf(IdentityDomainError);
   });
 
-  it.failing(
-    'revokes the whole family on reuse after grace (known bug)',
-    async () => {
-      const created = await store.create(userId, TTL_MS);
-      const rotated = await store.consume(
-        created.jti,
-        userId,
-        created.familyId,
-        TTL_MS,
-      );
+  it('revokes the whole family on reuse after grace', async () => {
+    const created = await store.create(userId, TTL_MS);
+    const rotated = await store.consume(
+      created.jti,
+      userId,
+      created.familyId,
+      TTL_MS,
+    );
 
-      advance(REFRESH_REUSE_GRACE_MS + 1);
-      await expect(
-        store.consume(created.jti, userId, created.familyId, TTL_MS),
-      ).rejects.toBeInstanceOf(IdentityDomainError);
+    advance(REFRESH_REUSE_GRACE_MS + 1);
+    await expect(
+      store.consume(created.jti, userId, created.familyId, TTL_MS),
+    ).rejects.toBeInstanceOf(IdentityDomainError);
 
-      // Intended behavior (in-memory parity): the whole family is gone and the
-      // replacement token is dead too.
-      expect(await familyCount(created.familyId)).toBe(0);
-      await expect(
-        store.consume(rotated.jti, userId, created.familyId, TTL_MS),
-      ).rejects.toBeInstanceOf(IdentityDomainError);
-    },
-  );
+    // Intended behavior (in-memory parity): the whole family is gone and the
+    // replacement token is dead too.
+    expect(await familyCount(created.familyId)).toBe(0);
+    await expect(
+      store.consume(rotated.jti, userId, created.familyId, TTL_MS),
+    ).rejects.toBeInstanceOf(IdentityDomainError);
+  });
 
   it('rejects a consume whose presented familyId does not match the session', async () => {
     const first = await store.create(userId, TTL_MS);
@@ -195,23 +191,20 @@ describe('refresh token rotation and reuse detection on real PostgreSQL (#137)',
     ).rejects.toBeInstanceOf(IdentityDomainError);
   });
 
-  it.failing(
-    'revokes both families on a familyId mismatch (known bug)',
-    async () => {
-      const first = await store.create(userId, TTL_MS);
-      const second = await store.create(userId, TTL_MS);
+  it('revokes both families on a familyId mismatch', async () => {
+    const first = await store.create(userId, TTL_MS);
+    const second = await store.create(userId, TTL_MS);
 
-      await expect(
-        store.consume(first.jti, userId, second.familyId, TTL_MS),
-      ).rejects.toBeInstanceOf(IdentityDomainError);
+    await expect(
+      store.consume(first.jti, userId, second.familyId, TTL_MS),
+    ).rejects.toBeInstanceOf(IdentityDomainError);
 
-      expect(
-        await prisma.refreshSession.count({
-          where: { familyId: { in: [first.familyId, second.familyId] } },
-        }),
-      ).toBe(0);
-    },
-  );
+    expect(
+      await prisma.refreshSession.count({
+        where: { familyId: { in: [first.familyId, second.familyId] } },
+      }),
+    ).toBe(0);
+  });
 
   it('rejects an expired session without rotating it', async () => {
     const created = await store.create(userId, 1_000);
@@ -312,18 +305,15 @@ describe('refresh token rotation and reuse detection on real PostgreSQL (#137)',
     ).rejects.toBeInstanceOf(IdentityDomainError);
   });
 
-  it.failing(
-    'revokes the presented family for an unknown jti (known bug)',
-    async () => {
-      const created = await store.create(userId, TTL_MS);
+  it('revokes the presented family for an unknown jti', async () => {
+    const created = await store.create(userId, TTL_MS);
 
-      await expect(
-        store.consume(randomUUID(), userId, created.familyId, TTL_MS),
-      ).rejects.toBeInstanceOf(IdentityDomainError);
+    await expect(
+      store.consume(randomUUID(), userId, created.familyId, TTL_MS),
+    ).rejects.toBeInstanceOf(IdentityDomainError);
 
-      expect(await familyCount(created.familyId)).toBe(0);
-    },
-  );
+    expect(await familyCount(created.familyId)).toBe(0);
+  });
 
   it('rotates over HTTP via /auth/refresh and logout kills the rotated session', async () => {
     httpEmail = `refresh-http-${randomUUID()}@novis.test`;
