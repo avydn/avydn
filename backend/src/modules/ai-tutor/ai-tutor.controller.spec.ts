@@ -632,6 +632,44 @@ describe('AiTutorController (http)', () => {
     },
   );
 
+  it('pages and searches conversations through the query contract', async () => {
+    const older = await app.inject({
+      method: 'POST',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { subject: 'math', firstMessage: 'مشتق چیست؟' },
+    });
+    const olderId = (JSON.parse(older.payload) as { id: string }).id;
+    await app.inject({
+      method: 'POST',
+      url: `/conversations/${olderId}/messages`,
+      headers: { authorization: STUDENT_HEADER },
+      payload: { content: 'یک سوال دیگر' },
+    });
+    await app.inject({
+      method: 'POST',
+      url: '/conversations',
+      headers: { authorization: STUDENT_HEADER },
+      payload: { subject: 'physics', firstMessage: 'معادله حرکت چیست؟' },
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/conversations?q=${encodeURIComponent('مشتق')}&page=1&pageSize=1`,
+      headers: { authorization: STUDENT_HEADER },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const body = JSON.parse(response.payload) as {
+      items: Array<{ id: string }>;
+      total: number;
+      page: number;
+      pageSize: number;
+    };
+    expect(body).toMatchObject({ total: 1, page: 1, pageSize: 1 });
+    expect(body.items.map((item) => item.id)).toEqual([olderId]);
+  });
+
   it('keeps the archived query filter as a boolean-string', async () => {
     const response = await app.inject({
       method: 'GET',

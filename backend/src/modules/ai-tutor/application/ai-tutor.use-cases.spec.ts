@@ -486,3 +486,98 @@ describe('AI Tutor use cases', () => {
     ).rejects.toMatchObject({ code: 'VALIDATION' });
   });
 });
+
+describe('ListConversationsUseCase pagination (#121)', () => {
+  let conversations: InMemoryConversationRepository;
+  let listConversations: ListConversationsUseCase;
+
+  beforeEach(() => {
+    conversations = new InMemoryConversationRepository();
+    listConversations = new ListConversationsUseCase(conversations);
+  });
+
+  function seed(input: {
+    id: string;
+    lastMessageAt: Date;
+    contents: string[];
+  }): void {
+    conversations.seed({
+      id: input.id,
+      studentId: STUDENT_ID,
+      subject: 'math',
+      title: `عنوان ${input.id}`,
+      archivedAt: null,
+      createdAt: input.lastMessageAt,
+      updatedAt: input.lastMessageAt,
+      lastMessageAt: input.lastMessageAt,
+      messages: input.contents.map((content, index) => ({
+        id: `${input.id}-m${index}`,
+        conversationId: input.id,
+        role: index % 2 === 0 ? ('user' as const) : ('assistant' as const),
+        content,
+        createdAt: new Date(input.lastMessageAt.getTime() + index),
+        attachments: [],
+      })),
+    });
+  }
+
+  it('pages summaries and clamps page/pageSize', async () => {
+    seed({
+      id: 'conv-1',
+      lastMessageAt: new Date('2026-01-03T00:00:00Z'),
+      contents: ['یک'],
+    });
+    seed({
+      id: 'conv-2',
+      lastMessageAt: new Date('2026-01-02T00:00:00Z'),
+      contents: ['دو'],
+    });
+    seed({
+      id: 'conv-3',
+      lastMessageAt: new Date('2026-01-01T00:00:00Z'),
+      contents: ['سه'],
+    });
+
+    const first = await listConversations.executePage(studentAuth(), {
+      page: 1,
+      pageSize: 2,
+    });
+    expect(first.total).toBe(3);
+    expect(first.items.map((item) => item.id)).toEqual(['conv-1', 'conv-2']);
+
+    const second = await listConversations.executePage(studentAuth(), {
+      page: 2,
+      pageSize: 2,
+    });
+    expect(second.items.map((item) => item.id)).toEqual(['conv-3']);
+
+    const clamped = await listConversations.executePage(studentAuth(), {
+      page: 0,
+      pageSize: 999,
+    });
+    expect(clamped.page).toBe(1);
+    expect(clamped.pageSize).toBe(50);
+  });
+
+  it('searches all conversations, not only the first page', async () => {
+    seed({
+      id: 'conv-old',
+      lastMessageAt: new Date('2026-01-01T00:00:00Z'),
+      contents: ['مشتق چیست'],
+    });
+    seed({
+      id: 'conv-new',
+      lastMessageAt: new Date('2026-01-02T00:00:00Z'),
+      contents: ['معادله چیست'],
+    });
+
+    const result = await listConversations.executePage(studentAuth(), {
+      q: 'مشتق',
+      page: 1,
+      pageSize: 1,
+    });
+
+    expect(result.total).toBe(1);
+    expect(result.items.map((item) => item.id)).toEqual(['conv-old']);
+  });
+});
