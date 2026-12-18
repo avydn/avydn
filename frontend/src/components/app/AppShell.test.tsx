@@ -46,6 +46,25 @@ describe("AppShell skip link (#41)", () => {
   });
 });
 
+describe("AppShell mobile drawer (#125)", () => {
+  it("keeps the closed drawer out of the tab order below lg but visible on desktop", () => {
+    const html = renderToStaticMarkup(
+      <AppShell>
+        <p>محتوا</p>
+      </AppShell>,
+    );
+
+    const aside = html.match(/<aside[^>]*id="app-sidebar"[^>]*>/)?.[0] ?? "";
+    expect(aside).not.toBe("");
+    // visibility:hidden removes the closed drawer's links from Tab and the
+    // accessibility tree below lg; at lg it is a static sidebar, so the
+    // max-lg variant must leave it visible there.
+    expect(aside).toContain("max-lg:invisible");
+    expect(aside).not.toContain("max-lg:visible");
+    expect(aside).toContain("lg:translate-x-0");
+  });
+});
+
 describe("AppShell page titles (#48)", () => {
   // One row per real route under frontend/src/app that renders AppShell.
   const routes: Array<[string, string]> = [

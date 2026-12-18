@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import { Archive, History, MessageSquarePlus, Pencil, Search, Trash2, X } from "lucide-react";
+import { drawerVisibilityClass } from "@/lib/a11y/drawer";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { toFaDigits } from "@/lib/calendar/jalali";
 import { SUBJECTS } from "@/lib/auth/types";
@@ -169,9 +170,9 @@ export function ChatSidebar({
       <aside
         ref={asideRef}
         tabIndex={-1}
-        className={`fixed inset-y-0 start-0 z-40 flex w-[min(100%,20rem)] flex-col border-e border-border/80 bg-surface/95 shadow-[var(--shadow-lift)] outline-none transition-transform duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:order-first lg:w-80 lg:translate-x-0 lg:shadow-none ${
+        className={`fixed inset-y-0 start-0 z-40 flex w-[min(100%,20rem)] flex-col border-e border-border/80 bg-surface/95 shadow-[var(--shadow-lift)] outline-none transition-[transform,visibility] duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:order-first lg:w-80 lg:translate-x-0 lg:shadow-none ${
           open ? "translate-x-0" : "translate-x-full lg:translate-x-0"
-        }`}
+        } ${drawerVisibilityClass(open)}`}
         aria-label="تاریخچه گفتگو‌ها"
       >
         <div className="flex items-center justify-between gap-2 border-b border-border/70 px-4 py-3">
