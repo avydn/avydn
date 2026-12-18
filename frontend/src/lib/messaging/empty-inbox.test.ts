@@ -7,8 +7,11 @@ import {
 } from "./empty-inbox";
 
 describe("empty inbox copy (#190)", () => {
-  it("names the action that is actually on screen", () => {
-    expect(EMPTY_INBOX_MESSAGE).toContain(START_THREAD_LABEL);
+  it("renders the exact support-start copy", () => {
+    // Concrete literals: the message interpolates the label, so asserting
+    // one against the other would pass even if both changed together.
+    expect(START_THREAD_LABEL).toBe("شروع گفتگو با پشتیبانی");
+    expect(EMPTY_INBOX_MESSAGE).toBe("هنوز گفتگویی ندارید. با دکمهٔ «شروع گفتگو با پشتیبانی» اولین گفتگو را بسازید.");
   });
 
   it("points the disabled composer at the start action", () => {

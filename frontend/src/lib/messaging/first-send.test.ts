@@ -53,17 +53,3 @@ describe("sendFirstMessage (#116)", () => {
     ).rejects.toThrow("ارسال پیام ناموفق بود.");
   });
 });
-
-describe("sendFirstMessage keeps the typed content (#190)", () => {
-  it("hands the exact typed content to send after opening the thread", async () => {
-    const send = vi.fn(async () => saved);
-
-    await sendFirstMessage({
-      content: "سلام\nمعلم",
-      openThread: async () => ({ thread: { id: "t1" } }),
-      send,
-    });
-
-    expect(send).toHaveBeenCalledWith("t1", "سلام\nمعلم");
-  });
-});

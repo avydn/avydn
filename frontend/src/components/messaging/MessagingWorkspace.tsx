@@ -11,7 +11,8 @@ import {
 } from "@/lib/api/messaging";
 import { MessagingError, type DirectMessage, type ThreadSummary } from "@/lib/messaging/types";
 import { pollDelay, startPollTimer } from "@/lib/messaging/poll-backoff";
-import { sendFirstMessage } from "@/lib/messaging/first-send";
+import { retryAction, type RetryKind } from "@/lib/messaging/retry";
+import { sendInThread } from "@/lib/messaging/send-in-thread";
 import { startSupportThread } from "@/lib/messaging/start-thread";
 import { DashboardPage, DashboardSkeleton } from "@/components/dashboard/ui";
 import { ErrorState } from "@/components/ui/ErrorState";
@@ -21,8 +22,6 @@ import { ThreadList } from "./ThreadList";
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof MessagingError ? error.message : fallback;
 }
-
-type RetryKind = "load" | "start";
 
 export function MessagingWorkspace() {
   const { user } = useAuth();
@@ -72,10 +71,13 @@ export function MessagingWorkspace() {
     setMessagesLoading(true);
     try {
       setMessages(await listMessages(threadId));
+      // Whatever failed before, a loaded thread is the retry target now.
+      setRetryKind("load");
       setThreads((current) =>
         current.map((thread) => (thread.id === threadId ? { ...thread, unreadCount: 0 } : thread)),
       );
     } catch (err) {
+      setRetryKind("load");
       setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setMessagesLoading(false);
@@ -131,6 +133,7 @@ export function MessagingWorkspace() {
       );
       setActiveId(thread.id);
       setMobilePane(true);
+      setRetryKind("load");
     } else {
       setRetryKind("start");
       setError(messageOf(outcome.error, "باز کردن گفتگو ناموفق بود. دوباره تلاش کنید."));
@@ -149,27 +152,22 @@ export function MessagingWorkspace() {
     setSending(true);
     setError(null);
     try {
+      // Without a selected thread, the support thread is opened first and
+      // the typed content is sent into it (#116/#190).
+      const { threadId, message } = await sendInThread({
+        activeId,
+        content,
+        openThread: openSupportThread,
+        send: sendMessage,
+      });
+      setMessages((current) =>
+        current.map((item) => (item.id === optimistic.id ? message : item)),
+      );
       if (!activeId) {
-        // Defensive path: a send without a selected thread must open the
-        // support thread first and then send the typed content (#116/#190).
-        const { threadId, message } = await sendFirstMessage({
-          content,
-          openThread: openSupportThread,
-          send: sendMessage,
-        });
-        setMessages((current) =>
-          current.map((item) => (item.id === optimistic.id ? message : item)),
-        );
         setActiveId(threadId);
         setMobilePane(true);
         // The activeId effect reloads the thread (welcome + sent message).
-        await refreshThreads().catch(() => undefined);
-        return true;
       }
-      const saved = await sendMessage(activeId, content);
-      setMessages((current) =>
-        current.map((item) => (item.id === optimistic.id ? saved : item)),
-      );
       // The message is saved; a thread-list refresh failure must not turn
       // this into a "failed" send that restores the draft (#129).
       await refreshThreads().catch(() => undefined);
@@ -186,7 +184,6 @@ export function MessagingWorkspace() {
   }
 
   const active = threads.find((thread) => thread.id === activeId) ?? null;
-  const emptyInbox = threads.length === 0;
 
   function retryLoad() {
     setError(null);
@@ -203,7 +200,7 @@ export function MessagingWorkspace() {
   }
 
   function retryFailed() {
-    if (retryKind === "start") {
+    if (retryAction(retryKind, threads.length > 0) === "start") {
       void handleStart();
       return;
     }
@@ -243,9 +240,7 @@ export function MessagingWorkspace() {
           </div>
         </aside>
         <div
-          className={`${
-            mobilePane || !emptyInbox ? "flex" : "hidden lg:flex"
-          } min-h-0 flex-col`}
+          className={`${mobilePane ? "flex" : "hidden lg:flex"} min-h-0 flex-col`}
         >
           <MessagePane
             thread={active}
