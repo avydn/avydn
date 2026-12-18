@@ -390,12 +390,13 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
                     key={question.id}
                     type="button"
                     aria-label={`رفتن به سوال ${toFaDigits(index + 1)}`}
+                    aria-current={active === index ? "true" : undefined}
                     onClick={() => setActive(index)}
                     className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold ${
                       active === index
-                        ? "border-primary bg-primary text-white"
+                        ? "border-primary-deep bg-primary-deep text-on-primary"
                         : answered
-                          ? "border-emerald-500 text-emerald-600"
+                          ? "border-success text-success"
                           : "border-border text-muted-fg"
                     }`}
                   >
