@@ -29,6 +29,7 @@ import {
 import { ThemeToggle } from "@/components/theme/ThemeToggle";
 import { EmailVerifyBanner } from "@/components/auth/EmailVerifyBanner";
 import { MAIN_CONTENT_ID, SkipLink } from "@/components/app/SkipLink";
+import { drawerVisibilityClass } from "@/lib/a11y/drawer";
 import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { useAuth } from "@/contexts/auth-context";
 import { getUnreadCount } from "@/lib/api/messaging";
@@ -303,11 +304,11 @@ export function AppShell({
 
       <aside
         id="app-sidebar"
-        className={`app-sidebar fixed inset-y-0 start-0 z-50 flex h-dvh flex-col border-e border-border/70 bg-surface/95 shadow-[var(--shadow-lift)] backdrop-blur-xl transition-transform duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:shadow-none ${
+        className={`app-sidebar fixed inset-y-0 start-0 z-50 flex h-dvh flex-col border-e border-border/70 bg-surface/95 shadow-[var(--shadow-lift)] backdrop-blur-xl transition-[transform,visibility] duration-300 ease-[var(--ease-out)] lg:static lg:z-0 lg:shadow-none ${
           collapsed ? "lg:w-[4.75rem]" : "lg:w-[16.75rem]"
         } w-[min(100%,16.75rem)] ${
           mobileOpen ? "translate-x-0" : "translate-x-full lg:translate-x-0"
-        }`}
+        } ${drawerVisibilityClass(mobileOpen)}`}
         aria-label="ناوبری داشبورد"
       >
         <div
