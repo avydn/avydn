@@ -55,3 +55,39 @@ export function nextSearchToSend(
   const query = rawQuery.trim();
   return query === lastSent ? null : query;
 }
+
+export type SearchDispatcher = {
+  /** Queues the trimmed query unless it already reached the workspace. */
+  push: (rawQuery: string) => void;
+  /** Drops the pending run (query-change cleanup / unmount). */
+  cancel: () => void;
+};
+
+/**
+ * Debounced search with a last-sent gate (#183). The sidebar effect re-runs on
+ * every typed value, and the parent may hand it a fresh callback identity on
+ * each render: pushing the same term again must not issue another
+ * GET /conversations. The initial empty push is a no-op because the workspace
+ * already loads the unfiltered query on mount.
+ */
+export function createSearchDispatcher(
+  run: (query: string) => void,
+  delayMs: number = CHAT_SEARCH_DEBOUNCE_MS,
+): SearchDispatcher {
+  let lastSent = "";
+  const debounced = createDebouncedSearch((query: string) => {
+    lastSent = query;
+    run(query);
+  }, delayMs);
+
+  return {
+    push(rawQuery) {
+      const next = nextSearchToSend(lastSent, rawQuery);
+      if (next === null) return;
+      debounced.schedule(next);
+    },
+    cancel() {
+      debounced.cancel();
+    },
+  };
+}

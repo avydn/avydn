@@ -19,6 +19,9 @@ import {
   uploadAttachment,
 } from "@/lib/api/chat";
 import {
+  CHAT_SIDEBAR_PAGE_SIZE,
+  hasMoreInWindow,
+  isCurrentHistoryRequest,
   loadedWindow,
   mergeHistoryHead,
   resolveHistoryItems,
@@ -42,6 +45,7 @@ import {
 } from "@/lib/chat/types";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ChatComposer, type ChatComposerPayload } from "./ChatComposer";
+import { ChatHistoryError } from "./ChatHistoryError";
 import { ChatQuotaBanner } from "./ChatQuotaBanner";
 import { ChatSidebar } from "./ChatSidebar";
 import { ChatThread } from "./ChatThread";
@@ -69,6 +73,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [pickedSubject, setPickedSubject] = useState<SubjectId | null>(null);
   const [usage, setUsage] = useState<DailyUsage | null>(null);
   const [loadingList, setLoadingList] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [loadingThread, setLoadingThread] = useState(false);
   const [pending, setPending] = useState(false);
   const [streamingText, setStreamingText] = useState<string | null>(null);
@@ -106,6 +111,15 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   // Latest first-page request wins: a response for a superseded query must
   // not overwrite the newer list (#183).
   const historyRequestRef = useRef(0);
+  // Latest committed window for async guards: the `history` captured in a
+  // closure is stale by the time a response settles.
+  const historyWindowRef = useRef<HistoryWindow>(history);
+  useEffect(() => {
+    historyWindowRef.current = history;
+  }, [history]);
+  // In-flight "بیشتر" guard: state alone is too late for double clicks
+  // within one tick, the ref blocks the second request immediately.
+  const loadingMoreRef = useRef(false);
 
   /** Page 1 for the current query; the only path that replaces the list
    * (query change and the sidebar's manual retry). */
@@ -115,7 +129,11 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     setHistoryError(null);
     try {
       const [nextList, nextUsage] = await Promise.all([
-        listConversationsPage({ q: history.query, page: 1, pageSize: 20 }),
+        listConversationsPage({
+          q: history.query,
+          page: 1,
+          pageSize: CHAT_SIDEBAR_PAGE_SIZE,
+        }),
         getDailyUsage(),
       ]);
       if (seq !== historyRequestRef.current) return;
@@ -149,12 +167,24 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
 
   /** Post-turn metadata refresh (new conversation, quota, renames). It only
    * refreshes the head of the list, so pages loaded with "بیشتر" survive
-   * until the query changes (#183). */
+   * until the query changes (#183). The request captures its window before
+   * awaiting: resolving after a search must not merge the old query's rows
+   * into the new list. */
   const refreshMeta = useCallback(async () => {
+    const request = { seq: historyRequestRef.current, query: history.query };
     const [nextList, nextUsage] = await Promise.all([
-      listConversationsPage({ q: history.query, page: 1, pageSize: 20 }),
+      listConversationsPage({
+        q: history.query,
+        page: 1,
+        pageSize: CHAT_SIDEBAR_PAGE_SIZE,
+      }),
       getDailyUsage(),
     ]);
+    const latest = {
+      seq: historyRequestRef.current,
+      query: historyWindowRef.current.query,
+    };
+    if (!isCurrentHistoryRequest(request, latest)) return;
     setSummaries((current) => mergeHistoryHead(current, nextList.items));
     setHistoryTotal(nextList.total);
     setUsage(nextUsage);
@@ -554,13 +584,16 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   }, []);
 
   async function handleLoadMore() {
+    if (loadingMoreRef.current) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
     const { query, page } = history;
     const seq = historyRequestRef.current;
     try {
       const result = await listConversationsPage({
         q: query,
         page: page + 1,
-        pageSize: 20,
+        pageSize: CHAT_SIDEBAR_PAGE_SIZE,
       });
       // The query changed while this page was in flight: drop it instead of
       // mixing two searches (#183).
@@ -573,7 +606,12 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         current.query === query ? loadedWindow(current, result.page) : current,
       );
     } catch (err) {
+      // A failure from a superseded window must not surface over the new one.
+      if (seq !== historyRequestRef.current) return;
       setError(err instanceof ChatError ? err.message : "بارگذاری بیشتر ناموفق بود. دوباره تلاش کنید.");
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
     }
   }
 
@@ -640,6 +678,16 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
             </p>
           </div>
         </div>
+
+        {/* Mobile reaches the history through a drawer: a failed list load
+            also surfaces here, with its retry, while the drawer is closed. */}
+        {historyError ? (
+          <ChatHistoryError
+            message={historyError}
+            onRetry={() => void loadFirstPage()}
+            className="mx-4 mt-2 lg:hidden"
+          />
+        ) : null}
 
         {exportError ? (
           <div
@@ -733,7 +781,8 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         searchError={historyError}
         onRetrySearch={() => void loadFirstPage()}
         onLoadMore={() => void handleLoadMore()}
-        hasMore={summaries.length < historyTotal}
+        hasMore={hasMoreInWindow(history, historyTotal)}
+        loadingMore={loadingMore}
       />
 
       <ConfirmDialog

@@ -10,10 +10,10 @@ import { SUBJECTS } from "@/lib/auth/types";
 import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
 import { needsRenewalCta } from "@/lib/chat/types";
 import {
-  createDebouncedSearch,
-  nextSearchToSend,
-  type DebouncedSearch,
+  createSearchDispatcher,
+  type SearchDispatcher,
 } from "@/lib/chat/search-debounce";
+import { ChatHistoryError } from "./ChatHistoryError";
 
 type ChatSidebarProps = {
   items: ConversationSummary[];
@@ -33,6 +33,8 @@ type ChatSidebarProps = {
   onRetrySearch?: () => void;
   onLoadMore?: () => void;
   hasMore?: boolean;
+  /** A "بیشتر" request is in flight: the button is disabled (#183). */
+  loadingMore?: boolean;
 };
 
 function formatRelative(iso: string) {
@@ -132,6 +134,7 @@ export function ChatSidebar({
   onRetrySearch,
   onLoadMore,
   hasMore,
+  loadingMore,
 }: ChatSidebarProps) {
   const asideRef = useRef<HTMLElement>(null);
   const menuTriggerRef = useRef<HTMLButtonElement>(null);
@@ -153,22 +156,17 @@ export function ChatSidebar({
     onSearchRef.current = onSearch;
   }, [onSearch]);
 
-  // Last query that actually reached the workspace: a re-run for the same
-  // term (fresh callback identity) and the initial empty mount are no-ops,
-  // so the debounce cannot feed the request loop (#183).
-  const lastSentRef = useRef("");
-  const searchDebounceRef = useRef<DebouncedSearch | null>(null);
+  // The dispatcher owns the last-sent gate (#183): it survives effect
+  // re-runs, so a fresh onSearch identity and the initial empty mount cannot
+  // re-issue the query the workspace already has.
+  const searchDispatcherRef = useRef<SearchDispatcher | null>(null);
   useEffect(() => {
-    searchDebounceRef.current ??= createDebouncedSearch((query: string) => {
-      const next = nextSearchToSend(lastSentRef.current, query);
-      if (next === null) return;
-      lastSentRef.current = next;
-      onSearchRef.current?.(next);
+    searchDispatcherRef.current ??= createSearchDispatcher((query: string) => {
+      onSearchRef.current?.(query);
     });
-    const searchDebounce = searchDebounceRef.current;
-    const next = nextSearchToSend(lastSentRef.current, search);
-    if (next !== null) searchDebounce.schedule(next);
-    return () => searchDebounce.cancel();
+    const dispatcher = searchDispatcherRef.current;
+    dispatcher.push(search);
+    return () => dispatcher.cancel();
   }, [search]);
 
   return (
@@ -222,21 +220,11 @@ export function ChatSidebar({
             </label>
           ) : null}
           {searchError ? (
-            <div
-              role="alert"
-              className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger-deep"
-            >
-              <span className="min-w-0 flex-1">{searchError}</span>
-              {onRetrySearch ? (
-                <button
-                  type="button"
-                  onClick={onRetrySearch}
-                  className="btn-secondary btn-compact"
-                >
-                  تلاش دوباره
-                </button>
-              ) : null}
-            </div>
+            <ChatHistoryError
+              message={searchError}
+              onRetry={onRetrySearch}
+              className="mb-2"
+            />
           ) : null}
           <button type="button" className="btn-primary w-full text-sm" onClick={onNew}>
             <MessageSquarePlus className="h-4 w-4" aria-hidden />
@@ -370,9 +358,10 @@ export function ChatSidebar({
             <button
               type="button"
               onClick={onLoadMore}
-              className="mt-2 min-h-10 w-full rounded-xl border border-border text-xs font-bold"
+              disabled={loadingMore}
+              className="mt-2 min-h-10 w-full rounded-xl border border-border text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
             >
-              بیشتر
+              {loadingMore ? "در حال بارگذاری…" : "بیشتر"}
             </button>
           ) : null}
         </div>

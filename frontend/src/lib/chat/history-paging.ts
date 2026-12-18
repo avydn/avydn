@@ -1,13 +1,16 @@
 // Pagination helpers for the full chat-history page (#135).
 //
 // The page used to always request page 1 with pageSize 50, so conversations
-// beyond the first 50 were unreachable. Keeping the reset/append decision
-// pure lets the node test environment cover it without a DOM.
+// beyond the first 50 were unreachable. Keeping the reset/append decision pure
+// lets the node test environment cover it without a DOM.
 
 import type { ConversationPage, ConversationSummary } from "./types";
 
 /** The server clamps pageSize to 50 (ListConversationsQueryDto). */
 export const CHAT_HISTORY_PAGE_SIZE = 50;
+
+/** Page size of the chat sidebar conversation list (#183). */
+export const CHAT_SIDEBAR_PAGE_SIZE = 20;
 
 export type HistoryPageMode = "reset" | "append";
 
@@ -44,6 +47,37 @@ export type HistoryWindow = {
   page: number;
 };
 
+/** Identity of one sidebar list request (#183). */
+export type HistoryRequest = {
+  seq: number;
+  query: string;
+};
+
+/**
+ * Whether a response still belongs to the latest list request (#183). Async
+ * callers capture this identity before awaiting: a post-turn head refresh for
+ * an old query must never merge into the list of a newer search.
+ */
+export function isCurrentHistoryRequest(
+  request: HistoryRequest,
+  latest: HistoryRequest,
+): boolean {
+  return request.seq === latest.seq && request.query === latest.query;
+}
+
+/**
+ * Whether the server still has rows beyond the loaded window (#183). Derived
+ * from the page window instead of the merged list length, so head refreshes
+ * and extra loaded pages cannot drift it.
+ */
+export function hasMoreInWindow(
+  window: HistoryWindow,
+  total: number,
+  pageSize: number = CHAT_SIDEBAR_PAGE_SIZE,
+): boolean {
+  return window.page * pageSize < total;
+}
+
 /**
  * Applies a search. Only an actually different query starts a new window at
  * page 1; repeating the current query keeps every page loaded with "بیشتر".
@@ -70,18 +104,16 @@ export function loadedWindow(
 
 /**
  * Refreshes the head of the list after a turn/metadata change while keeping
- * the pages loaded with "بیشتر" (#183): page-1 rows are updated in place,
- * new conversations go first, and rows outside page 1 are untouched (a
- * query change replaces the list via `resolveHistoryItems(..., "reset")`).
+ * the pages loaded with "بیشتر" (#183): the head follows the server order
+ * (lastMessageAt desc, so the active conversation moves to the top after a
+ * turn) and rows outside page 1 are appended untouched. A query change
+ * replaces the list via `resolveHistoryItems(..., "reset")`.
  */
 export function mergeHistoryHead(
   current: ConversationSummary[],
   incoming: ConversationSummary[],
 ): ConversationSummary[] {
   if (current.length === 0) return incoming;
-  const incomingById = new Map(incoming.map((item) => [item.id, item]));
-  const seen = new Set(current.map((item) => item.id));
-  const fresh = incoming.filter((item) => !seen.has(item.id));
-  const updated = current.map((item) => incomingById.get(item.id) ?? item);
-  return [...fresh, ...updated];
+  const incomingIds = new Set(incoming.map((item) => item.id));
+  return [...incoming, ...current.filter((item) => !incomingIds.has(item.id))];
 }

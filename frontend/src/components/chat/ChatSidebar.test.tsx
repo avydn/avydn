@@ -50,3 +50,27 @@ describe("ChatSidebar search error (#183)", () => {
     expect(html).not.toContain("تلاش دوباره");
   });
 });
+
+describe("ChatSidebar load more (#183)", () => {
+  it("disables the more button while a page is in flight", () => {
+    const html = renderToStaticMarkup(
+      <ChatSidebar
+        {...baseProps}
+        open
+        onLoadMore={vi.fn()}
+        hasMore
+        loadingMore
+      />,
+    );
+    expect(html).toContain("در حال بارگذاری…");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>در حال بارگذاری…/);
+  });
+
+  it("keeps the more button enabled when idle", () => {
+    const html = renderToStaticMarkup(
+      <ChatSidebar {...baseProps} open onLoadMore={vi.fn()} hasMore />,
+    );
+    expect(html).toContain("بیشتر");
+    expect(html).not.toContain("در حال بارگذاری…");
+  });
+});

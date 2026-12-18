@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   CHAT_HISTORY_PAGE_SIZE,
+  CHAT_SIDEBAR_PAGE_SIZE,
   hasMoreHistory,
+  hasMoreInWindow,
+  isCurrentHistoryRequest,
   loadedWindow,
   mergeHistoryHead,
   resolveHistoryItems,
@@ -114,11 +117,72 @@ describe("chat history window (#183)", () => {
     });
   });
 
-  it("head refresh keeps extra pages and updates page-1 rows in place", () => {
+  it("head refresh follows the server order and keeps extra pages after it", () => {
     const current = [summary("a"), summary("b"), summary("c")];
     const incoming = [{ ...summary("a"), title: "عنوان تازه" }, summary("d")];
     const merged = mergeHistoryHead(current, incoming);
-    expect(merged.map((item) => item.id)).toEqual(["d", "a", "b", "c"]);
-    expect(merged[1].title).toBe("عنوان تازه");
+    // Page-1 order (lastMessageAt desc) wins; older loaded rows are appended.
+    expect(merged.map((item) => item.id)).toEqual(["a", "d", "b", "c"]);
+    expect(merged[0].title).toBe("عنوان تازه");
+  });
+
+  it("moves the active conversation to the top after a turn", () => {
+    const current = [summary("a"), summary("b"), summary("c")];
+    // The server sorts by lastMessageAt desc: b just got the new message.
+    const incoming = [summary("b"), summary("a")];
+    expect(mergeHistoryHead(current, incoming).map((item) => item.id)).toEqual([
+      "b",
+      "a",
+      "c",
+    ]);
+  });
+
+  it("starts from the incoming head when nothing was loaded yet", () => {
+    const incoming = [summary("a")];
+    expect(mergeHistoryHead([], incoming)).toBe(incoming);
+  });
+
+  it("keeps the loaded rows when the head refresh is empty", () => {
+    expect(mergeHistoryHead([summary("a")], []).map((item) => item.id)).toEqual([
+      "a",
+    ]);
+  });
+
+  it("accepts a response only while its request is still the latest", () => {
+    const request = { seq: 3, query: "ریاضی" };
+    expect(
+      isCurrentHistoryRequest(request, { seq: 3, query: "ریاضی" }),
+    ).toBe(true);
+    // Same query, but a newer first-page request superseded it.
+    expect(
+      isCurrentHistoryRequest(request, { seq: 4, query: "ریاضی" }),
+    ).toBe(false);
+    // Same sequence, but the query window already moved.
+    expect(
+      isCurrentHistoryRequest(request, { seq: 3, query: "فیزیک" }),
+    ).toBe(false);
+    // Both moved: a stale head refresh must not restore the old list.
+    expect(
+      isCurrentHistoryRequest(request, { seq: 4, query: "فیزیک" }),
+    ).toBe(false);
+  });
+
+  it("reports more from the page window, not the merged list length", () => {
+    expect(
+      hasMoreInWindow({ query: "", page: 1 }, CHAT_SIDEBAR_PAGE_SIZE + 1),
+    ).toBe(true);
+    expect(
+      hasMoreInWindow({ query: "", page: 1 }, CHAT_SIDEBAR_PAGE_SIZE),
+    ).toBe(false);
+    // Extra loaded pages advance the window instead of shrinking the list.
+    expect(
+      hasMoreInWindow(
+        { query: "", page: 2 },
+        CHAT_SIDEBAR_PAGE_SIZE * 2 + 1,
+      ),
+    ).toBe(true);
+    expect(
+      hasMoreInWindow({ query: "", page: 2 }, CHAT_SIDEBAR_PAGE_SIZE * 2),
+    ).toBe(false);
   });
 });
