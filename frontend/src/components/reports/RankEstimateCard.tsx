@@ -47,7 +47,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
           <Sparkles className="h-4 w-4 text-primary-deep" aria-hidden />
           تخمین تراز و رتبه
         </p>
-        <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-extrabold text-primary-deep">
+        <span className="rounded-full bg-primary/15 px-2.5 py-1 text-[11px] font-extrabold text-foreground">
           اطمینان {CONFIDENCE_LABELS[estimate.confidence]}
         </span>
       </div>

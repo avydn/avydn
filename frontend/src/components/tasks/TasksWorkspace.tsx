@@ -60,7 +60,7 @@ const WEEKDAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
 function priorityClass(priority: TaskPriority): string {
   if (priority === "urgent") return "border-accent/40 bg-accent/10 text-accent-ink";
-  if (priority === "important") return "border-primary/35 bg-soft text-primary-deep";
+  if (priority === "important") return "border-primary/35 bg-soft text-primary-strong";
   return "border-border bg-soft/40 text-muted-fg";
 }
 
@@ -479,7 +479,7 @@ function ViewButton({
       type="button"
       onClick={onClick}
       className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-bold ${
-        active ? "bg-soft text-primary-deep" : "text-muted-fg hover:text-foreground"
+        active ? "bg-soft text-primary-strong" : "text-muted-fg hover:text-foreground"
       }`}
     >
       <Icon className="h-4 w-4" aria-hidden />

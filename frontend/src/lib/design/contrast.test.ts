@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { contrastRatio, parseThemeTokens } from "./contrast";
@@ -55,5 +55,50 @@ describe.each(themes)("%s theme contrast (#188)", (themeName, theme) => {
 
   it.each(NON_TEXT_PAIRS)("%s on %s meets WCAG AA non-text (3:1)", (fg, bg) => {
     expect(ratio(theme, fg, bg)).toBeGreaterThanOrEqual(3);
+  });
+});
+
+/**
+ * Token-level pairs cannot catch a component that pairs a safe token with the
+ * wrong background (e.g. teal text on a teal fill). This guard scans the
+ * class strings of every `.tsx` file for the two solid pairings that are below
+ * AA by construction:
+ * - solid `bg-soft` + `text-primary-deep` (4.49:1 light) -> use `text-primary-strong`;
+ * - solid `bg-primary` + any `text-primary*` -> use `text-on-primary`.
+ * It is line/literal scoped on purpose: class strings composed across lines or
+ * from separate literals are out of reach, but a plain revert is caught.
+ */
+function collectTsxFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = `${dir}/${entry.name}`;
+    if (entry.isDirectory()) return collectTsxFiles(full);
+    return entry.name.endsWith(".tsx") ? [full] : [];
+  });
+}
+
+const SOLID_SOFT = /\bbg-soft(?![\w/-])/;
+const SOLID_PRIMARY = /\bbg-primary(?![\w/-])/;
+const DEEP_TEXT = /\btext-primary-deep(?![\w-])/;
+const PRIMARY_TEXT = /\btext-primary(?:-(?:deep|strong))?(?![\w-])/;
+
+describe("component class usage (#188)", () => {
+  const files = collectTsxFiles(fileURLToPath(new URL("../../", import.meta.url)));
+
+  it("never pairs teal text with a solid teal fill", () => {
+    const offenders: string[] = [];
+    for (const file of files) {
+      readFileSync(file, "utf8")
+        .split("\n")
+        .forEach((line, index) => {
+          for (const match of line.matchAll(/"([^"]*)"|`([^`]*)`|'([^']*)'/g)) {
+            const classes = match[1] ?? match[2] ?? match[3] ?? "";
+            const tealOnTeal =
+              (SOLID_SOFT.test(classes) && DEEP_TEXT.test(classes)) ||
+              (SOLID_PRIMARY.test(classes) && PRIMARY_TEXT.test(classes));
+            if (tealOnTeal) offenders.push(`${file.replace(/^.*\/frontend\//, "frontend/")}:${index + 1}`);
+          }
+        });
+    }
+    expect(offenders).toEqual([]);
   });
 });

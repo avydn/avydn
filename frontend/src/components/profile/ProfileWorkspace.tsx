@@ -67,7 +67,7 @@ function InviteCodeCard({ code }: { code: string }) {
   return (
     <section className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)]">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-strong">
           <Link2 className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -226,7 +226,7 @@ function LinkedChildCard({ child }: { child: User | null }) {
   return (
     <section className="rounded-2xl border border-border/70 bg-surface/92 p-4 shadow-[var(--shadow-card)]">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-strong">
           <BookOpen className="h-4 w-4" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
@@ -511,7 +511,7 @@ function ProfileEditForm({ user }: { user: User }) {
                         onClick={() => toggleSubject(subject.id)}
                         className={`min-h-10 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
                           selected
-                            ? "border-primary bg-soft text-primary-deep"
+                            ? "border-primary bg-soft text-primary-strong"
                             : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
                         }`}
                       >

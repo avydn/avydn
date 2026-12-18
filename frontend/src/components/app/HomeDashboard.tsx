@@ -22,7 +22,7 @@ function StaffHome({ roleLabel }: { roleLabel: string }) {
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <DashboardPanel hover>
           <Link href="/exams" className="flex items-start gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft text-primary-deep">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft text-primary-strong">
               <ClipboardList className="h-5 w-5" aria-hidden />
             </span>
             <div>
@@ -35,7 +35,7 @@ function StaffHome({ roleLabel }: { roleLabel: string }) {
         </DashboardPanel>
         <DashboardPanel hover>
           <Link href="/question-bank" className="flex items-start gap-3">
-            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft text-primary-deep">
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-soft text-primary-strong">
               <Library className="h-5 w-5" aria-hidden />
             </span>
             <div>

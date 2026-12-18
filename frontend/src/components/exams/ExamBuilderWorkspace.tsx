@@ -196,7 +196,7 @@ export function ExamBuilderWorkspace() {
                 onClick={() => setMode(item.id)}
                 className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${
                   mode === item.id
-                    ? "border-primary bg-soft text-primary-deep"
+                    ? "border-primary bg-soft text-primary-strong"
                     : "border-border text-muted-fg"
                 }`}
               >
@@ -319,7 +319,7 @@ export function ExamBuilderWorkspace() {
                           onClick={() => toggleType(type)}
                           className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${
                             selectedType
-                              ? "border-primary bg-soft text-primary-deep"
+                              ? "border-primary bg-soft text-primary-strong"
                               : "border-border text-muted-fg"
                           }`}
                         >

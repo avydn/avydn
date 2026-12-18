@@ -317,7 +317,7 @@ export function ParentHome() {
                     type="button"
                     className={`mt-2 inline-flex min-h-11 items-center gap-1.5 rounded-lg px-2.5 text-xs font-bold transition ${
                       done
-                        ? "bg-soft text-primary-deep"
+                        ? "bg-soft text-primary-strong"
                         : "border border-border bg-surface hover:border-primary/40"
                     }`}
                     onClick={() => setAnswered((prev) => ({ ...prev, [q.id]: true }))}

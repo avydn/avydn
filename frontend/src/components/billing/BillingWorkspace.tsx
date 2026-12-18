@@ -312,7 +312,7 @@ export function BillingWorkspace() {
                   </p>
                   <h2 className="mt-0.5 text-lg font-extrabold">{plan.nameFa}</h2>
                 </div>
-                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-deep">
+                <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-strong">
                   {plan.interval === "yearly" ? (
                     <Sparkles className="h-4 w-4" aria-hidden />
                   ) : (

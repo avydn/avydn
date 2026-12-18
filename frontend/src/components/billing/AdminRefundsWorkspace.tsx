@@ -164,7 +164,7 @@ export function AdminRefundsWorkspace() {
                   <p className="font-extrabold text-foreground">
                     {formatToman(refund.amountToman)}
                   </p>
-                  <span className="rounded-full border border-primary/30 bg-soft px-2.5 py-0.5 text-xs font-semibold text-primary-deep">
+                  <span className="rounded-full border border-primary/30 bg-soft px-2.5 py-0.5 text-xs font-semibold text-primary-strong">
                     {REFUND_STATUS_LABELS[refund.status]}
                   </span>
                 </div>
