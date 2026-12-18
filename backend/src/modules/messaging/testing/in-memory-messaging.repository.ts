@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/require-await */
 import { randomUUID } from 'node:crypto';
-import { MAX_DEMO_REPLIES } from '../domain/thread';
+import { MAX_DEMO_REPLIES, unreadCount } from '../domain/thread';
 import type {
   DemoReplyInput,
   MessagingMessage,
@@ -9,27 +9,67 @@ import type {
   NewThreadInput,
 } from '../infrastructure/persistence/messaging.repository';
 
+/** Full history kept by the double; the contract only exposes a summary. */
+export type StoredMessagingThread = {
+  id: string;
+  subject: string;
+  createdByUserId: string;
+  lastMessageAt: Date;
+  createdAt: Date;
+  participants: Array<{
+    threadId: string;
+    userId: string;
+    role: 'student' | 'support' | 'teacher';
+    lastReadAt: Date | null;
+  }>;
+  messages: MessagingMessage[];
+};
+
 export class InMemoryMessagingRepository implements MessagingRepository {
-  private readonly threads = new Map<string, MessagingThread>();
+  private readonly threads = new Map<string, StoredMessagingThread>();
+
+  private summary(
+    thread: StoredMessagingThread,
+    userId: string,
+  ): MessagingThread {
+    const participant = thread.participants.find(
+      (item) => item.userId === userId,
+    );
+    const last = thread.messages[thread.messages.length - 1];
+    return {
+      id: thread.id,
+      subject: thread.subject,
+      createdByUserId: thread.createdByUserId,
+      lastMessageAt: thread.lastMessageAt,
+      createdAt: thread.createdAt,
+      participants: thread.participants.map((item) => ({ ...item })),
+      lastMessage: last ? { ...last } : null,
+      unreadCount: unreadCount(
+        thread.messages,
+        participant?.lastReadAt ?? null,
+        userId,
+      ),
+    };
+  }
 
   async findSupportThread(studentId: string, supportUserId: string) {
-    return (
+    const thread =
       [...this.threads.values()]
         .filter(
-          (thread) =>
-            thread.createdByUserId === studentId &&
-            thread.participants.some(
+          (item) =>
+            item.createdByUserId === studentId &&
+            item.participants.some(
               (participant) =>
                 participant.userId === supportUserId &&
                 participant.role === 'support',
             ),
         )
-        .sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1))[0] ?? null
-    );
+        .sort((a, b) => (a.createdAt > b.createdAt ? -1 : 1))[0] ?? null;
+    return thread ? this.summary(thread, studentId) : null;
   }
 
   async createThread(input: NewThreadInput) {
-    const thread: MessagingThread = {
+    const thread: StoredMessagingThread = {
       id: input.id,
       subject: input.subject,
       createdByUserId: input.studentId,
@@ -60,10 +100,10 @@ export class InMemoryMessagingRepository implements MessagingRepository {
       ],
     };
     this.threads.set(thread.id, thread);
-    return structuredClone(thread);
+    return this.summary(thread, input.studentId);
   }
 
-  seed(thread: MessagingThread): void {
+  seed(thread: StoredMessagingThread): void {
     this.threads.set(thread.id, structuredClone(thread));
   }
 
@@ -71,14 +111,14 @@ export class InMemoryMessagingRepository implements MessagingRepository {
     const thread = this.threads.get(id);
     if (!thread || !thread.participants.some((p) => p.userId === userId))
       return null;
-    return structuredClone(thread);
+    return this.summary(thread, userId);
   }
 
   async listForUser(userId: string) {
     return [...this.threads.values()]
       .filter((thread) => thread.participants.some((p) => p.userId === userId))
       .sort((a, b) => (a.lastMessageAt > b.lastMessageAt ? -1 : 1))
-      .map((thread) => structuredClone(thread));
+      .map((thread) => this.summary(thread, userId));
   }
 
   async listMessages(threadId: string, before: Date | null, limit: number) {

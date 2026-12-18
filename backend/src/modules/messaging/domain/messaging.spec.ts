@@ -1,71 +1,55 @@
 import { assertMessageContent, previewFromContent } from './message';
-import { assertParticipant, unreadCount, type ThreadRecord } from './thread';
+import { assertParticipant, unreadCount } from './thread';
 
-const thread: ThreadRecord = {
-  id: 't1',
-  subject: 'پشتیبانی',
-  createdByUserId: 'student',
-  lastMessageAt: new Date('2026-12-10T10:00:00Z'),
-  createdAt: new Date('2026-12-10T09:00:00Z'),
-  participants: [
-    {
-      userId: 'student',
-      role: 'student',
-      lastReadAt: new Date('2026-12-10T09:30:00Z'),
-    },
-    {
-      userId: 'support',
-      role: 'support',
-      lastReadAt: null,
-    },
-  ],
-  messages: [
-    {
-      id: 'm1',
-      threadId: 't1',
-      senderId: 'support',
-      content: 'خوش آمدید',
-      createdAt: new Date('2026-12-10T09:10:00Z'),
-    },
-    {
-      id: 'm2',
-      threadId: 't1',
-      senderId: 'student',
-      content: 'سوال من',
-      createdAt: new Date('2026-12-10T09:40:00Z'),
-    },
-    {
-      id: 'm3',
-      threadId: 't1',
-      senderId: 'support',
-      content: 'پاسخ',
-      createdAt: new Date('2026-12-10T09:50:00Z'),
-    },
-  ],
-};
+const participants = [
+  {
+    userId: 'student',
+    role: 'student' as const,
+    lastReadAt: new Date('2026-12-10T09:30:00Z'),
+  },
+  { userId: 'support', role: 'support' as const, lastReadAt: null },
+];
+
+const messages = [
+  {
+    id: 'm1',
+    threadId: 't1',
+    senderId: 'support',
+    content: 'خوش آمدید',
+    createdAt: new Date('2026-12-10T09:10:00Z'),
+  },
+  {
+    id: 'm2',
+    threadId: 't1',
+    senderId: 'student',
+    content: 'سوال من',
+    createdAt: new Date('2026-12-10T09:40:00Z'),
+  },
+  {
+    id: 'm3',
+    threadId: 't1',
+    senderId: 'support',
+    content: 'پاسخ',
+    createdAt: new Date('2026-12-10T09:50:00Z'),
+  },
+];
 
 describe('messaging domain', () => {
   it('computes unread only from newer messages by other participants', () => {
-    expect(unreadCount(thread, 'student')).toBe(1);
+    expect(unreadCount(messages, participants[0].lastReadAt, 'student')).toBe(
+      1,
+    );
     expect(
-      unreadCount(
-        {
-          ...thread,
-          participants: thread.participants.map((item) =>
-            item.userId === 'student'
-              ? { ...item, lastReadAt: new Date('2026-12-10T09:55:00Z') }
-              : item,
-          ),
-        },
-        'student',
-      ),
+      unreadCount(messages, new Date('2026-12-10T09:55:00Z'), 'student'),
     ).toBe(0);
-    expect(unreadCount(thread, 'support')).toBe(1);
+    expect(unreadCount(messages, null, 'support')).toBe(1);
   });
 
   it('hides threads from non-participants', () => {
-    expect(() => assertParticipant(thread, 'student')).not.toThrow();
-    expect(() => assertParticipant(thread, 'intruder')).toThrow('NOT_FOUND');
+    expect(() => assertParticipant({ participants }, 'student')).not.toThrow();
+    expect(() => assertParticipant({ participants }, 'intruder')).toThrow(
+      'NOT_FOUND',
+    );
   });
 
   it('trims and validates message content', () => {

@@ -11,7 +11,33 @@ import type {
 
 const threadInclude = {
   participants: { orderBy: { joinedAt: 'asc' as const } },
-  messages: { orderBy: { createdAt: 'asc' as const } },
+  // #122: summaries only need the latest message; the full history is served
+  // by the paginated listMessages query.
+  messages: { orderBy: { createdAt: 'desc' as const }, take: 1 },
+};
+
+type ThreadParticipantRow = {
+  userId: string;
+  role: 'student' | 'support' | 'teacher';
+  lastReadAt: Date | null;
+};
+
+type MessageRow = {
+  id: string;
+  threadId: string;
+  senderId: string;
+  content: string;
+  createdAt: Date;
+};
+
+type ThreadRow = {
+  id: string;
+  subject: string;
+  createdByUserId: string;
+  lastMessageAt: Date;
+  createdAt: Date;
+  participants: ThreadParticipantRow[];
+  messages: MessageRow[];
 };
 
 @Injectable()
@@ -27,7 +53,7 @@ export class PrismaMessagingRepository implements MessagingRepository {
       include: threadInclude,
       orderBy: { createdAt: 'desc' },
     });
-    return row ? mapThread(row) : null;
+    return row ? this.toSummary(row, studentId) : null;
   }
 
   async createThread(input: NewThreadInput) {
@@ -54,7 +80,7 @@ export class PrismaMessagingRepository implements MessagingRepository {
       },
       include: threadInclude,
     });
-    return mapThread(row);
+    return this.toSummary(row, input.studentId);
   }
 
   async findForParticipant(id: string, userId: string) {
@@ -62,7 +88,7 @@ export class PrismaMessagingRepository implements MessagingRepository {
       where: { id, participants: { some: { userId } } },
       include: threadInclude,
     });
-    return row ? mapThread(row) : null;
+    return row ? this.toSummary(row, userId) : null;
   }
 
   async listForUser(userId: string) {
@@ -71,7 +97,15 @@ export class PrismaMessagingRepository implements MessagingRepository {
       include: threadInclude,
       orderBy: { lastMessageAt: 'desc' },
     });
-    return rows.map(mapThread);
+    if (rows.length === 0) return [];
+    const unread = await this.unreadCounts(
+      rows.map((row) => ({
+        id: row.id,
+        lastReadAt: participantLastReadAt(row.participants, userId),
+      })),
+      userId,
+    );
+    return rows.map((row) => mapThread(row, unread.get(row.id) ?? 0));
   }
 
   async listMessages(threadId: string, before: Date | null, limit: number) {
@@ -122,21 +156,23 @@ export class PrismaMessagingRepository implements MessagingRepository {
 
   async applyDemoReply(input: DemoReplyInput) {
     return this.prisma.$transaction(async (tx) => {
-      const thread = await tx.messageThread.findUnique({
-        where: { id: input.threadId },
-        include: { messages: { orderBy: { createdAt: 'desc' } } },
+      // #122: bounded reads only - the latest message and a matching count.
+      const last = await tx.directMessage.findFirst({
+        where: { threadId: input.threadId },
+        orderBy: { createdAt: 'desc' },
+        select: { senderId: true, createdAt: true },
       });
-      if (!thread) return false;
-      const last = thread.messages[0];
       if (!last || last.senderId === input.supportUserId) return false;
       if (input.now.getTime() - last.createdAt.getTime() < input.minDelayMs) {
         return false;
       }
-      const replies = thread.messages.filter(
-        (message) =>
-          message.senderId === input.supportUserId &&
-          message.content === input.content,
-      ).length;
+      const replies = await tx.directMessage.count({
+        where: {
+          threadId: input.threadId,
+          senderId: input.supportUserId,
+          content: input.content,
+        },
+      });
       if (replies >= input.maxReplies) return false;
       await tx.directMessage.create({
         data: {
@@ -179,15 +215,60 @@ export class PrismaMessagingRepository implements MessagingRepository {
     ]);
     return mapMessage(message);
   }
+
+  private async toSummary(
+    row: ThreadRow,
+    userId: string,
+  ): Promise<MessagingThread> {
+    const unread = await this.unreadCounts(
+      [
+        {
+          id: row.id,
+          lastReadAt: participantLastReadAt(row.participants, userId),
+        },
+      ],
+      userId,
+    );
+    return mapThread(row, unread.get(row.id) ?? 0);
+  }
+
+  /**
+   * One grouped query for every thread in the request. The per-thread
+   * lastReadAt cutoff is expressed as an OR so the (threadId, createdAt)
+   * index still applies and cost does not grow with message history.
+   */
+  private async unreadCounts(
+    threads: Array<{ id: string; lastReadAt: Date | null }>,
+    userId: string,
+  ): Promise<Map<string, number>> {
+    if (threads.length === 0) return new Map();
+    const rows = await this.prisma.directMessage.groupBy({
+      by: ['threadId'],
+      where: {
+        threadId: { in: threads.map((thread) => thread.id) },
+        senderId: { not: userId },
+        OR: threads.map((thread) =>
+          thread.lastReadAt
+            ? { threadId: thread.id, createdAt: { gt: thread.lastReadAt } }
+            : { threadId: thread.id },
+        ),
+      },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.threadId, row._count._all] as const));
+  }
 }
 
-function mapMessage(row: {
-  id: string;
-  threadId: string;
-  senderId: string;
-  content: string;
-  createdAt: Date;
-}): MessagingMessage {
+function participantLastReadAt(
+  participants: ThreadParticipantRow[],
+  userId: string,
+): Date | null {
+  return (
+    participants.find((item) => item.userId === userId)?.lastReadAt ?? null
+  );
+}
+
+function mapMessage(row: MessageRow): MessagingMessage {
   return {
     id: row.id,
     threadId: row.threadId,
@@ -197,19 +278,7 @@ function mapMessage(row: {
   };
 }
 
-function mapThread(row: {
-  id: string;
-  subject: string;
-  createdByUserId: string;
-  lastMessageAt: Date;
-  createdAt: Date;
-  participants: Array<{
-    userId: string;
-    role: 'student' | 'support' | 'teacher';
-    lastReadAt: Date | null;
-  }>;
-  messages: Array<Parameters<typeof mapMessage>[0]>;
-}): MessagingThread {
+function mapThread(row: ThreadRow, unreadCount: number): MessagingThread {
   return {
     id: row.id,
     subject: row.subject,
@@ -222,6 +291,7 @@ function mapThread(row: {
       lastReadAt: participant.lastReadAt,
       threadId: row.id,
     })),
-    messages: row.messages.map(mapMessage),
+    lastMessage: row.messages[0] ? mapMessage(row.messages[0]) : null,
+    unreadCount,
   };
 }

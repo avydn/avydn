@@ -8,6 +8,7 @@ import {
   GetOrCreateSupportThreadUseCase,
   ListThreadsUseCase,
   MarkReadUseCase,
+  MessagingUnreadUseCase,
   SendMessageUseCase,
   SimulateReplyUseCase,
 } from './messaging.use-cases';
@@ -50,10 +51,45 @@ function setup(overrides: Record<string, unknown> = {}) {
       responder,
       support,
     ),
+    unread: new MessagingUnreadUseCase(repository),
     send: new SendMessageUseCase(repository),
     read: new MarkReadUseCase(repository),
     simulate: new SimulateReplyUseCase(repository, support),
   };
+}
+
+function seedLongThread(
+  repository: InMemoryMessagingRepository,
+  input: {
+    id: string;
+    studentLastReadAt: Date | null;
+    messages: Array<{ senderId: string; content: string; createdAt: Date }>;
+  },
+): void {
+  const threadId = input.id;
+  repository.seed({
+    id: threadId,
+    subject: 'پشتیبانی',
+    createdByUserId: student.id,
+    lastMessageAt:
+      input.messages[input.messages.length - 1]?.createdAt ??
+      new Date('2026-01-01T09:00:00Z'),
+    createdAt: new Date('2026-01-01T09:00:00Z'),
+    participants: [
+      {
+        threadId,
+        userId: student.id,
+        role: 'student',
+        lastReadAt: input.studentLastReadAt,
+      },
+      { threadId, userId: 'support-1', role: 'support', lastReadAt: null },
+    ],
+    messages: input.messages.map((message, index) => ({
+      id: `${threadId}-m${index}`,
+      threadId,
+      ...message,
+    })),
+  });
 }
 
 describe('messaging use cases', () => {
@@ -64,7 +100,7 @@ describe('messaging use cases', () => {
     expect(first.created).toBe(true);
     expect(second.created).toBe(false);
     expect(second.thread.id).toBe(first.thread.id);
-    expect(second.thread.messages).toHaveLength(1);
+    expect(second.thread.lastMessage).not.toBeNull();
     expect(await repository.listForUser(student.id)).toHaveLength(1);
   });
 
@@ -116,5 +152,65 @@ describe('messaging use cases', () => {
     expect(reply.senderId).toBe('support-1');
     const other: AuthUser = { ...student, id: 'other' };
     await expect(simulate.execute(other, thread.id)).rejects.toThrow();
+  });
+
+  it('summarizes a long thread with one latest message and unread count', async () => {
+    const { repository, list, unread } = setup({
+      'app.messaging.demoAutoreply': false,
+    });
+    const start = new Date('2026-01-01T10:00:00Z');
+    const lastReadAt = new Date(start.getTime() + 500_000);
+    const messages = Array.from({ length: 1000 }, (_, index) => ({
+      senderId: index % 2 === 0 ? 'support-1' : student.id,
+      content: `پیام ${index}`,
+      createdAt: new Date(start.getTime() + index * 1000),
+    }));
+    seedLongThread(repository, {
+      id: 'thread-long',
+      studentLastReadAt: lastReadAt,
+      messages,
+    });
+    const expectedUnread = messages.filter(
+      (message) =>
+        message.senderId !== student.id && message.createdAt > lastReadAt,
+    ).length;
+
+    const [summary] = await repository.listForUser(student.id);
+    expect(summary.lastMessage?.content).toBe('پیام 999');
+    expect(summary.unreadCount).toBe(expectedUnread);
+
+    const [listed] = await list.execute(student);
+    expect(listed.preview).toBe('پیام 999');
+    expect(listed.unreadCount).toBe(expectedUnread);
+    expect(await unread.execute(student.id)).toBe(expectedUnread);
+  });
+
+  it('counts every message as unread when the participant never read', async () => {
+    const { repository, unread } = setup({
+      'app.messaging.demoAutoreply': false,
+    });
+    seedLongThread(repository, {
+      id: 'thread-unread',
+      studentLastReadAt: null,
+      messages: [
+        {
+          senderId: 'support-1',
+          content: 'یک',
+          createdAt: new Date('2026-01-01T10:00:00Z'),
+        },
+        {
+          senderId: student.id,
+          content: 'دو',
+          createdAt: new Date('2026-01-01T10:01:00Z'),
+        },
+        {
+          senderId: 'support-1',
+          content: 'سه',
+          createdAt: new Date('2026-01-01T10:02:00Z'),
+        },
+      ],
+    });
+
+    expect(await unread.execute(student.id)).toBe(2);
   });
 });
