@@ -37,3 +37,21 @@ export function createDebouncedSearch(
     },
   };
 }
+
+/**
+ * The trimmed query still waiting to be sent, or null when it is already the
+ * one the workspace has in effect (#183).
+ *
+ * The sidebar debounce re-runs whenever the typed value changes, and the
+ * parent may hand it a fresh `onSearch` identity every render. Comparing
+ * against the last *sent* value keeps re-runs for the same term from issuing
+ * duplicate GET /conversations requests, and makes the initial mount (empty
+ * query, already loaded by the workspace) a no-op.
+ */
+export function nextSearchToSend(
+  lastSent: string,
+  rawQuery: string,
+): string | null {
+  const query = rawQuery.trim();
+  return query === lastSent ? null : query;
+}

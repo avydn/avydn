@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   CHAT_SEARCH_DEBOUNCE_MS,
   createDebouncedSearch,
+  nextSearchToSend,
 } from "./search-debounce";
 
 describe("chat sidebar search debounce (#112)", () => {
@@ -64,5 +65,68 @@ describe("chat sidebar search debounce (#112)", () => {
     vi.advanceTimersByTime(CHAT_SEARCH_DEBOUNCE_MS);
 
     expect(run.mock.calls).toEqual([["اول"], ["دوم"]]);
+  });
+});
+
+describe("chat sidebar search send gate (#183)", () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sends a repeated query once across fresh onSearch identities", () => {
+    vi.useFakeTimers();
+    const onSearch = vi.fn();
+    // Mirrors ChatSidebar: one lastSent value survives effect re-runs, while
+    // every render hands the debounce a fresh onSearch closure.
+    let lastSent = "";
+    const debounce = createDebouncedSearch((query: string) => {
+      const next = nextSearchToSend(lastSent, query);
+      if (next === null) return;
+      lastSent = next;
+      onSearch(next);
+    });
+
+    for (let render = 0; render < 5; render += 1) {
+      const next = nextSearchToSend(lastSent, "ریاضی");
+      if (next !== null) debounce.schedule(next);
+      vi.advanceTimersByTime(CHAT_SEARCH_DEBOUNCE_MS);
+    }
+
+    expect(onSearch).toHaveBeenCalledTimes(1);
+    expect(onSearch).toHaveBeenCalledWith("ریاضی");
+  });
+
+  it("skips the initial mount query the workspace already loaded", () => {
+    expect(nextSearchToSend("", "")).toBeNull();
+    expect(nextSearchToSend("", "   ")).toBeNull();
+  });
+
+  it("coalesces typing into one request with the final q", () => {
+    vi.useFakeTimers();
+    const onSearch = vi.fn();
+    let lastSent = "";
+    const debounce = createDebouncedSearch((query: string) => {
+      const next = nextSearchToSend(lastSent, query);
+      if (next === null) return;
+      lastSent = next;
+      onSearch(next);
+    });
+
+    for (const typed of ["ر", "ریا", "ریاض", "ریاضی"]) {
+      const next = nextSearchToSend(lastSent, typed);
+      if (next !== null) debounce.schedule(next);
+      vi.advanceTimersByTime(100);
+    }
+    vi.advanceTimersByTime(CHAT_SEARCH_DEBOUNCE_MS);
+
+    expect(onSearch).toHaveBeenCalledTimes(1);
+    expect(onSearch).toHaveBeenCalledWith("ریاضی");
+  });
+
+  it("sends again only after the trimmed query really changes", () => {
+    expect(nextSearchToSend("ریاضی", "ریاضی ")).toBeNull();
+    expect(nextSearchToSend("ریاضی", "فیزیک")).toBe("فیزیک");
+    // Clearing the box must reset the list to the unfiltered query.
+    expect(nextSearchToSend("ریاضی", "  ")).toBe("");
   });
 });

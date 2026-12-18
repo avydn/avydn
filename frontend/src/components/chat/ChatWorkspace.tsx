@@ -18,6 +18,13 @@ import {
   updateConversation,
   uploadAttachment,
 } from "@/lib/api/chat";
+import {
+  loadedWindow,
+  mergeHistoryHead,
+  resolveHistoryItems,
+  searchWindow,
+  type HistoryWindow,
+} from "@/lib/chat/history-paging";
 import { ocrStatusLabel, pollOcrStatus } from "@/lib/chat/ocr-status";
 import {
   CHAT_INCOMPLETE_RESPONSE_MESSAGE,
@@ -54,8 +61,9 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const searchParams = useSearchParams();
 
   const [summaries, setSummaries] = useState<ConversationSummary[]>([]);
-  const [historyQuery, setHistoryQuery] = useState("");
-  const [historyPage, setHistoryPage] = useState(1);
+  // #183: query + page live in one window so a search can reset the page
+  // functionally, without callbacks depending on the page state.
+  const [history, setHistory] = useState<HistoryWindow>({ query: "", page: 1 });
   const [historyTotal, setHistoryTotal] = useState(0);
   const [conversation, setConversation] = useState<Conversation | null>(null);
   const [pickedSubject, setPickedSubject] = useState<SubjectId | null>(null);
@@ -83,6 +91,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const [deletingConversation, setDeletingConversation] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errorCode, setErrorCode] = useState<ChatErrorCode | null>(null);
+  const [historyError, setHistoryError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
 
@@ -94,36 +103,62 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     return SUBJECTS.slice(0, 8).map((item) => item.id);
   }, [user]);
 
-  const refreshMeta = useCallback(async () => {
-    const [nextList, nextUsage] = await Promise.all([
-      listConversationsPage({ q: historyQuery, page: 1, pageSize: 20 }),
-      getDailyUsage(),
-    ]);
-    setSummaries(nextList.items);
-    setHistoryTotal(nextList.total);
-    setHistoryPage(1);
-    setUsage(nextUsage);
-  }, [historyQuery]);
+  // Latest first-page request wins: a response for a superseded query must
+  // not overwrite the newer list (#183).
+  const historyRequestRef = useRef(0);
+
+  /** Page 1 for the current query; the only path that replaces the list
+   * (query change and the sidebar's manual retry). */
+  const loadFirstPage = useCallback(async () => {
+    const seq = ++historyRequestRef.current;
+    setLoadingList(true);
+    setHistoryError(null);
+    try {
+      const [nextList, nextUsage] = await Promise.all([
+        listConversationsPage({ q: history.query, page: 1, pageSize: 20 }),
+        getDailyUsage(),
+      ]);
+      if (seq !== historyRequestRef.current) return;
+      setSummaries(nextList.items);
+      setHistoryTotal(nextList.total);
+      setUsage(nextUsage);
+    } catch (err) {
+      if (seq !== historyRequestRef.current) return;
+      // Kept as a sidebar error with a manual retry (#183): the error state
+      // itself must never re-trigger the request.
+      setHistoryError(
+        err instanceof ChatError
+          ? err.message
+          : "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید.",
+      );
+    } finally {
+      if (seq === historyRequestRef.current) setLoadingList(false);
+    }
+  }, [history.query]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        setLoadingList(true);
-        await refreshMeta();
-      } catch (err) {
-        if (!cancelled) {
-          setError(err instanceof ChatError ? err.message : "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید.");
-          setErrorCode(err instanceof ChatError ? err.code : null);
-        }
-      } finally {
-        if (!cancelled) setLoadingList(false);
-      }
+    // Kick the first page off the render pass; the seq guard inside
+    // loadFirstPage drops a response that settles after the query changed.
+    void (async () => {
+      await loadFirstPage();
     })();
     return () => {
-      cancelled = true;
+      historyRequestRef.current += 1;
     };
-  }, [refreshMeta]);
+  }, [loadFirstPage]);
+
+  /** Post-turn metadata refresh (new conversation, quota, renames). It only
+   * refreshes the head of the list, so pages loaded with "بیشتر" survive
+   * until the query changes (#183). */
+  const refreshMeta = useCallback(async () => {
+    const [nextList, nextUsage] = await Promise.all([
+      listConversationsPage({ q: history.query, page: 1, pageSize: 20 }),
+      getDailyUsage(),
+    ]);
+    setSummaries((current) => mergeHistoryHead(current, nextList.items));
+    setHistoryTotal(nextList.total);
+    setUsage(nextUsage);
+  }, [history.query]);
 
   const querySubject = searchParams.get("subject");
   const draftPrompt = searchParams.get("prompt") ?? "";
@@ -498,6 +533,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   async function handleArchive(id: string) {
     try {
       await updateConversation(id, { archived: true });
+      setSummaries((current) => current.filter((item) => item.id !== id));
       await refreshMeta();
       if (conversationId === id) {
         setConversation(null);
@@ -508,24 +544,34 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     }
   }
 
-  /** Debounced from the sidebar (#112). Only advances the query state; the
-   * history effect above is the single fetch path (it already ignores stale
-   * responses), so one search cannot fan out into duplicate requests. */
+  /** Debounced from the sidebar (#112/#183). Only advances the query window;
+   * `loadFirstPage` is the single fetch path, so one search cannot fan out
+   * into duplicate requests. The updater resets to page 1 only when the
+   * query really changes and never reads the current page.
+   */
   const handleSearch = useCallback((query: string) => {
-    setHistoryQuery(query);
+    setHistory((current) => searchWindow(current, query));
   }, []);
 
   async function handleLoadMore() {
-    const page = historyPage + 1;
+    const { query, page } = history;
+    const seq = historyRequestRef.current;
     try {
       const result = await listConversationsPage({
-        q: historyQuery,
-        page,
+        q: query,
+        page: page + 1,
         pageSize: 20,
       });
-      setSummaries((current) => [...current, ...result.items]);
-      setHistoryPage(page);
+      // The query changed while this page was in flight: drop it instead of
+      // mixing two searches (#183).
+      if (seq !== historyRequestRef.current) return;
+      setSummaries((current) =>
+        resolveHistoryItems(current, result.items, "append"),
+      );
       setHistoryTotal(result.total);
+      setHistory((current) =>
+        current.query === query ? loadedWindow(current, result.page) : current,
+      );
     } catch (err) {
       setError(err instanceof ChatError ? err.message : "بارگذاری بیشتر ناموفق بود. دوباره تلاش کنید.");
     }
@@ -547,6 +593,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     setErrorCode(null);
     try {
       await deleteConversation(target.id);
+      setSummaries((current) => current.filter((item) => item.id !== target.id));
       await refreshMeta();
       setPendingDelete(null);
       if (conversationId === target.id) {
@@ -683,6 +730,8 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         onRename={(id, title) => void handleRename(id, title)}
         onArchive={(id) => void handleArchive(id)}
         onSearch={handleSearch}
+        searchError={historyError}
+        onRetrySearch={() => void loadFirstPage()}
         onLoadMore={() => void handleLoadMore()}
         hasMore={summaries.length < historyTotal}
       />

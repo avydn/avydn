@@ -27,3 +27,26 @@ describe("ChatSidebar mobile drawer (#125)", () => {
     expect(html).not.toContain("max-lg:invisible");
   });
 });
+
+describe("ChatSidebar search error (#183)", () => {
+  it("shows the failed search with a manual retry", () => {
+    const html = renderToStaticMarkup(
+      <ChatSidebar
+        {...baseProps}
+        open
+        onSearch={vi.fn()}
+        searchError="بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید."
+        onRetrySearch={vi.fn()}
+      />,
+    );
+    expect(html).toContain("بارگذاری تاریخچه ناموفق بود");
+    expect(html).toContain("تلاش دوباره");
+  });
+
+  it("leaves no retry behind once the search recovers", () => {
+    const html = renderToStaticMarkup(
+      <ChatSidebar {...baseProps} open onSearch={vi.fn()} />,
+    );
+    expect(html).not.toContain("تلاش دوباره");
+  });
+});

@@ -11,6 +11,7 @@ import type { ConversationSummary, DailyUsage } from "@/lib/chat/types";
 import { needsRenewalCta } from "@/lib/chat/types";
 import {
   createDebouncedSearch,
+  nextSearchToSend,
   type DebouncedSearch,
 } from "@/lib/chat/search-debounce";
 
@@ -26,6 +27,10 @@ type ChatSidebarProps = {
   onRename?: (id: string, title: string) => void;
   onArchive?: (id: string) => void;
   onSearch?: (query: string) => void;
+  /** Last failed list search (#183): shows a manual retry instead of
+   * letting the debounce re-trigger the request loop. */
+  searchError?: string | null;
+  onRetrySearch?: () => void;
   onLoadMore?: () => void;
   hasMore?: boolean;
 };
@@ -123,6 +128,8 @@ export function ChatSidebar({
   onRename,
   onArchive,
   onSearch,
+  searchError,
+  onRetrySearch,
   onLoadMore,
   hasMore,
 }: ChatSidebarProps) {
@@ -137,22 +144,30 @@ export function ChatSidebar({
   // static, so the trap only engages while it is actually a layered surface.
   useFocusTrap(asideRef, { active: open, onEscape: onClose });
 
-  // #112: the debounce must depend on the typed query only. The parent may
-  // pass a fresh callback identity every render; keeping it in a ref stops
-  // that from rescheduling the timer, which used to loop GET /conversations
-  // every ~300ms until the API answered 429.
+  // #112/#183: the debounce must depend on the typed query only. The parent
+  // may pass a fresh callback identity every render; keeping it in a ref
+  // stops that from rescheduling the timer, which used to loop
+  // GET /conversations every ~300ms until the API answered 429.
   const onSearchRef = useRef(onSearch);
   useEffect(() => {
     onSearchRef.current = onSearch;
   }, [onSearch]);
 
+  // Last query that actually reached the workspace: a re-run for the same
+  // term (fresh callback identity) and the initial empty mount are no-ops,
+  // so the debounce cannot feed the request loop (#183).
+  const lastSentRef = useRef("");
   const searchDebounceRef = useRef<DebouncedSearch | null>(null);
   useEffect(() => {
     searchDebounceRef.current ??= createDebouncedSearch((query: string) => {
-      onSearchRef.current?.(query);
+      const next = nextSearchToSend(lastSentRef.current, query);
+      if (next === null) return;
+      lastSentRef.current = next;
+      onSearchRef.current?.(next);
     });
     const searchDebounce = searchDebounceRef.current;
-    searchDebounce.schedule(search.trim());
+    const next = nextSearchToSend(lastSentRef.current, search);
+    if (next !== null) searchDebounce.schedule(next);
     return () => searchDebounce.cancel();
   }, [search]);
 
@@ -205,6 +220,23 @@ export function ChatSidebar({
                 />
               </span>
             </label>
+          ) : null}
+          {searchError ? (
+            <div
+              role="alert"
+              className="mb-2 flex flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger-deep"
+            >
+              <span className="min-w-0 flex-1">{searchError}</span>
+              {onRetrySearch ? (
+                <button
+                  type="button"
+                  onClick={onRetrySearch}
+                  className="btn-secondary btn-compact"
+                >
+                  تلاش دوباره
+                </button>
+              ) : null}
+            </div>
           ) : null}
           <button type="button" className="btn-primary w-full text-sm" onClick={onNew}>
             <MessageSquarePlus className="h-4 w-4" aria-hidden />
