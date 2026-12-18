@@ -356,7 +356,7 @@ export function PlannerWorkspace() {
                 <button
                   type="button"
                   onClick={() => void open(plan)}
-                  className="min-h-10 rounded-xl px-3 text-xs font-bold"
+                  className="min-h-11 rounded-xl px-3 text-xs font-bold"
                 >
                   باز کردن
                 </button>
@@ -364,7 +364,7 @@ export function PlannerWorkspace() {
                   <button
                     type="button"
                     onClick={() => requestRemove(plan)}
-                    className="min-h-10 rounded-xl px-3 text-xs font-bold text-danger"
+                    className="min-h-11 rounded-xl px-3 text-xs font-bold text-danger"
                   >
                     حذف
                   </button>

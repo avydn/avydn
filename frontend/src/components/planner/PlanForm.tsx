@@ -79,7 +79,7 @@ export function PlanForm({ value, onChange, onSubmit, generating }: PlanFormProp
                 type="button"
                 aria-pressed={active}
                 onClick={() => toggleDay(day)}
-                className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${
+                className={`min-h-11 rounded-xl border px-3 text-xs font-bold ${
                   active ? "border-primary bg-primary/10 text-primary-deep" : "border-border"
                 }`}
               >
@@ -108,7 +108,7 @@ export function PlanForm({ value, onChange, onSubmit, generating }: PlanFormProp
                       : [...(value.focusSubjects ?? []), subject.id],
                   })
                 }
-                className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${
+                className={`min-h-11 rounded-xl border px-3 text-xs font-bold ${
                   active ? "border-primary bg-primary/10 text-primary-deep" : "border-border"
                 }`}
               >
@@ -119,7 +119,7 @@ export function PlanForm({ value, onChange, onSubmit, generating }: PlanFormProp
         </div>
       </fieldset>
 
-      <label className="flex items-center gap-2 text-xs font-bold">
+      <label className="flex min-h-11 items-center gap-2 text-xs font-bold">
         <input
           type="checkbox"
           checked={value.preferences?.examSoon ?? false}

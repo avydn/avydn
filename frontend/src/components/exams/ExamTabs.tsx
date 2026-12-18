@@ -28,7 +28,7 @@ export function ExamTabs({
           role="tab"
           aria-selected={active === tab.id}
           onClick={() => onChange(tab.id)}
-          className={`min-h-10 rounded-xl border px-4 text-sm font-bold transition-colors ${
+          className={`min-h-11 rounded-xl border px-4 text-sm font-bold transition-colors ${
             active === tab.id
               ? "border-primary bg-primary/10 text-primary-deep"
               : "border-border text-muted-fg hover:text-foreground"

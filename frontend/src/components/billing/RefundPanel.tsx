@@ -122,14 +122,14 @@ export function RefundPanel({ receipt }: { receipt: PaymentReceipt | null }) {
             <div className="flex flex-wrap gap-2">
               <button
                 type="submit"
-                className="btn-primary min-h-10 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+                className="btn-primary min-h-11 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                 disabled={busy}
               >
                 {busy ? "در حال ثبت…" : "ثبت درخواست استرداد"}
               </button>
               <button
                 type="button"
-                className="btn-secondary min-h-10 px-4 text-sm"
+                className="btn-secondary min-h-11 px-4 text-sm"
                 onClick={() => setConfirming(false)}
               >
                 انصراف
@@ -139,7 +139,7 @@ export function RefundPanel({ receipt }: { receipt: PaymentReceipt | null }) {
         ) : (
           <button
             type="button"
-            className="btn-secondary mt-4 min-h-10 px-4 text-sm"
+            className="btn-secondary mt-4 min-h-11 px-4 text-sm"
             onClick={() => setConfirming(true)}
           >
             درخواست استرداد این پرداخت

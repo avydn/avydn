@@ -139,7 +139,7 @@ export function SessionForm({
           <button
             type="button"
             onClick={onClose}
-            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-fg"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border text-muted-fg"
             aria-label="بستن"
           >
             <X className="h-4 w-4" />
@@ -207,18 +207,18 @@ export function SessionForm({
 
           <fieldset>
             <legend className="mb-1.5 text-sm font-semibold">مدت مطالعه</legend>
-            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+            <div className="inline-flex gap-2 rounded-xl border border-border bg-surface p-1">
               <button
                 type="button"
                 onClick={() => setMode("duration")}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "duration" ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
+                className={`min-h-11 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "duration" ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
               >
                 به دقیقه
               </button>
               <button
                 type="button"
                 onClick={() => setMode("end")}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "end" ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
+                className={`min-h-11 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "end" ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
               >
                 زمان پایان
               </button>

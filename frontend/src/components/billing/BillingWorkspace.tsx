@@ -239,7 +239,7 @@ export function BillingWorkspace() {
               <label className="flex items-center gap-2 text-sm">
                 <span className="font-semibold text-muted-fg">فرزند</span>
                 <select
-                  className="field-control min-h-10 w-48"
+                  className="field-control min-h-11 w-48"
                   value={studentId}
                   onChange={(event) => setStudentId(event.target.value)}
                 >

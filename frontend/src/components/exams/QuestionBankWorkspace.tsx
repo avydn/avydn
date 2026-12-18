@@ -143,7 +143,7 @@ export function QuestionBankWorkspace() {
                 setScope(item.id);
                 setPage(1);
               }}
-              className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${
+              className={`min-h-11 rounded-xl border px-3 text-sm font-bold ${
                 scope === item.id
                   ? "border-primary bg-soft text-primary-strong"
                   : "border-border text-muted-fg"
@@ -232,7 +232,7 @@ export function QuestionBankWorkspace() {
             />
           </Field>
         </div>
-        <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+        <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold">
           <input
             type="checkbox"
             checked={includeInactive}
@@ -298,7 +298,7 @@ export function QuestionBankWorkspace() {
                 </div>
                 <Link
                   href={`/question-bank/${item.id}`}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-bold"
+                  className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-border px-3 text-sm font-bold"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                   {item.canEdit ? "ویرایش" : "مشاهده"}
@@ -313,7 +313,7 @@ export function QuestionBankWorkspace() {
         <div className="mt-4 flex items-center justify-center gap-2">
           <button
             type="button"
-            className="min-h-10 rounded-xl border border-border px-3 text-sm font-bold disabled:opacity-40"
+            className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold disabled:opacity-40"
             disabled={page <= 1}
             onClick={() => setPage((p) => p - 1)}
           >
@@ -324,7 +324,7 @@ export function QuestionBankWorkspace() {
           </span>
           <button
             type="button"
-            className="min-h-10 rounded-xl border border-border px-3 text-sm font-bold disabled:opacity-40"
+            className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold disabled:opacity-40"
             disabled={page >= pageCount}
             onClick={() => setPage((p) => p + 1)}
           >

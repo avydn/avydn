@@ -310,7 +310,7 @@ export function TasksWorkspace() {
             <label className="mt-3 block max-w-xs">
               <span className="mb-1 block text-xs font-semibold text-muted-fg">فرزند</span>
               <select
-                className="field-control min-h-10"
+                className="field-control min-h-11"
                 value={studentId}
                 onChange={(event) => setStudentId(event.target.value)}
               >
@@ -351,7 +351,7 @@ export function TasksWorkspace() {
         <label className="flex items-center gap-2 text-sm">
           <span className="font-semibold text-muted-fg">وضعیت</span>
           <select
-            className="field-control min-h-10 w-44"
+            className="field-control min-h-11 w-44"
             value={status}
             onChange={(event) => setStatus(event.target.value as TaskStatus | "")}
           >
@@ -478,7 +478,7 @@ function ViewButton({
     <button
       type="button"
       onClick={onClick}
-      className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-bold ${
+      className={`inline-flex min-h-11 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-bold ${
         active ? "bg-soft text-primary-strong" : "text-muted-fg hover:text-foreground"
       }`}
     >
@@ -590,7 +590,7 @@ function CalendarView({
         <button
           type="button"
           onClick={onPrev}
-          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-border"
+          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border"
           aria-label="ماه شمسی قبل"
         >
           <ChevronRight className="h-4 w-4" />
@@ -599,7 +599,7 @@ function CalendarView({
         <button
           type="button"
           onClick={onNext}
-          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-border"
+          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border"
           aria-label="ماه شمسی بعد"
         >
           <ChevronLeft className="h-4 w-4" />

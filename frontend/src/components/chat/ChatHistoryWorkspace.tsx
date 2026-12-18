@@ -234,7 +234,7 @@ export function ChatHistoryWorkspace() {
                 onChange={(event) => setSearch(event.target.value)}
                 maxLength={100}
                 placeholder="عنوان یا متن گفتگو"
-                className="min-h-10 w-full bg-transparent text-sm font-normal outline-none"
+                className="min-h-11 w-full bg-transparent text-sm font-normal outline-none"
               />
             </span>
           </label>
@@ -262,7 +262,7 @@ export function ChatHistoryWorkspace() {
               className="field-control mt-1"
             />
           </label>
-          <label className="flex items-center gap-2 self-end text-xs font-bold">
+          <label className="flex min-h-11 items-center gap-2 self-end text-xs font-bold">
             <input
               type="checkbox"
               checked={archived}
@@ -324,7 +324,7 @@ export function ChatHistoryWorkspace() {
                     }
                   }}
                   aria-label={`تغییر نام ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-soft"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-soft"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -332,7 +332,7 @@ export function ChatHistoryWorkspace() {
                   type="button"
                   onClick={() => void archive(item)}
                   aria-label={`بایگانی ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-soft"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-soft"
                 >
                   <Archive className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -350,7 +350,7 @@ export function ChatHistoryWorkspace() {
                     });
                   }}
                   aria-label={`دریافت متن ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl hover:bg-soft"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-soft"
                 >
                   <Download className="h-3.5 w-3.5" aria-hidden />
                 </button>
@@ -358,7 +358,7 @@ export function ChatHistoryWorkspace() {
                   type="button"
                   onClick={() => requestRemove(item)}
                   aria-label={`حذف ${item.title}`}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-danger hover:bg-soft"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-danger hover:bg-soft"
                 >
                   <Trash2 className="h-3.5 w-3.5" aria-hidden />
                 </button>

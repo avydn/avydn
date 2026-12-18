@@ -68,7 +68,7 @@ export function SessionList({
                 </div>
                 <button
                   type="button"
-                  className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft hover:text-primary-strong"
+                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft hover:text-primary-strong"
                   onClick={() => onEdit(session)}
                   aria-label="ویرایش جلسه"
                 >
@@ -76,7 +76,7 @@ export function SessionList({
                 </button>
                 <button
                   type="button"
-                  className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft hover:text-accent-ink"
+                  className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft hover:text-accent-ink"
                   onClick={() => onDelete(session)}
                   aria-label="حذف جلسه"
                 >
@@ -92,7 +92,7 @@ export function SessionList({
         <div className="mt-3 flex items-center justify-center gap-3 border-t border-border/60 pt-3">
           <button
             type="button"
-            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-border disabled:opacity-40"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border disabled:opacity-40"
             onClick={() => onPage(list.page - 1)}
             disabled={list.page <= 1}
             aria-label="صفحه قبل"
@@ -104,7 +104,7 @@ export function SessionList({
           </span>
           <button
             type="button"
-            className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg border border-border disabled:opacity-40"
+            className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg border border-border disabled:opacity-40"
             onClick={() => onPage(list.page + 1)}
             disabled={list.page >= pageCount}
             aria-label="صفحه بعد"

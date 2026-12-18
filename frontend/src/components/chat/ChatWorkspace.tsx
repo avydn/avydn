@@ -688,7 +688,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         <div className="flex items-center justify-between gap-3 border-b border-border/70 bg-surface/80 px-4 py-2.5 lg:hidden">
           <button
             type="button"
-            className="inline-flex min-h-10 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold"
+            className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-sm font-semibold"
             onClick={() => setSidebarOpen(true)}
           >
             <History className="h-4 w-4 text-primary-deep" aria-hidden />
@@ -700,7 +700,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
                 type="button"
                 onClick={() => void handleExport()}
                 disabled={exporting}
-                className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {exporting ? "در حال دریافت…" : "دریافت متن"}
               </button>

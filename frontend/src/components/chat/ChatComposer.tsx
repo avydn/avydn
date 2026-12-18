@@ -105,7 +105,7 @@ export function ChatComposer({
             />
             <button
               type="button"
-              className="rounded-full p-1 text-muted-fg hover:bg-surface"
+              className="inline-flex h-11 w-11 items-center justify-center rounded-full text-muted-fg hover:bg-surface"
               onClick={() => {
                 setFile(null);
                 revokePreview();

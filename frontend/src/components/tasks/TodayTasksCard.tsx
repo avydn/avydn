@@ -140,14 +140,19 @@ export function TodayTasksCard({
                 <button
                   type="button"
                   onClick={() => void toggle(task)}
-                  className={`mt-0.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border ${
-                    task.status === "done"
-                      ? "border-primary-strong bg-primary-strong text-on-primary"
-                      : "border-border"
-                  }`}
+                  className="mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl"
                   aria-label="تغییر وضعیت"
                 >
-                  <Check className="h-3.5 w-3.5" aria-hidden />
+                  <span
+                    className={`inline-flex h-6 w-6 items-center justify-center rounded-md border ${
+                      task.status === "done"
+                        ? "border-primary-strong bg-primary-strong text-on-primary"
+                        : "border-border"
+                    }`}
+                    aria-hidden
+                  >
+                    <Check className="h-4 w-4" aria-hidden />
+                  </span>
                 </button>
               ) : null}
               <div className="min-w-0 flex-1">

@@ -253,7 +253,7 @@ export function KnowledgeAdminWorkspace() {
                 role="tab"
                 aria-selected={tab === value}
                 onClick={() => setTab(value)}
-                className={`min-h-10 rounded-xl px-3 text-sm font-bold ${
+                className={`min-h-11 rounded-xl px-3 text-sm font-bold ${
                   tab === value ? "bg-primary-strong text-on-primary" : "bg-soft/50"
                 }`}
               >
@@ -394,7 +394,7 @@ export function KnowledgeAdminWorkspace() {
             <button
               type="button"
               onClick={() => void reload()}
-              className="inline-flex min-h-10 items-center gap-1 rounded-xl border border-border px-3 text-xs font-bold"
+              className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-border px-3 text-xs font-bold"
             >
               <RefreshCw className="h-3.5 w-3.5" aria-hidden /> تازهسازی
             </button>
@@ -460,7 +460,7 @@ export function KnowledgeAdminWorkspace() {
                 <button
                   type="button"
                   onClick={() => void refreshOne(document)}
-                  className="min-h-10 rounded-xl px-2 text-xs font-bold"
+                  className="min-h-11 rounded-xl px-2 text-xs font-bold"
                   aria-label={`بررسی وضعیت ${document.title}`}
                 >
                   بررسی
@@ -468,7 +468,7 @@ export function KnowledgeAdminWorkspace() {
                 <button
                   type="button"
                   onClick={() => void reindex(document)}
-                  className="min-h-10 rounded-xl px-2 text-xs font-bold"
+                  className="min-h-11 rounded-xl px-2 text-xs font-bold"
                   aria-label={`بازسازی ${document.title}`}
                 >
                   بازسازی
@@ -476,7 +476,7 @@ export function KnowledgeAdminWorkspace() {
                 <button
                   type="button"
                   onClick={() => requestRemove(document)}
-                  className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl text-danger"
+                  className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-danger"
                   aria-label={`حذف ${document.title}`}
                 >
                   <Trash2 className="h-4 w-4" aria-hidden />

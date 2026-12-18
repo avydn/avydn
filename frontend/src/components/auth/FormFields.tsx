@@ -124,7 +124,7 @@ type ConsentCheckboxProps = {
 export function ConsentCheckbox({ checked, onChange, children }: ConsentCheckboxProps) {
   const id = useId();
   return (
-    <label htmlFor={id} className="flex cursor-pointer items-start gap-2.5 text-sm leading-6">
+    <label htmlFor={id} className="flex min-h-11 cursor-pointer items-start gap-2.5 text-sm leading-6">
       <input
         id={id}
         type="checkbox"

@@ -350,7 +350,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         <button
           type="button"
           onClick={() => void persist()}
-          className="btn-secondary mt-1 inline-flex min-h-10 items-center px-3 text-sm font-bold"
+          className="btn-secondary mt-1 inline-flex min-h-11 items-center px-3 text-sm font-bold"
         >
           تلاش دوباره ذخیره
         </button>
@@ -392,7 +392,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         <aside className="xl:sticky xl:top-4 xl:h-fit">
           <DashboardPanel padding="p-3">
             <PanelHeader title="راهنمای سوالات" />
-            <div className="mt-2 grid grid-cols-5 gap-1.5 xl:grid-cols-4">
+            <div className="mt-2 grid grid-cols-5 gap-2 xl:grid-cols-4">
               {questions.map((question, index) => {
                 const answer = answers[question.id];
                 const answered = Boolean(
@@ -405,7 +405,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
                     aria-label={`رفتن به سوال ${toFaDigits(index + 1)}`}
                     aria-current={active === index ? "true" : undefined}
                     onClick={() => setActive(index)}
-                    className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold ${
+                    className={`flex min-h-11 min-w-11 items-center justify-center rounded-lg border text-xs font-bold ${
                       active === index
                         ? "border-primary-strong bg-primary-strong text-on-primary"
                         : answered

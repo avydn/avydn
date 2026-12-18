@@ -509,7 +509,7 @@ function ProfileEditForm({ user }: { user: User }) {
                         type="button"
                         aria-pressed={selected}
                         onClick={() => toggleSubject(subject.id)}
-                        className={`min-h-10 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
+                        className={`min-h-11 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
                           selected
                             ? "border-primary bg-soft text-primary-strong"
                             : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
