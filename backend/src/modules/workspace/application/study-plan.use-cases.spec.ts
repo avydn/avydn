@@ -1,5 +1,6 @@
 import type { AuthUser } from '../../../common/auth';
 import type { StudyPlanItemInput } from '../domain/study-plan';
+import type { CreateTaskRecordInput } from '../infrastructure/persistence/task.repository';
 import { InMemoryStudyPlanRepository } from '../testing/in-memory-study-plan.repository';
 import { InMemoryTaskRepository } from '../testing/in-memory-task.repository';
 import { ApplyStudyPlanUseCase } from './study-plan.use-cases';
@@ -18,6 +19,21 @@ function item(overrides: Partial<StudyPlanItemInput> = {}): StudyPlanItemInput {
     title: 'تمرین ریاضی',
     durationMinutes: 30,
     ...overrides,
+  };
+}
+
+function taskInput(index = 0): CreateTaskRecordInput {
+  return {
+    id: `task-${index + 1}`,
+    studentId: STUDENT_ID,
+    createdByUserId: STUDENT_ID,
+    title: 'تمرین ریاضی',
+    description: null,
+    subject: 'math',
+    dueDate: new Date(`${WEEK}T00:00:00.000Z`),
+    estimatedMinutes: 30,
+    priority: 'normal',
+    kind: 'study',
   };
 }
 
@@ -95,6 +111,25 @@ describe('ApplyStudyPlanUseCase idempotency (#134)', () => {
 
     await expect(
       useCase.execute(studentAuth(), older.id),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'برنامه بایگانی شده است.',
+    });
+  });
+
+  it('rejects an archived plan at the repository claim instead of returning it', async () => {
+    const { plans } = makeRepos();
+    const older = await seedDraft(plans, { title: 'برنامه قدیمی' });
+    const newer = await seedDraft(plans, { title: 'برنامه جدید' });
+
+    await plans.apply(older.id, STUDENT_ID, [taskInput()]);
+    await plans.apply(newer.id, STUDENT_ID, [taskInput()]);
+    expect((await plans.findByIdForStudent(older.id, STUDENT_ID))?.status).toBe(
+      'archived',
+    );
+
+    await expect(
+      plans.apply(older.id, STUDENT_ID, [taskInput()]),
     ).rejects.toMatchObject({
       code: 'CONFLICT',
       message: 'برنامه بایگانی شده است.',

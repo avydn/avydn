@@ -5,6 +5,7 @@ import type {
   StudyPlanRecord,
   StudyPlanStatus,
 } from '../domain/study-plan';
+import { WorkspaceDomainError } from '../domain/workspace.errors';
 import type { CreateTaskRecordInput } from '../infrastructure/persistence/task.repository';
 import type {
   NewStudyPlan,
@@ -103,7 +104,14 @@ export class InMemoryStudyPlanRepository implements StudyPlanRepository {
       throw new Error('plan not found');
     // Claim atomically (#134): no await between the status check and the
     // write, so a concurrent apply observes `active` and becomes a no-op.
-    if (plan.status !== 'draft') return structuredClone(plan);
+    if (plan.status !== 'draft') {
+      // Mirror the Prisma repository: an archived plan is a conflict, never a
+      // silent success (the use-case guard may be stale under concurrency).
+      if (plan.status === 'archived') {
+        throw new WorkspaceDomainError('CONFLICT', 'برنامه بایگانی شده است.');
+      }
+      return structuredClone(plan);
+    }
     const snapshot = structuredClone(plan);
     plan.status = 'active';
     plan.updatedAt = new Date();

@@ -189,6 +189,22 @@ describe('PrismaStudyPlanRepository apply claim (#134)', () => {
     expect(tx.studyPlan.findUniqueOrThrow).not.toHaveBeenCalled();
   });
 
+  it('rejects instead of returning an archived plan when the claim is lost', async () => {
+    const archived = makePlan({ status: 'archived' });
+    const { repo, createTask } = makeRepo({
+      claimCount: 0,
+      current: archived,
+    });
+
+    await expect(
+      repo.apply(PLAN_ID, STUDENT_ID, [makeTaskInput(0)]),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'برنامه بایگانی شده است.',
+    });
+    expect(createTask).not.toHaveBeenCalled();
+  });
+
   it('creates one task per item and links each item to its task', async () => {
     const items = [
       makeItem({ id: 'item-1', sortOrder: 0 }),
