@@ -214,7 +214,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                   <div className="mt-2 space-y-1 text-sm">
                     <p className="text-muted-fg">پاسخ شما: {question.essayText || "—"}</p>
                     <p className="text-xs text-warning">
-                      نمره تشریحی توسط معلم تعیین می\u200cشود.
+                      نمره تشریحی توسط معلم تعیین می‌شود.
                     </p>
                   </div>
                 ) : (

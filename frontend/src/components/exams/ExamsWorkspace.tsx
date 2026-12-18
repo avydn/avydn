@@ -174,7 +174,7 @@ export function ExamsWorkspace() {
         <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
           <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
           <p className="mt-2 text-sm leading-7 text-muted-fg">
-            کد دعوت دانش\u200cآموز را در پروفایل وارد کنید تا بتوانید آزمون بسازید.
+            کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید آزمون بسازید.
           </p>
           <Link href="/profile" className="btn-primary mt-5 inline-flex">
             پروفایل و کد دعوت
@@ -187,9 +187,9 @@ export function ExamsWorkspace() {
   return (
     <DashboardPage>
       <PageHero
-        kicker="آزمون\u200cساز هوشمند"
+        kicker="آزمون‌ساز هوشمند"
         title="آرشیو آزمون‌ها"
-        description="آزمون بسازید، در آزمون\u200cها شرکت کنید و عملکرد خود را تحلیل کنید."
+        description="آزمون بسازید، در آزمون‌ها شرکت کنید و عملکرد خود را تحلیل کنید."
         action={
           <div className="flex flex-wrap gap-2">
             {isStaff ? (
@@ -343,9 +343,9 @@ export function ExamsWorkspace() {
             </DashboardPanel>
           ) : available.length === 0 ? (
             <DashboardPanel>
-              <p className="font-bold">آزمون آماده\u200cای برای شرکت وجود ندارد.</p>
+              <p className="font-bold">آزمون آماده‌ای برای شرکت وجود ندارد.</p>
               <p className="mt-1 text-sm text-muted-fg">
-                به محض انتشار آزمون همگانی یا همپایه، اینجا نمایان می\u200cشود.
+                به محض انتشار آزمون همگانی یا همپایه، اینجا نمایان می‌شود.
               </p>
             </DashboardPanel>
           ) : (
@@ -396,7 +396,7 @@ export function ExamsWorkspace() {
           {isStaff ? null : analytics ? (
             <div className="grid gap-3 sm:grid-cols-2">
               <DashboardPanel>
-                <p className="text-xs font-bold text-muted-fg">آزمون\u200cهای تکمیل\u200cشده</p>
+                <p className="text-xs font-bold text-muted-fg">آزمون‌های تکمیل‌شده</p>
                 <p className="mt-1 font-display text-2xl font-bold">
                   {analytics.completedCount}
                 </p>

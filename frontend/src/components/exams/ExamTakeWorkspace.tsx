@@ -148,7 +148,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
     } catch (err) {
       setSaveState("error");
       setError(
-        err instanceof ExamError ? err.message : "ذخیره پاسخ\u200cها ناموفق بود. دوباره تلاش کنید.",
+        err instanceof ExamError ? err.message : "ذخیره پاسخ‌ها ناموفق بود. دوباره تلاش کنید.",
       );
     } finally {
       saveInFlightRef.current = false;
@@ -244,11 +244,11 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
             <>
               <FormError message={error} />
               <Link href="/exams" className="btn-secondary mt-3 inline-flex">
-                بازگشت به آزمون\u200cها
+                بازگشت به آزمون‌ها
               </Link>
             </>
           ) : (
-            <p className="text-sm text-muted-fg">در حال آماده\u200cسازی آزمون…</p>
+            <p className="text-sm text-muted-fg">در حال آماده‌سازی آزمون…</p>
           )}
         </DashboardPanel>
       </DashboardPage>
@@ -322,7 +322,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         {remaining != null ? (
           <div
             role="timer"
-            aria-label="زمان باقی\u200cمانده"
+            aria-label="زمان باقی‌مانده"
             className={`rounded-xl border px-4 py-2 font-display text-lg font-bold tabular-nums ${
               remaining <= 300
                 ? "border-warning text-warning"
@@ -339,7 +339,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
 
       <p className="mt-2 min-h-5 text-xs font-semibold text-muted-fg" role="status">
         {indicator === "saving"
-          ? "در حال ذخیره پاسخ\u200cها…"
+          ? "در حال ذخیره پاسخ‌ها…"
           : indicator === "saved"
             ? `ذخیره شد · ${savedAt ? new Date(savedAt).toLocaleTimeString("fa-IR") : ""}`
             : indicator === "error"
@@ -432,7 +432,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
               {submitting ? "در حال ارسال…" : "ارسال آزمون"}
             </button>
             <p className="mt-2 text-center text-xs text-muted-fg">
-              پاسخ\u200cها به\u200cصورت خودکار ذخیره می\u200cشوند.
+              پاسخ‌ها به‌صورت خودکار ذخیره می‌شوند.
             </p>
           </DashboardPanel>
         </aside>

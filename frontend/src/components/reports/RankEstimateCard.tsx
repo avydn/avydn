@@ -59,7 +59,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
           value={`${toFaDigits(estimate.trazRange[0])}–${toFaDigits(estimate.trazRange[1])}`}
         />
         <Stat label="رتبه تخمینی" value={toFaDigits(estimate.rank)} />
-        <Stat label="درصد هم\u200cپایه‌ها" value={`${toFaDigits(estimate.percentile)}٪`} />
+        <Stat label="درصد هم‌پایه‌ها" value={`${toFaDigits(estimate.percentile)}٪`} />
       </div>
 
       <div className="space-y-2">
@@ -83,7 +83,7 @@ export function RankEstimateCard({ estimate }: { estimate: RankEstimate | null }
 
       <p role="note" className="flex items-start gap-2 rounded-xl bg-warning-soft p-3 text-xs leading-6 text-warning-deep">
         <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden />
-        {estimate.disclaimer} تخمین بر اساس {toFaDigits(estimate.sample.attempts)} آزمون و {toFaDigits(estimate.sample.studyDays)} روز مطالعه و {toFaDigits(estimate.cohortSize)} هم\u200cپایه است.
+        {estimate.disclaimer} تخمین بر اساس {toFaDigits(estimate.sample.attempts)} آزمون و {toFaDigits(estimate.sample.studyDays)} روز مطالعه و {toFaDigits(estimate.cohortSize)} هم‌پایه است.
       </p>
     </div>
   );
