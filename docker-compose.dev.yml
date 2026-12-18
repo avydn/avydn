@@ -175,8 +175,12 @@ services:
       MINIO_USE_SSL: ${MINIO_USE_SSL:-false}
       MINIO_PUBLIC_ENDPOINT: ${MINIO_PUBLIC_ENDPOINT:-localhost}
       MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT:-80}
+      # Scheme of signed media URLs; set true when the public gateway is https.
+      MINIO_PUBLIC_USE_SSL: ${MINIO_PUBLIC_USE_SSL:-false}
       OCR_PROVIDER: ${OCR_PROVIDER:-tesseract}
       GOOGLE_VISION_API_KEY: ${GOOGLE_VISION_API_KEY:-}
+      OCR_MAX_ATTEMPTS: ${OCR_MAX_ATTEMPTS:-3}
+      OCR_BACKOFF_MS: ${OCR_BACKOFF_MS:-1000}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-change-me-access-secret-dev-only}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-change-me-refresh-secret-dev-only}
       JWT_ACCESS_TTL: ${JWT_ACCESS_TTL:-15m}
@@ -200,6 +204,7 @@ services:
       RANK_ESTIMATION_ENABLED: ${RANK_ESTIMATION_ENABLED:-true}
       PAYMENT_PROVIDER: ${PAYMENT_PROVIDER:-fake}
       ZARINPAL_MERCHANT_ID: ${ZARINPAL_MERCHANT_ID:-}
+      ZARINPAL_ACCESS_TOKEN: ${ZARINPAL_ACCESS_TOKEN:-}
       ZARINPAL_SANDBOX: ${ZARINPAL_SANDBOX:-true}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-http://localhost}
       APP_PUBLIC_URL: ${APP_PUBLIC_URL:-http://localhost}
