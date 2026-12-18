@@ -397,13 +397,13 @@ export function ExamsWorkspace() {
             <div className="grid gap-3 sm:grid-cols-2">
               <DashboardPanel>
                 <p className="text-xs font-bold text-muted-fg">آزمون‌های تکمیل‌شده</p>
-                <p className="mt-1 font-display text-2xl font-bold">
+                <p className="mt-1 font-sans text-2xl font-bold tabular-nums">
                   {analytics.completedCount}
                 </p>
               </DashboardPanel>
               <DashboardPanel>
                 <p className="text-xs font-bold text-muted-fg">میانگین درصد</p>
-                <p className="mt-1 font-display text-2xl font-bold">
+                <p className="mt-1 font-sans text-2xl font-bold tabular-nums">
                   {analytics.averagePercent}%
                 </p>
               </DashboardPanel>

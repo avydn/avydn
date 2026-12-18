@@ -271,7 +271,7 @@ function renderWidget(
       const value = data.widgets.studyToday;
       return shell(
         <div>
-          <p className="font-display text-3xl font-extrabold text-primary-deep">
+          <p className="font-sans text-3xl font-extrabold tabular-nums text-primary-deep">
             {toFaDigits(value?.minutes ?? 0)}
           </p>
           <p className="mt-1 text-xs text-muted-fg">
@@ -398,7 +398,7 @@ function renderWidget(
       const value = data.widgets.lastExamScore;
       return shell(
         <div>
-          <p className="font-display text-3xl font-extrabold text-primary-deep">
+          <p className="font-sans text-3xl font-extrabold tabular-nums text-primary-deep">
             {value ? toFaDigits(String(value.score)) : "—"}
           </p>
           <p className="mt-1 text-xs text-muted-fg">
@@ -416,7 +416,7 @@ function renderWidget(
       return shell(
         value?.enabled ? (
           <div>
-            <p className="font-display text-3xl font-extrabold text-primary-deep">
+            <p className="font-sans text-3xl font-extrabold tabular-nums text-primary-deep">
               {toFaDigits(value.traz)}
             </p>
             <p className="mt-1 text-xs text-muted-fg">
@@ -435,7 +435,7 @@ function renderWidget(
     case "messagesUnread":
       return shell(
         <div>
-          <p className="font-display text-3xl font-extrabold text-primary-deep">
+          <p className="font-sans text-3xl font-extrabold tabular-nums text-primary-deep">
             {toFaDigits(data.widgets.messagesUnread)}
           </p>
           <p className="mt-1 text-xs text-muted-fg">پیام خواندهنشده از پشتیبانی</p>

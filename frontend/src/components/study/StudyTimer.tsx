@@ -96,7 +96,7 @@ export function StudyTimer({
         description="زمان شما حتی پس از بارگذاری مجدد حفظ می‌شود."
       />
       <p
-        className="my-5 text-center font-display text-4xl font-extrabold tabular-nums tracking-tight text-primary-deep"
+        className="my-5 text-center font-sans text-4xl font-extrabold tabular-nums tracking-tight text-primary-deep"
         role="timer"
         aria-label="زمان سپری‌شده"
       >

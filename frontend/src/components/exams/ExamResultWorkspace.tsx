@@ -106,7 +106,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
             <div className="flex flex-wrap items-center gap-5">
               <ScoreRing value={result.percent} label="درصد" size={104} />
               <div className="min-w-0 flex-1">
-                <p className="font-display text-2xl font-extrabold">
+                <p className="font-sans text-2xl font-extrabold tabular-nums">
                   {toFaDigits(String(result.score))} از{" "}
                   {toFaDigits(String(result.maxScore))}
                 </p>

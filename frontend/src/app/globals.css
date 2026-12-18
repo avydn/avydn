@@ -94,7 +94,6 @@
   --color-border: var(--color-border);
   --color-ring: var(--color-ring);
   --font-sans: var(--font-vazirmatn);
-  --font-display: var(--font-syne);
 }
 
 * {
@@ -131,7 +130,7 @@ body {
 }
 
 .font-display {
-  font-family: var(--font-syne), system-ui, sans-serif;
+  font-family: var(--font-syne), var(--font-vazirmatn), system-ui, sans-serif;
 }
 
 .mesh-light {

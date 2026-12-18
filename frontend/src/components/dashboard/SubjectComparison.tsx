@@ -96,7 +96,7 @@ export function SubjectComparison({
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-display text-[10px] font-bold tabular-nums text-muted-fg/80">
+                      <span className="font-sans text-[10px] font-bold tabular-nums text-muted-fg/80">
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       <h3 className="truncate text-sm font-extrabold tracking-tight">
@@ -125,7 +125,7 @@ export function SubjectComparison({
 
                   <div className="shrink-0 text-end">
                     <p
-                      className="font-display text-xl font-bold leading-none tracking-tight tabular-nums"
+                      className="font-sans text-xl font-bold leading-none tracking-tight tabular-nums"
                     >
                       {toFaDigits(item.score)}
                     </p>

@@ -93,7 +93,7 @@ function Stat({ label, value }: { label: string; value: string }) {
   return (
     <div className="rounded-xl bg-surface/70 p-3">
       <p className="text-[11px] font-semibold text-muted-fg">{label}</p>
-      <p className="mt-1 font-display text-lg font-extrabold text-primary-deep">
+      <p className="mt-1 font-sans text-lg font-extrabold tabular-nums text-primary-deep">
         {value}
       </p>
     </div>
