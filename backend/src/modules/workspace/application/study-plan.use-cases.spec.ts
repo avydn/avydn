@@ -1,0 +1,125 @@
+import type { AuthUser } from '../../../common/auth';
+import type { StudyPlanItemInput } from '../domain/study-plan';
+import { InMemoryStudyPlanRepository } from '../testing/in-memory-study-plan.repository';
+import { InMemoryTaskRepository } from '../testing/in-memory-task.repository';
+import { ApplyStudyPlanUseCase } from './study-plan.use-cases';
+
+const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
+const WEEK = '2026-12-12';
+
+function studentAuth(id = STUDENT_ID): AuthUser {
+  return { id, role: 'student', email: 'student@novis.app', status: 'active' };
+}
+
+function item(overrides: Partial<StudyPlanItemInput> = {}): StudyPlanItemInput {
+  return {
+    day: WEEK,
+    subject: 'math',
+    title: 'تمرین ریاضی',
+    durationMinutes: 30,
+    ...overrides,
+  };
+}
+
+function makeRepos() {
+  const tasks = new InMemoryTaskRepository();
+  const plans = new InMemoryStudyPlanRepository((input) => tasks.create(input));
+  return { plans, tasks };
+}
+
+async function seedDraft(
+  plans: InMemoryStudyPlanRepository,
+  overrides: {
+    title?: string;
+    items?: StudyPlanItemInput[];
+    weekStart?: string;
+  } = {},
+) {
+  const items = overrides.items ?? [item()];
+  return plans.createDraft({
+    id: `plan-${Math.random().toString(36).slice(2)}`,
+    studentId: STUDENT_ID,
+    title: overrides.title ?? 'برنامه هفته',
+    weekStart: overrides.weekStart ?? WEEK,
+    origin: 'manual',
+    rationale: null,
+    modelMeta: null,
+    items,
+  });
+}
+
+describe('ApplyStudyPlanUseCase idempotency (#134)', () => {
+  it('creates each task once when two applies race', async () => {
+    const { plans, tasks } = makeRepos();
+    const draft = await seedDraft(plans, {
+      items: [item(), item({ title: 'تمرین دوم', durationMinutes: 45 })],
+    });
+    const useCase = new ApplyStudyPlanUseCase(plans);
+
+    const [first, second] = await Promise.all([
+      useCase.execute(studentAuth(), draft.id),
+      useCase.execute(studentAuth(), draft.id),
+    ]);
+
+    expect(first.status).toBe('active');
+    expect(second.status).toBe('active');
+    expect(second.id).toBe(draft.id);
+    expect(await tasks.list({ studentId: STUDENT_ID })).toHaveLength(
+      draft.items.length,
+    );
+  });
+
+  it('creates no new tasks when an active plan is applied again', async () => {
+    const { plans, tasks } = makeRepos();
+    const draft = await seedDraft(plans);
+    const useCase = new ApplyStudyPlanUseCase(plans);
+
+    const first = await useCase.execute(studentAuth(), draft.id);
+    const second = await useCase.execute(studentAuth(), draft.id);
+
+    expect(await tasks.list({ studentId: STUDENT_ID })).toHaveLength(1);
+    expect(second.items[0]?.taskId).toBe(first.items[0]?.taskId);
+  });
+
+  it('still rejects an archived plan', async () => {
+    const { plans } = makeRepos();
+    const older = await seedDraft(plans, { title: 'برنامه قدیمی' });
+    const newer = await seedDraft(plans, { title: 'برنامه جدید' });
+    const useCase = new ApplyStudyPlanUseCase(plans);
+
+    await useCase.execute(studentAuth(), older.id);
+    await useCase.execute(studentAuth(), newer.id);
+    expect((await plans.findByIdForStudent(older.id, STUDENT_ID))?.status).toBe(
+      'archived',
+    );
+
+    await expect(
+      useCase.execute(studentAuth(), older.id),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'برنامه بایگانی شده است.',
+    });
+  });
+
+  it('leaves the plan draft when task creation fails mid-apply', async () => {
+    const tasks = new InMemoryTaskRepository();
+    let calls = 0;
+    const plans = new InMemoryStudyPlanRepository(async (input) => {
+      calls += 1;
+      if (calls === 2) throw new Error('db down');
+      return tasks.create(input);
+    });
+    const draft = await seedDraft(plans, {
+      items: [item(), item({ title: 'تمرین دوم' })],
+    });
+    const useCase = new ApplyStudyPlanUseCase(plans);
+
+    await expect(useCase.execute(studentAuth(), draft.id)).rejects.toThrow(
+      'db down',
+    );
+
+    const after = await plans.findByIdForStudent(draft.id, STUDENT_ID);
+    expect(after?.status).toBe('draft');
+    expect(after?.items.map((entry) => entry.taskId)).toEqual([null, null]);
+  });
+});
