@@ -1,5 +1,4 @@
 import { randomUUID } from 'crypto';
-import { ValidationPipe } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import {
   FastifyAdapter,
@@ -7,6 +6,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { ConfigService } from '@nestjs/config';
 import { AppModule } from '../src/app.module';
+import { configureApp } from '../src/app.setup';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { LLM_PROVIDER } from '../src/modules/ai-tutor/infrastructure/llm/llm.provider';
 import { FakeLlmProvider } from '../src/modules/ai-tutor/testing/fake-llm.provider';
@@ -36,15 +36,9 @@ describe('Novis API (e2e)', () => {
     app = moduleRef.createNestApplication<NestFastifyApplication>(
       new FastifyAdapter({ logger: false }),
     );
-    app.setGlobalPrefix('api/v1', { exclude: ['health', 'ready'] });
-    app.useGlobalPipes(
-      new ValidationPipe({
-        whitelist: true,
-        forbidNonWhitelisted: true,
-        transform: true,
-        transformOptions: { enableImplicitConversion: true },
-      }),
-    );
+    // #140: same bootstrap pipeline as main.ts (prefix, validation pipe,
+    // multipart) instead of a hand-copied subset that can drift.
+    await configureApp(app);
     await app.init();
     await app.getHttpAdapter().getInstance().ready();
 
@@ -1603,6 +1597,53 @@ describe('Novis API (e2e)', () => {
         }
       ).items.some((item) => item.id === id),
     ).toBe(true);
+  }, 60_000);
+
+  // #140: the harness now shares main.ts's bootstrap pipeline, so a real
+  // multipart request must parse. Without registerMultipart in configureApp
+  // this inject fails (no `request.file()`), which is the drift we guard.
+  it('uploads a homework photo as multipart through the shared bootstrap', async () => {
+    const conversation = await inject('POST', `${API}/conversations`, {
+      token: accessToken,
+      payload: { subject: 'math' },
+    });
+    expect(conversation.statusCode).toBe(201);
+    const conversationId = (JSON.parse(conversation.payload) as { id: string })
+      .id;
+
+    const image = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('novis-e2e-homework'),
+    ]);
+    const boundary = `----novis-e2e-${randomUUID()}`;
+    const body = Buffer.concat([
+      Buffer.from(
+        `--${boundary}\r\nContent-Disposition: form-data; name="file"; filename="homework.png"\r\nContent-Type: image/png\r\n\r\n`,
+      ),
+      image,
+      Buffer.from(`\r\n--${boundary}--\r\n`),
+    ]);
+
+    const uploaded = await app.inject({
+      method: 'POST',
+      url: `${API}/conversations/${conversationId}/attachments`,
+      headers: {
+        authorization: `Bearer ${accessToken}`,
+        'content-type': `multipart/form-data; boundary=${boundary}`,
+      },
+      payload: body,
+    });
+    expect(uploaded.statusCode).toBe(201);
+    const attachment = JSON.parse(uploaded.payload) as {
+      id: string;
+      mime: string;
+      sizeBytes: number;
+      signedUrl: string;
+    };
+    expect(attachment.mime).toBe('image/png');
+    expect(attachment.sizeBytes).toBe(image.length);
+    expect(attachment.signedUrl).toContain('homework/');
+    expect(attachment.signedUrl).toContain(conversationId);
   }, 60_000);
 });
 
