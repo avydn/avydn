@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, Download, Pencil, Search, Trash2 } from "lucide-react";
@@ -13,6 +13,15 @@ import {
   updateConversation,
 } from "@/lib/api/chat";
 import { ChatError, type ConversationSummary } from "@/lib/chat/types";
+import {
+  CHAT_HISTORY_PAGE_SIZE,
+  hasMoreHistory,
+  resolveHistoryItems,
+} from "@/lib/chat/history-paging";
+import {
+  createDebouncedSearch,
+  type DebouncedSearch,
+} from "@/lib/chat/search-debounce";
 import {
   DashboardPage,
   DashboardPanel,
@@ -28,12 +37,16 @@ function messageOf(error: unknown, fallback: string): string {
 export function ChatHistoryWorkspace() {
   const router = useRouter();
   const [items, setItems] = useState<ConversationSummary[]>([]);
+  const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
   const [subject, setSubject] = useState("");
   const [from, setFrom] = useState("");
   const [archived, setArchived] = useState(false);
   const [total, setTotal] = useState(0);
+  const [page, setPage] = useState(1);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [renaming, setRenaming] = useState<string | null>(null);
   const [draftTitle, setDraftTitle] = useState("");
@@ -41,51 +54,124 @@ export function ChatHistoryWorkspace() {
     useState<ConversationSummary | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  const load = useCallback(async () => {
+  // #135: the input updates immediately, but only the debounced value triggers
+  // a request. Reuses the sidebar helper (#112) so the timer survives renders.
+  const searchDebounceRef = useRef<DebouncedSearch | null>(null);
+  useEffect(() => {
+    searchDebounceRef.current ??= createDebouncedSearch((next: string) =>
+      setQuery(next),
+    );
+    const searchDebounce = searchDebounceRef.current;
+    searchDebounce.schedule(search.trim());
+    return () => searchDebounce.cancel();
+  }, [search]);
+
+  // Latest request wins: a response from a superseded query/filter/page is
+  // dropped instead of overwriting the newer list.
+  const requestSeqRef = useRef(0);
+
+  const loadFirstPage = useCallback(async () => {
+    const seq = ++requestSeqRef.current;
     const result = await listConversationsPage({
       q: query,
       page: 1,
-      pageSize: 50,
+      pageSize: CHAT_HISTORY_PAGE_SIZE,
       archived,
     });
+    if (seq !== requestSeqRef.current) return;
     setItems(result.items);
     setTotal(result.total);
+    setPage(result.page);
+    setHasMore(hasMoreHistory(result));
   }, [query, archived]);
 
   useEffect(() => {
-    let cancelled = false;
-    void Promise.resolve()
-      .then(() => load())
-      .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید."));
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    let active = true;
+    void (async () => {
+      setLoading(true);
+      setLoadingMore(false);
+      setError(null);
+      try {
+        await loadFirstPage();
+      } catch (err: unknown) {
+        if (active) {
+          setError(
+            messageOf(err, "بارگذاری تاریخچه ناموفق بود. دوباره تلاش کنید."),
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    })();
     return () => {
-      cancelled = true;
+      active = false;
+      // Drop an in-flight response on unmount/filter change as well.
+      requestSeqRef.current += 1;
     };
-  }, [load]);
+  }, [loadFirstPage]);
+
+  async function loadMore() {
+    if (loading || loadingMore || !hasMore) return;
+    const seq = ++requestSeqRef.current;
+    setLoadingMore(true);
+    setError(null);
+    try {
+      const result = await listConversationsPage({
+        q: query,
+        page: page + 1,
+        pageSize: CHAT_HISTORY_PAGE_SIZE,
+        archived,
+      });
+      if (seq !== requestSeqRef.current) return;
+      setItems((current) =>
+        resolveHistoryItems(current, result.items, "append"),
+      );
+      setTotal(result.total);
+      setPage(result.page);
+      setHasMore(hasMoreHistory(result));
+    } catch (err) {
+      if (seq === requestSeqRef.current) {
+        setError(messageOf(err, "بارگذاری بیشتر ناموفق بود. دوباره تلاش کنید."));
+      }
+    } finally {
+      if (seq === requestSeqRef.current) setLoadingMore(false);
+    }
+  }
+
+  async function refresh() {
+    setLoadingMore(false);
+    setError(null);
+    await loadFirstPage();
+  }
 
   function retryLoad() {
     setError(null);
     setLoading(true);
-    void load()
-      .catch((err: unknown) => setError(messageOf(err, "بارگذاری تاریخچه ناموفق بود.")))
+    setLoadingMore(false);
+    void loadFirstPage()
+      .catch((err: unknown) =>
+        setError(messageOf(err, "بارگذاری تاریخچه ناموفق بود.")),
+      )
       .finally(() => setLoading(false));
   }
 
+  const hasClientFilters = subject !== "" || from !== "";
   const visible = items.filter((item) => {
     if (subject && item.subject !== subject) return false;
     if (from && item.updatedAt.slice(0, 10) < from) return false;
     return true;
   });
+  const counter = hasClientFilters
+    ? `${toFaDigits(visible.length)} از ${toFaDigits(items.length)} گفتگوی بارگذاری‌شده`
+    : hasMore
+      ? `${toFaDigits(items.length)} از ${toFaDigits(total)} گفتگو`
+      : `${toFaDigits(total)} گفتگو یافت شد`;
 
   async function rename(item: ConversationSummary) {
     try {
       await updateConversation(item.id, { title: draftTitle });
       setRenaming(null);
-      await load();
+      await refresh();
     } catch (err) {
       setError(messageOf(err, "تغییر نام ناموفق بود. دوباره تلاش کنید."));
     }
@@ -94,7 +180,7 @@ export function ChatHistoryWorkspace() {
   async function archive(item: ConversationSummary) {
     try {
       await updateConversation(item.id, { archived: !archived });
-      await load();
+      await refresh();
     } catch (err) {
       setError(messageOf(err, "بایگانی ناموفق بود. دوباره تلاش کنید."));
     }
@@ -111,7 +197,7 @@ export function ChatHistoryWorkspace() {
     try {
       await deleteConversation(item.id);
       setPendingDelete(null);
-      await load();
+      await refresh();
     } catch (err) {
       setError(messageOf(err, "حذف گفتگو ناموفق بود. دوباره تلاش کنید."));
       setPendingDelete(null);
@@ -144,8 +230,8 @@ export function ChatHistoryWorkspace() {
             <span className="mt-1 flex items-center gap-2 rounded-xl border border-border px-3">
               <Search className="h-4 w-4 text-muted-fg" aria-hidden />
               <input
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
                 maxLength={100}
                 placeholder="عنوان یا متن گفتگو"
                 className="min-h-10 w-full bg-transparent text-sm font-normal outline-none"
@@ -186,7 +272,12 @@ export function ChatHistoryWorkspace() {
           </label>
         </div>
 
-        <p className="mt-3 text-xs text-muted-fg">{toFaDigits(total)} گفتگو یافت شد</p>
+        <p className="mt-3 text-xs text-muted-fg">{counter}</p>
+        {hasClientFilters && hasMore ? (
+          <p className="mt-1 text-[11px] text-muted-fg">
+            فیلتر درس و تاریخ فقط روی گفتگوهای بارگذاری‌شده اعمال می‌شود.
+          </p>
+        ) : null}
 
         {loading ? (
           <div className="mt-3 space-y-2" role="status">
@@ -195,7 +286,11 @@ export function ChatHistoryWorkspace() {
             ))}
           </div>
         ) : visible.length === 0 ? (
-          <p className="mt-3 text-sm text-muted-fg">گفتگویی مطابق فیلتر‌ها پیدا نشد.</p>
+          <p className="mt-3 text-sm text-muted-fg">
+            {items.length === 0
+              ? "گفتگویی مطابق فیلتر‌ها پیدا نشد."
+              : "در گفتگوهای بارگذاری‌شده موردی مطابق فیلتر‌ها پیدا نشد."}
+          </p>
         ) : (
           <ul className="mt-3 divide-y divide-border/60">
             {visible.map((item) => (
@@ -271,6 +366,17 @@ export function ChatHistoryWorkspace() {
             ))}
           </ul>
         )}
+
+        {hasMore && !loading ? (
+          <button
+            type="button"
+            onClick={() => void loadMore()}
+            disabled={loadingMore}
+            className="btn-secondary btn-compact mt-3 w-full disabled:opacity-60"
+          >
+            {loadingMore ? "در حال بارگذاری…" : "بیشتر"}
+          </button>
+        ) : null}
       </DashboardPanel>
 
       <ConfirmDialog
