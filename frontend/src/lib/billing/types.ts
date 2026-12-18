@@ -31,13 +31,17 @@ export type CheckoutResult = {
   provider: string;
 };
 
+// Concrete outcomes come from the backend result redirect. "unknown" is a
+// client-side fallback for a missing/unrecognized result parameter; the API
+// never emits it.
 export type PaymentOutcome =
   | "paid"
   | "already_processed"
   | "cancelled"
   | "gateway_failed"
   | "missing_authority"
-  | "not_found";
+  | "not_found"
+  | "unknown";
 
 export type PaymentReceipt = {
   paymentId: string;
@@ -54,7 +58,8 @@ export type PaymentComplete = {
   ok: boolean;
   alreadyProcessed: boolean;
   status: "paid" | "failed";
-  outcome?: PaymentOutcome;
+  // The API only sends concrete outcomes; "unknown" is resolved on the client.
+  outcome?: Exclude<PaymentOutcome, "unknown">;
   paymentId: string;
   planCode: string;
   subscription: BillingSubscription | null;
