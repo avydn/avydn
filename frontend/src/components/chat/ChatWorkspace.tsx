@@ -22,9 +22,9 @@ import { ocrStatusLabel, pollOcrStatus } from "@/lib/chat/ocr-status";
 import {
   CHAT_INCOMPLETE_RESPONSE_MESSAGE,
   createStallAbortController,
-  isAbortError,
   type StallAbortController,
 } from "@/lib/chat/stream-stall";
+import { resolveTurnOutcome, runMetaRefresh } from "@/lib/chat/turn-outcome";
 import {
   ChatError,
   type ChatErrorCode,
@@ -292,7 +292,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           firstMessage: payload.content,
         });
         if (turn.signal.aborted || !isCurrentStreamTurn(turn)) return;
-        await refreshMeta();
+        void runMetaRefresh(refreshMeta);
         setConversation(created);
         setSidebarOpen(false);
         router.push(`/chat/${created.id}`);
@@ -308,26 +308,32 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         turn,
       );
       if (turn.signal.aborted || !isCurrentStreamTurn(turn)) return;
-      await refreshMeta();
+      void runMetaRefresh(refreshMeta);
       setConversation(updated);
       setSidebarOpen(false);
       router.push(`/chat/${created.id}`);
     } catch (err) {
+      const outcome = resolveTurnOutcome({
+        error: err,
+        aborted: turn.signal.aborted,
+        current: isCurrentStreamTurn(turn),
+        stalled: turn.hasStalled(),
+      });
       // Aborted/superseded turns stay silent (#38): the visible thread no
       // longer belongs to this turn.
-      if (turn.hasStalled()) {
-        if (!isCurrentStreamTurn(turn)) return;
+      if (outcome.kind === "silent") return;
+      if (outcome.kind === "stall") {
         setError(CHAT_INCOMPLETE_RESPONSE_MESSAGE);
         setErrorCode("LLM_UNAVAILABLE");
         return;
       }
-      if (isAbortError(err) || turn.signal.aborted || !isCurrentStreamTurn(turn)) {
-        return;
-      }
-      if (err instanceof ChatError) {
-        setError(err.message);
-        setErrorCode(err.code);
-        if (err.code === "DAILY_LIMIT") await refreshMeta();
+      if (outcome.kind !== "failure") return;
+      if (outcome.chatError) {
+        setError(outcome.chatError.message);
+        setErrorCode(outcome.chatError.code);
+        if (outcome.chatError.code === "DAILY_LIMIT") {
+          void runMetaRefresh(refreshMeta);
+        }
       } else {
         setError("شروع گفتگو ناموفق بود. دوباره تلاش کنید.");
       }
@@ -398,28 +404,39 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       // longer this turn's — never write its result over the new one.
       if (turn.signal.aborted || !isCurrentStreamTurn(turn)) return;
       setConversation(updated);
-      await refreshMeta();
+      // History/quota refresh is a side effect: its failure must not roll
+      // back the tutor reply that already succeeded (#132).
+      void runMetaRefresh(refreshMeta);
     } catch (err) {
-      if (turn.hasStalled()) {
-        if (!isCurrentStreamTurn(turn)) return;
+      const outcome = resolveTurnOutcome({
+        error: err,
+        aborted: turn.signal.aborted,
+        current: isCurrentStreamTurn(turn),
+        stalled: turn.hasStalled(),
+      });
+      if (outcome.kind === "stall") {
         setConversation(baseConversation);
         setError(CHAT_INCOMPLETE_RESPONSE_MESSAGE);
         setErrorCode("LLM_UNAVAILABLE");
         setFailedTurn(failedPayload);
         return;
       }
-      if (isAbortError(err) || turn.signal.aborted) {
-        // Silent cancel (thread switch / unmount / superseded): no
-        // restore, no error banner — state belongs to the new turn/thread.
-        return;
-      }
-      if (!isCurrentStreamTurn(turn)) return;
+      // Silent cancel (thread switch / unmount / superseded): no restore,
+      // no error banner — state belongs to the new turn/thread.
+      if (outcome.kind === "silent") return;
+      // A resolved send cannot reach the catch, but the union is not
+      // narrowed by control flow alone.
+      if (outcome.kind !== "failure") return;
       setConversation(baseConversation);
-      if (err instanceof ChatError) {
-        setError(err.message);
-        setErrorCode(err.code);
-        if (err.code === "LLM_UNAVAILABLE") setFailedTurn(failedPayload);
-        if (err.code === "DAILY_LIMIT") await refreshMeta();
+      if (outcome.chatError) {
+        setError(outcome.chatError.message);
+        setErrorCode(outcome.chatError.code);
+        if (outcome.chatError.code === "LLM_UNAVAILABLE") {
+          setFailedTurn(failedPayload);
+        }
+        if (outcome.chatError.code === "DAILY_LIMIT") {
+          void runMetaRefresh(refreshMeta);
+        }
       } else {
         // Non-ChatError here is a transport failure mid-stream (e.g.
         // network dropped): retryable with the same payload.
