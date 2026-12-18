@@ -38,6 +38,8 @@ export class ConsumeExamQuotaUseCase {
     };
   }
 
+  // Atomic claim (#133): the repository decides under a row lock, so there is
+  // no post-increment check that could leave a consumed unit behind.
   async consume(authUser: AuthUser, now = new Date()): Promise<ExamQuotaView> {
     const month = tehranMonthKey(now);
     if (roleHasUnlimitedExamQuota(authUser.role)) {
@@ -46,21 +48,8 @@ export class ConsumeExamQuotaUseCase {
 
     const entitlement = await this.billing.getEntitlement(authUser.id);
     const limit = monthlyExamLimitForPlan(entitlement.planCode);
-    const current = await this.quotas.get(authUser.id, month);
-    const used = current?.examsCreated ?? 0;
-    if (used >= limit) {
-      throw new ExamDomainError(
-        'EXAM_QUOTA',
-        `سقف ساخت آزمون این ماه (${limit} آزمون) تمام شده است.`,
-      );
-    }
-
-    const next = await this.quotas.upsertAndIncrement(
-      authUser.id,
-      month,
-      limit,
-    );
-    if (next.examsCreated > limit) {
+    const claimed = await this.quotas.tryConsume(authUser.id, month, limit);
+    if (!claimed) {
       throw new ExamDomainError(
         'EXAM_QUOTA',
         `سقف ساخت آزمون این ماه (${limit} آزمون) تمام شده است.`,
@@ -69,9 +58,37 @@ export class ConsumeExamQuotaUseCase {
 
     return {
       month,
-      used: next.examsCreated,
+      used: claimed.examsCreated,
       limit,
       unlimited: false,
     };
+  }
+
+  async release(authUser: AuthUser, now = new Date()): Promise<void> {
+    if (roleHasUnlimitedExamQuota(authUser.role)) return;
+    await this.quotas.release(authUser.id, tehranMonthKey(now));
+  }
+
+  /**
+   * Claims one unit, runs `work`, and refunds the claim when `work` fails so
+   * the invariant "exam created ⇔ quota consumed" holds (#133).
+   */
+  async runWithQuota<T>(
+    authUser: AuthUser,
+    work: () => Promise<T>,
+    now = new Date(),
+  ): Promise<T> {
+    await this.consume(authUser, now);
+    try {
+      return await work();
+    } catch (error) {
+      try {
+        await this.release(authUser, now);
+      } catch {
+        // Keep the original failure; at worst one unit stays consumed and
+        // the cap still bounds usage.
+      }
+      throw error;
+    }
   }
 }

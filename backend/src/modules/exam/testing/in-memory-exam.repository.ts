@@ -265,11 +265,12 @@ export class InMemoryExamQuotaRepository implements ExamQuotaRepository {
     return row ? structuredClone(row) : null;
   }
 
-  async upsertAndIncrement(
+  async tryConsume(
     userId: string,
     month: string,
     limit: number,
-  ): Promise<ExamQuotaRecord> {
+  ): Promise<ExamQuotaRecord | null> {
+    if (limit < 1) return null;
     const key = this.key(userId, month);
     const existing = this.rows.get(key);
     if (!existing) {
@@ -277,12 +278,17 @@ export class InMemoryExamQuotaRepository implements ExamQuotaRepository {
       this.rows.set(key, created);
       return structuredClone(created);
     }
-    if (existing.examsCreated >= existing.examsLimit) {
-      return structuredClone(existing);
-    }
+    // Same semantics as the SQL guard: compare against the incoming limit
+    // and leave the row untouched when the cap is reached.
+    if (existing.examsCreated >= limit) return null;
     existing.examsCreated += 1;
     existing.examsLimit = limit;
     return structuredClone(existing);
+  }
+
+  async release(userId: string, month: string): Promise<void> {
+    const row = this.rows.get(this.key(userId, month));
+    if (row && row.examsCreated > 0) row.examsCreated -= 1;
   }
 }
 

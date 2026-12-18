@@ -239,48 +239,60 @@ export class PrismaExamQuotaRepository implements ExamQuotaRepository {
       : null;
   }
 
-  async upsertAndIncrement(
+  // Atomic claim (#133): one statement check-and-increments under the row
+  // lock, so parallel requests can never pass the cap and the first request
+  // on a new month cannot hit P2002 (ON CONFLICT handles the insert). An
+  // empty RETURNING means the cap was already reached and nothing was
+  // written. The guard compares against EXCLUDED so a plan upgrade takes
+  // effect even when the stored limit is the old, lower one.
+  async tryConsume(
     userId: string,
     month: string,
     limit: number,
-  ): Promise<ExamQuotaRecord> {
-    const existing = await this.get(userId, month);
-    if (!existing) {
-      const created = await this.prisma.examCreationQuota.create({
-        data: {
-          userId,
-          month,
-          examsCreated: 1,
-          examsLimit: limit,
-        },
-      });
-      return {
-        userId: created.userId,
-        month: created.month,
-        examsCreated: created.examsCreated,
-        examsLimit: created.examsLimit,
-      };
-    }
-
-    if (existing.examsCreated >= existing.examsLimit) {
-      return existing;
-    }
-
-    const updated = await this.prisma.examCreationQuota.update({
-      where: { userId_month: { userId, month } },
-      data: {
-        examsCreated: { increment: 1 },
-        examsLimit: limit,
-      },
-    });
+  ): Promise<ExamQuotaRecord | null> {
+    if (limit < 1) return null;
+    const rows = await this.prisma.$queryRaw<ExamQuotaRow[]>`
+      INSERT INTO "exam_creation_quotas"
+        ("user_id", "month", "exams_created", "exams_limit", "updated_at")
+      VALUES
+        (CAST(${userId} AS UUID), ${month}, 1, ${limit}, now())
+      ON CONFLICT ("user_id", "month") DO UPDATE
+        SET "exams_created" = "exam_creation_quotas"."exams_created" + 1,
+            "exams_limit" = EXCLUDED."exams_limit",
+            "updated_at" = now()
+      WHERE "exam_creation_quotas"."exams_created" < EXCLUDED."exams_limit"
+      RETURNING "user_id", "month", "exams_created", "exams_limit"
+    `;
+    const row = rows[0];
+    if (!row) return null;
     return {
-      userId: updated.userId,
-      month: updated.month,
-      examsCreated: updated.examsCreated,
-      examsLimit: updated.examsLimit,
+      userId: row.user_id,
+      month: row.month,
+      examsCreated: row.exams_created,
+      examsLimit: row.exams_limit,
     };
   }
+
+  // Compensating release for a claim whose exam was not created (#133).
+  // Guarded at zero so a double release can never go negative.
+  async release(userId: string, month: string): Promise<void> {
+    await this.prisma.$executeRaw`
+      UPDATE "exam_creation_quotas"
+      SET "exams_created" = "exams_created" - 1,
+          "updated_at" = now()
+      WHERE "user_id" = CAST(${userId} AS UUID)
+        AND "month" = ${month}
+        AND "exams_created" > 0
+    `;
+  }
 }
+
+type ExamQuotaRow = {
+  user_id: string;
+  month: string;
+  exams_created: number;
+  exams_limit: number;
+};
 
 function mapQuestion(row: QuestionRow): QuestionBankRecord {
   return {
