@@ -53,13 +53,18 @@ describe("study timer stop / clear / discard", () => {
     useStudyTimerStore.getState().start("math");
     vi.advanceTimersByTime(5 * 60_000);
     const first = useStudyTimerStore.getState().stop();
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(30 * 60_000);
 
     const reopened = useStudyTimerStore.getState().stop();
 
     expect(first?.durationMinutes).toBe(5);
     expect(reopened?.durationMinutes).toBe(5);
     expect(reopened?.startedAt).toBe(first?.startedAt);
+    // Frozen once: idle time between stop and reopen is not study time.
+    expect(reopened?.endedAt).toBe(first?.endedAt);
+    expect(reopened?.endedAt).toBe(
+      new Date(T0.getTime() + 5 * 60_000).toISOString(),
+    );
   });
 
   it("clears the timer after a successful save", () => {
@@ -97,6 +102,7 @@ describe("study timer stop / clear / discard", () => {
     const state = useStudyTimerStore.getState();
     expect(state.running).toBe(true);
     expect(state.firstStartedAt).toBe(T0.toISOString());
+    expect(state.endedAt).toBeNull();
     expect(timerElapsedMs(state, Date.now())).toBe(45_000);
   });
 
@@ -106,11 +112,13 @@ describe("study timer stop / clear / discard", () => {
     useStudyTimerStore.getState().stop();
     vi.advanceTimersByTime(60_000);
 
+    const frozen = useStudyTimerStore.getState().endedAt;
     useStudyTimerStore.getState().resume();
     vi.advanceTimersByTime(3 * 60_000);
     const result = useStudyTimerStore.getState().stop();
 
     expect(result?.durationMinutes).toBe(5);
+    expect(result?.endedAt).not.toBe(frozen);
   });
 });
 
@@ -122,6 +130,7 @@ describe("decideStop", () => {
           firstStartedAt: null,
           startedAt: null,
           accumulatedMs: 0,
+          endedAt: null,
           running: false,
           subject: "",
         },
@@ -136,6 +145,7 @@ describe("decideStop", () => {
         firstStartedAt: T0.toISOString(),
         startedAt: T0.toISOString(),
         accumulatedMs: 0,
+        endedAt: null,
         running: true,
         subject: "math",
       },

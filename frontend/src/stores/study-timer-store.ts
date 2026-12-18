@@ -15,6 +15,8 @@ export type TimerSnapshot = {
   firstStartedAt: string | null;
   startedAt: string | null;
   accumulatedMs: number;
+  /** Frozen end timestamp: set once by the first stop, dropped on resume. */
+  endedAt: string | null;
   running: boolean;
   subject: string;
 };
@@ -35,6 +37,7 @@ const empty: TimerSnapshot = {
   firstStartedAt: null,
   startedAt: null,
   accumulatedMs: 0,
+  endedAt: null,
   running: false,
   subject: "",
 };
@@ -54,6 +57,10 @@ export type StopOutcome =
  * session prefill, or reports why there is nothing to register. The measured
  * time stays in state so a cancelled form can reopen with the same duration;
  * only `clear` (after a successful save) or `discard` (explicit) reset it.
+ *
+ * `endedAt` is frozen by the first stop and reused afterwards: the form
+ * defaults to end-time mode from it, so regenerating it on every reopen would
+ * silently count the idle time between stop and save as study time.
  */
 export function decideStop(snapshot: TimerSnapshot, now: Date): StopOutcome {
   if (!snapshot.firstStartedAt) return { kind: "idle" };
@@ -62,9 +69,10 @@ export function decideStop(snapshot: TimerSnapshot, now: Date): StopOutcome {
       ? Math.max(0, now.getTime() - Date.parse(snapshot.startedAt))
       : 0;
   const elapsedMs = snapshot.accumulatedMs + liveMs;
-  // Under a full minute nothing is registrable yet; keep the timer as-is so
-  // the user can keep studying instead of losing the measured time.
+  // Under a full minute nothing is registrable yet; deliberately keep the
+  // timer as-is (running or paused) so the measured time is not lost.
   if (elapsedMs < 60_000) return { kind: "too-short", elapsedMs };
+  const endedAt = snapshot.endedAt ?? now.toISOString();
   return {
     kind: "measured",
     elapsedMs,
@@ -73,11 +81,12 @@ export function decideStop(snapshot: TimerSnapshot, now: Date): StopOutcome {
       accumulatedMs: elapsedMs,
       startedAt: null,
       running: false,
+      endedAt,
     },
     result: {
       subject: snapshot.subject,
       startedAt: snapshot.firstStartedAt,
-      endedAt: now.toISOString(),
+      endedAt,
       durationMinutes: Math.floor(elapsedMs / 60_000),
     },
   };
@@ -112,7 +121,8 @@ export const useStudyTimerStore = create<TimerState>()(
       resume: () => {
         const state = get();
         if (state.running || !state.firstStartedAt) return;
-        set({ startedAt: new Date().toISOString(), running: true });
+        // A resumed session is no longer frozen: a later stop ends it anew.
+        set({ startedAt: new Date().toISOString(), running: true, endedAt: null });
       },
       clear: () => set({ ...empty }),
       discard: () => get().clear(),
