@@ -145,7 +145,7 @@ export function QuestionBankWorkspace() {
               }}
               className={`min-h-10 rounded-xl border px-3 text-sm font-bold ${
                 scope === item.id
-                  ? "border-primary bg-soft text-primary-deep"
+                  ? "border-primary bg-soft text-primary-strong"
                   : "border-border text-muted-fg"
               }`}
             >
@@ -263,7 +263,7 @@ export function QuestionBankWorkspace() {
         ) : items.length === 0 ? (
           <DashboardPanel>
             <div className="flex items-start gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-deep">
+              <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-soft text-primary-strong">
                 <Library className="h-4 w-4" aria-hidden />
               </span>
               <div>
@@ -345,7 +345,7 @@ function Badge({
 }) {
   const cls =
     tone === "ok"
-      ? "border-primary/30 bg-soft text-primary-deep"
+      ? "border-primary/30 bg-soft text-primary-strong"
       : tone === "warn"
         ? "border-warning/40 bg-warning-soft text-warning-deep"
         : "border-border bg-soft/50 text-muted-fg";

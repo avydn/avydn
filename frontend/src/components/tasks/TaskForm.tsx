@@ -206,7 +206,7 @@ export function TaskForm({
                   onClick={() => setPriority(item)}
                   className={`min-h-11 cursor-pointer rounded-xl border text-sm font-bold transition ${
                     priority === item
-                      ? "border-primary bg-soft text-primary-deep"
+                      ? "border-primary bg-soft text-primary-strong"
                       : "border-border bg-surface text-muted-fg hover:border-primary/40"
                   }`}
                 >
@@ -227,7 +227,7 @@ export function TaskForm({
                   onClick={() => setKind(item)}
                   className={`min-h-11 cursor-pointer rounded-xl border text-sm font-bold transition ${
                     kind === item
-                      ? "border-primary bg-soft text-primary-deep"
+                      ? "border-primary bg-soft text-primary-strong"
                       : "border-border bg-surface text-muted-fg hover:border-primary/40"
                   }`}
                 >

@@ -407,7 +407,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
                     onClick={() => setActive(index)}
                     className={`flex h-10 items-center justify-center rounded-lg border text-xs font-bold ${
                       active === index
-                        ? "border-primary-deep bg-primary-deep text-on-primary"
+                        ? "border-primary-strong bg-primary-strong text-on-primary"
                         : answered
                           ? "border-success text-success"
                           : "border-border text-muted-fg"

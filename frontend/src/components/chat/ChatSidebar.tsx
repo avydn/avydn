@@ -299,7 +299,7 @@ export function ChatSidebar({
                       {(onRename || onArchive) && renamingId === item.id ? (
                         <button
                           type="button"
-                          className="me-1 my-1 rounded-xl bg-primary px-2 text-xs font-bold text-on-primary"
+                          className="me-1 my-1 rounded-xl bg-primary-strong px-2 text-xs font-bold text-on-primary"
                           onClick={() => {
                             onRename?.(item.id, draftTitle);
                             setRenamingId(null);

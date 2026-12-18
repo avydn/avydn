@@ -261,7 +261,7 @@ export function StudyWorkspace() {
                 <button
                   key={item}
                   type="button"
-                  className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${range === item ? "bg-soft text-primary-deep" : "text-muted-fg"}`}
+                  className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${range === item ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
                   onClick={() => {
                     setPage(1);
                     setRange(item);

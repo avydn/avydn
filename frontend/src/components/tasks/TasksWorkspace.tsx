@@ -59,8 +59,8 @@ type ViewMode = "list" | "calendar";
 const WEEKDAYS = ["ش", "ی", "د", "س", "چ", "پ", "ج"];
 
 function priorityClass(priority: TaskPriority): string {
-  if (priority === "urgent") return "border-accent/40 bg-accent/10 text-accent";
-  if (priority === "important") return "border-primary/35 bg-soft text-primary-deep";
+  if (priority === "urgent") return "border-accent/40 bg-accent/10 text-accent-ink";
+  if (priority === "important") return "border-primary/35 bg-soft text-primary-strong";
   return "border-border bg-soft/40 text-muted-fg";
 }
 
@@ -454,7 +454,7 @@ function SummaryCard({
       <p className="text-[11px] font-semibold text-muted-fg">{label}</p>
       <p
         className={`mt-0.5 text-2xl font-extrabold leading-none ${
-          tone === "accent" && value > 0 ? "text-accent" : "text-primary-deep"
+          tone === "accent" && value > 0 ? "text-accent-ink" : "text-primary-deep"
         }`}
       >
         {toFaDigits(value)}
@@ -479,7 +479,7 @@ function ViewButton({
       type="button"
       onClick={onClick}
       className={`inline-flex min-h-10 cursor-pointer items-center gap-1.5 rounded-xl px-3 text-sm font-bold ${
-        active ? "bg-soft text-primary-deep" : "text-muted-fg hover:text-foreground"
+        active ? "bg-soft text-primary-strong" : "text-muted-fg hover:text-foreground"
       }`}
     >
       <Icon className="h-4 w-4" aria-hidden />
@@ -523,7 +523,7 @@ function TaskListView({
               onClick={() => onToggle(task)}
               className={`mt-0.5 inline-flex min-h-11 min-w-11 shrink-0 cursor-pointer items-center justify-center rounded-xl border ${
                 task.status === "done"
-                  ? "border-primary bg-primary text-on-primary"
+                  ? "border-primary-strong bg-primary-strong text-on-primary"
                   : "border-border bg-surface text-transparent"
               }`}
               aria-label={task.status === "done" ? "بازگرداندن به انجام‌نشده" : "علامت انجام شد"}
@@ -558,7 +558,7 @@ function TaskListView({
               <button
                 type="button"
                 onClick={() => onDelete(task)}
-                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg hover:bg-soft hover:text-accent"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg hover:bg-soft hover:text-accent-ink"
                 aria-label="حذف تسک"
               >
                 <Trash2 className="h-4 w-4" />

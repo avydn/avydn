@@ -211,14 +211,14 @@ export function SessionForm({
               <button
                 type="button"
                 onClick={() => setMode("duration")}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "duration" ? "bg-soft text-primary-deep" : "text-muted-fg"}`}
+                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "duration" ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
               >
                 به دقیقه
               </button>
               <button
                 type="button"
                 onClick={() => setMode("end")}
-                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "end" ? "bg-soft text-primary-deep" : "text-muted-fg"}`}
+                className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${mode === "end" ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
               >
                 زمان پایان
               </button>

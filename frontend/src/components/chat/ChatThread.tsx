@@ -76,7 +76,7 @@ export function ChatThread({
                 <div
                   className={`max-w-[min(100%,36rem)] rounded-2xl px-4 py-3 text-sm leading-7 sm:text-[0.95rem] ${
                     isUser
-                      ? "rounded-ee-md bg-primary text-on-primary shadow-[0_10px_28px_rgba(13,148,136,0.28)]"
+                      ? "rounded-ee-md bg-primary-strong text-on-primary shadow-[0_10px_28px_rgba(13,148,136,0.28)]"
                       : "rounded-es-md border border-border/80 bg-surface text-foreground shadow-[0_8px_24px_rgba(5,47,46,0.06)]"
                   }`}
                 >

@@ -109,7 +109,7 @@ export function TodayTasksCard({
         action={
           <Link
             href="/tasks"
-            className="text-xs font-bold text-primary-deep hover:text-primary"
+            className="text-xs font-bold text-primary-deep hover:text-primary-strong"
           >
             میز کار
           </Link>
@@ -142,7 +142,7 @@ export function TodayTasksCard({
                   onClick={() => void toggle(task)}
                   className={`mt-0.5 inline-flex h-6 w-6 shrink-0 cursor-pointer items-center justify-center rounded-md border ${
                     task.status === "done"
-                      ? "border-primary bg-primary text-on-primary"
+                      ? "border-primary-strong bg-primary-strong text-on-primary"
                       : "border-border"
                   }`}
                   aria-label="تغییر وضعیت"

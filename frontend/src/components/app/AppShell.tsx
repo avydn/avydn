@@ -442,7 +442,7 @@ export function AppShell({
             }`}
           >
             <span
-              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary to-primary-deep text-xs font-extrabold text-on-primary"
+              className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary-deep to-primary-strong text-xs font-extrabold text-on-primary"
               aria-hidden
             >
               {initials(user?.profile.fullName ?? "Novis")}
@@ -542,7 +542,7 @@ export function AppShell({
                       >
                         <span
                           className={`flex h-8 w-8 items-center justify-center rounded-xl ${
-                            active ? "bg-soft text-primary-deep" : ""
+                            active ? "bg-soft text-primary-strong" : ""
                           }`}
                         >
                           <Icon className="h-4 w-4" aria-hidden />
@@ -565,7 +565,7 @@ export function AppShell({
                     >
                       <span
                         className={`relative flex h-8 w-8 items-center justify-center rounded-xl ${
-                          moreOpen ? "bg-soft text-primary-deep" : ""
+                          moreOpen ? "bg-soft text-primary-strong" : ""
                         }`}
                       >
                         <MoreHorizontal className="h-4 w-4" aria-hidden />
@@ -639,7 +639,7 @@ export function AppShell({
                                   {item.label}
                                 </span>
                                 {(item.badge ?? 0) > 0 ? (
-                                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[10px] font-extrabold text-on-primary">
+                                  <span className="rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-extrabold text-night">
                                     {item.badge}
                                   </span>
                                 ) : null}

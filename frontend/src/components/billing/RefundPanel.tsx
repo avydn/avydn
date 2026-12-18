@@ -83,7 +83,7 @@ export function RefundPanel({ receipt }: { receipt: PaymentReceipt | null }) {
             پرداخت‌کننده برمی‌گردد و اشتراک لغو می‌شود.
           </p>
         </div>
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-deep">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-soft text-primary-strong">
           <RotateCcw className="h-4 w-4" aria-hidden />
         </span>
       </div>
@@ -160,7 +160,7 @@ export function RefundPanel({ receipt }: { receipt: PaymentReceipt | null }) {
                   <span className="font-semibold text-foreground">
                     {formatToman(refund.amountToman)}
                   </span>
-                  <span className="rounded-full border border-primary/30 bg-soft px-2.5 py-0.5 text-xs font-semibold text-primary-deep">
+                  <span className="rounded-full border border-primary/30 bg-soft px-2.5 py-0.5 text-xs font-semibold text-primary-strong">
                     {REFUND_STATUS_LABELS[refund.status]}
                   </span>
                 </div>

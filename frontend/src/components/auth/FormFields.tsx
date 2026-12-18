@@ -169,7 +169,7 @@ export function RoleToggle({ value, onChange }: RoleToggleProps) {
               onClick={() => onChange(role.id)}
               className={`min-h-12 cursor-pointer rounded-xl border px-3 text-sm font-bold transition ${
                 selected
-                  ? "border-primary bg-soft text-primary-deep shadow-sm"
+                  ? "border-primary bg-soft text-primary-strong shadow-sm"
                   : "border-border bg-surface text-muted-fg hover:border-primary/40 hover:text-foreground"
               }`}
             >
