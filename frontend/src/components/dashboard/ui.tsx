@@ -127,17 +127,15 @@ export function PanelHeader({
 /**
  * Numeric display for scores, counters and timers. Owns the numeric font
  * choice (Vazirmatn + tabular figures) so callers only add size/weight.
- * Persian digits by default; pass `latin` for Latin-digit output.
+ * Persian digits only; Latin-digit output has no caller.
  */
 export function AnimatedNumber({
   value,
   duration = 900,
-  latin = false,
   className = "",
 }: {
   value: number;
   duration?: number;
-  latin?: boolean;
   className?: string;
 }) {
   const reduce = useReducedMotion();
@@ -160,7 +158,7 @@ export function AnimatedNumber({
   const shown = reduce ? value : display;
   return (
     <span className={`font-sans tabular-nums ${className}`}>
-      {latin ? String(shown) : toFaDigits(shown)}
+      {toFaDigits(shown)}
     </span>
   );
 }

@@ -55,10 +55,13 @@ describe(".font-display font stack", () => {
     }
   });
 
-  it("never leaves a Persian-digit element with a Syne-only font family", () => {
-    for (const digit of PERSIAN_DIGITS) {
-      expect(firstFontRendering(stack, digit)).not.toBe("var(--font-syne)");
-    }
+  it("resolves to the full safe stack, Syne first", () => {
+    expect(stack).toEqual([
+      "var(--font-syne)",
+      "var(--font-vazirmatn)",
+      "system-ui",
+      "sans-serif",
+    ]);
   });
 });
 
@@ -79,6 +82,8 @@ describe("Syne font-family declarations", () => {
 describe("font-display usage", () => {
   // Brand/heading surfaces only. Numeric or Persian copy uses
   // `font-sans tabular-nums` (see AnimatedNumber in dashboard/ui.tsx).
+  // Allowlist granularity is file-level once a real class usage is found:
+  // comments and other prose mentions never count.
   const allowed = new Set([
     "components/app/AppHeader.tsx",
     "components/app/AppShell.tsx",
@@ -102,9 +107,23 @@ describe("font-display usage", () => {
     }
   }
 
+  /**
+   * `font-display` inside a className string, e.g. `className="font-display
+   * text-xl"` or `className={cn("font-display", tone)}`. A prose mention in a
+   * comment does not match.
+   */
+  const DISPLAY_CLASS_USAGE =
+    /className=(?:[^"'`]*)(?:"[^"]*\bfont-display\b[^"]*"|'[^']*\bfont-display\b[^']*'|`[^`]*\bfont-display\b[^`]*`)/;
+
+  function displayClassLines(source: string): number[] {
+    return source
+      .split("\n")
+      .flatMap((line, index) => (DISPLAY_CLASS_USAGE.test(line) ? [index + 1] : []));
+  }
+
   it("is limited to the Latin brand and heading surfaces", () => {
     const offenders = [...sourceFiles(srcRoot)]
-      .filter((file) => readFileSync(file, "utf8").includes("font-display"))
+      .filter((file) => displayClassLines(readFileSync(file, "utf8")).length > 0)
       .map((file) => relative(srcRoot, file))
       .sort();
     expect(offenders).toEqual([...allowed].sort());
