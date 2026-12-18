@@ -1,4 +1,3 @@
-import { ValidationPipe } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { NestFactory } from '@nestjs/core';
 import {
@@ -8,8 +7,8 @@ import {
 import { DocumentBuilder, SwaggerModule } from '@nestjs/swagger';
 import { Logger } from 'nestjs-pino';
 import { AppModule } from './app.module';
+import { configureApp } from './app.setup';
 import { isSwaggerEnabled } from './common/config/swagger-policy';
-import { registerMultipart } from './common/http/register-multipart';
 import { initErrorReporting } from './common/logging/error-report';
 
 async function bootstrap() {
@@ -22,13 +21,6 @@ async function bootstrap() {
   const configService = app.get(ConfigService);
   const logger = app.get(Logger);
   app.useLogger(logger);
-
-  // Graceful shutdown (#25): on SIGTERM (Docker `stop`) / SIGINT, drain
-  // in-flight requests, run shutdown hooks, then exit 0. `useProcessExit`
-  // is required for the 0: Nest otherwise removes its listeners and
-  // re-kills itself with the signal (exit 143). Pair with the api
-  // services' `stop_grace_period: 15s` in the root composes.
-  app.enableShutdownHooks(['SIGTERM', 'SIGINT'], { useProcessExit: true });
 
   const apiPrefix = configService.getOrThrow<string>('app.apiPrefix');
   const corsOrigin = configService.getOrThrow<string>('app.corsOrigin');
@@ -56,18 +48,10 @@ async function bootstrap() {
     ],
   });
 
-  app.setGlobalPrefix(apiPrefix, {
-    exclude: ['health', 'ready'],
-  });
-
-  app.useGlobalPipes(
-    new ValidationPipe({
-      whitelist: true,
-      forbidNonWhitelisted: true,
-      transform: true,
-      transformOptions: { enableImplicitConversion: true },
-    }),
-  );
+  // Shared with the e2e harness (#140). `shutdownHooks` (and `useProcessExit`
+  // for a 0 exit instead of Nest re-killing itself with the signal, exit 143)
+  // is server-only; pair it with the api services' `stop_grace_period: 15s`.
+  await configureApp(app, { shutdownHooks: true });
 
   // Swagger stays a dev/test aid only; never exposed in production (issue #3).
   if (isSwaggerEnabled(nodeEnv)) {
@@ -81,8 +65,6 @@ async function bootstrap() {
     const document = SwaggerModule.createDocument(app, swaggerConfig);
     SwaggerModule.setup('docs', app, document);
   }
-
-  await registerMultipart(app);
 
   await app.listen(port, '0.0.0.0');
   logger.log(
