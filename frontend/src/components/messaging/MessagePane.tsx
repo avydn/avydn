@@ -10,7 +10,7 @@ type MessagePaneProps = {
   currentUserId: string | null;
   loading: boolean;
   sending: boolean;
-  onSend: (content: string) => void;
+  onSend: (content: string) => Promise<boolean>;
   onBack: () => void;
 };
 
