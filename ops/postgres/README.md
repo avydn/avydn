@@ -130,6 +130,22 @@ the backup loudly (with `ALERT_EMAIL`/`ALERT_WEBHOOK` notification) instead of
 silently changing pruning semantics. object storage lifecycle is managed separately (bucket versioning or
 ILM policy recommended).
 
+## Backup file permissions (issue #130)
+
+Dumps contain PII (users, students, parents, messages), so they are owner-only:
+
+- `backup.sh` sets `umask 077`: new dumps are `0600` and `BACKUP_DIR` is `0700`,
+  even when the script is started from a shell with a wider umask (e.g. `022`).
+- An existing `BACKUP_DIR` is `chmod 700`ed on the next run (`mkdir -m` only
+  applies to newly created directories), and the dump file is explicitly
+  `chmod 600`ed in case a file with the same name already exists.
+- The systemd units set `UMask=0077` as a second layer.
+- Restore/verify must run as the dump owner or root (the systemd units run as
+  root); another local user can no longer read a dump.
+- Dumps created before this change may still be `0644`. The `0700` directory
+  already blocks other local users, but the owner should clean them up once:
+  `sudo chmod 600 /var/backups/novis/*.dump` (or delete old dumps).
+
 ## Off-server backup (object storage)
 
 - Bucket: `MINIO_BACKUP_BUCKET` (default `novis-backups`)
@@ -189,6 +205,7 @@ verification" above) to prove backups are restorable, or manually/CI on demand.
 - object storage bucket is private; no public download links
 - `restore.sh` refuses production target without explicit confirmation
 - PII in dumps: treat backup files as sensitive data (encryption at rest in object storage recommended)
+- Local dump files and `BACKUP_DIR` are owner-only (`0600`/`0700`) - see "Backup file permissions"
 
 ## Troubleshooting
 
