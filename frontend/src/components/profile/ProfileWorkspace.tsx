@@ -186,7 +186,7 @@ function PendingParentRequestsCard() {
               type="button"
               disabled={approvingId === link.linkId}
               onClick={() => void approve(link.linkId)}
-              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
+              className="inline-flex min-h-11 shrink-0 cursor-pointer items-center gap-2 rounded-xl bg-primary-strong px-4 text-sm font-bold text-on-primary transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
             >
               <Check className="h-4 w-4" aria-hidden />
               {approvingId === link.linkId ? "در حال تأیید…" : "تأیید اتصال"}

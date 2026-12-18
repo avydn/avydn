@@ -76,7 +76,7 @@ export function SessionList({
                 </button>
                 <button
                   type="button"
-                  className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft hover:text-accent"
+                  className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft hover:text-accent-ink"
                   onClick={() => onDelete(session)}
                   aria-label="حذف جلسه"
                 >

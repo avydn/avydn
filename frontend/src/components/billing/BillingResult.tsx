@@ -117,7 +117,7 @@ export function BillingResult() {
       <section className="w-full rounded-[1.75rem] border border-border/80 bg-surface/90 p-8 text-center shadow-[var(--shadow-lift)]">
         <span
           className={`mx-auto flex h-14 w-14 items-center justify-center rounded-2xl ${
-            copy.success ? "bg-soft text-primary-deep" : "bg-accent/15 text-accent"
+            copy.success ? "bg-soft text-primary-deep" : "bg-accent/15 text-accent-ink"
           }`}
         >
           {copy.success ? (

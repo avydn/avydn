@@ -109,7 +109,7 @@ export function SubjectComparison({
                           ? "text-muted-fg"
                           : ahead
                             ? "text-primary-deep"
-                            : "text-accent"
+                            : "text-accent-ink"
                       }`}
                     >
                       {tied ? (

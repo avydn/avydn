@@ -36,7 +36,7 @@ export function ThreadList({ threads, activeId, onSelect }: ThreadListProps) {
               <span className="flex items-center justify-between gap-2">
                 <span className="truncate text-sm font-extrabold">{thread.subject}</span>
                 {thread.unreadCount > 0 ? (
-                  <span className="rounded-full bg-accent px-2 py-0.5 text-[10px] font-extrabold text-on-primary">
+                  <span className="rounded-full bg-accent px-2 py-0.5 text-[11px] font-extrabold text-night">
                     {thread.unreadCount}
                   </span>
                 ) : null}

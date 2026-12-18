@@ -254,7 +254,7 @@ export function KnowledgeAdminWorkspace() {
                 aria-selected={tab === value}
                 onClick={() => setTab(value)}
                 className={`min-h-10 rounded-xl px-3 text-sm font-bold ${
-                  tab === value ? "bg-primary text-on-primary" : "bg-soft/50"
+                  tab === value ? "bg-primary-strong text-on-primary" : "bg-soft/50"
                 }`}
               >
                 {value === "text" ? "پست متن" : "آپلود فایل"}
@@ -331,7 +331,7 @@ export function KnowledgeAdminWorkspace() {
             <button
               type="submit"
               disabled={busy}
-              className="min-h-11 rounded-xl bg-primary px-4 text-sm font-bold text-on-primary disabled:opacity-60"
+              className="min-h-11 rounded-xl bg-primary-strong px-4 text-sm font-bold text-on-primary disabled:opacity-60"
             >
               {busy ? "در حال ثبت…" : "ثبت سند"}
             </button>

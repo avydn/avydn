@@ -92,7 +92,7 @@ export function Features() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
                         <h3 className="text-xl font-bold text-foreground">{feature.title}</h3>
-                        <span className="text-sm font-semibold text-accent">{feature.detail}</span>
+                        <span className="text-sm font-semibold text-accent-ink">{feature.detail}</span>
                       </div>
                       <p className="mt-3 max-w-2xl text-base leading-8 text-muted-fg">{feature.body}</p>
                     </div>

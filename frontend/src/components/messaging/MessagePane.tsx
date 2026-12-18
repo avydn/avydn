@@ -70,13 +70,13 @@ export function MessagePane({
                   <div
                     className={`max-w-[85%] rounded-2xl px-3 py-2 text-sm leading-6 ${
                       mine
-                        ? "rounded-ee-md bg-primary text-on-primary"
+                        ? "rounded-ee-md bg-primary-strong text-on-primary"
                         : "rounded-es-md border border-border/70 bg-surface"
                     }`}
                   >
                     <p className="whitespace-pre-wrap">{message.content}</p>
                     <time
-                      className={`mt-1 block text-[10px] ${mine ? "text-on-primary/80" : "text-muted-fg"}`}
+                      className={`mt-1 block text-[10px] ${mine ? "text-on-primary/90" : "text-muted-fg"}`}
                       dateTime={message.createdAt}
                     >
                       {new Intl.DateTimeFormat("fa-IR", {

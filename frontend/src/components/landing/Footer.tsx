@@ -22,25 +22,25 @@ export function Footer() {
         >
           <Link
             href="/#features"
-            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary"
+            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary-strong"
           >
             قابلیت‌ها
           </Link>
           <Link
             href="/#how"
-            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary"
+            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary-strong"
           >
             مسیر شروع
           </Link>
           <Link
             href="/terms"
-            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary"
+            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary-strong"
           >
             قوانین استفاده
           </Link>
           <Link
             href="/privacy"
-            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary"
+            className="cursor-pointer text-muted-fg transition-colors duration-200 hover:text-primary-strong"
           >
             حریم خصوصی
           </Link>

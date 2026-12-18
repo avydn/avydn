@@ -199,7 +199,7 @@ export function ParentHome() {
           label="نسبت به هم‌پایه"
           value={Math.abs(peerDelta)}
           hint={
-            <span className={peerDelta >= 0 ? "text-primary-deep" : "text-accent"}>
+            <span className={peerDelta >= 0 ? "text-primary-deep" : "text-accent-ink"}>
               {peerDelta >= 0 ? "بالاتر از میانگین" : "پایین‌تر از میانگین"}
             </span>
           }
@@ -223,7 +223,7 @@ export function ParentHome() {
           hint={
             <span
               className={`inline-flex items-center gap-1 font-bold ${
-                deltaPositive ? "text-primary-deep" : "text-accent"
+                deltaPositive ? "text-primary-deep" : "text-accent-ink"
               }`}
             >
               {deltaPositive ? (
@@ -383,7 +383,7 @@ export function ParentHome() {
               </ul>
             </div>
             <div className="rounded-xl border border-accent/25 bg-accent/6 p-3">
-              <h3 className="text-xs font-extrabold text-accent">تمرکز پیشنهادی</h3>
+              <h3 className="text-xs font-extrabold text-accent-ink">تمرکز پیشنهادی</h3>
               <ul className="mt-1.5 space-y-1.5">
                 {data.weeklyReport.focusAreas.map((item) => (
                   <li key={item} className="text-xs leading-5 text-muted-fg">
