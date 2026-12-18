@@ -77,7 +77,11 @@ export function StudyTimer({
   function handleStop() {
     const result = stop(new Date());
     if (!result) {
-      setMessage("حداقل یک دقیقه باید ثبت شود؛ زمانسنج ادامه دارد.");
+      setMessage(
+        running
+          ? "حداقل یک دقیقه باید ثبت شود؛ زمان‌سنج ادامه دارد."
+          : "حداقل یک دقیقه باید ثبت شود؛ برای ثبت، زمان‌سنج را ادامه دهید.",
+      );
       return;
     }
     setMessage(null);

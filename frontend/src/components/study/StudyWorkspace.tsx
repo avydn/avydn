@@ -306,11 +306,14 @@ export function StudyWorkspace() {
                 }}
                 onResume={() => setPrefill(null)}
                 onDiscard={() => {
-                  if (prefill) {
+                  const timer = useStudyTimerStore.getState();
+                  // A frozen measurement can outlive the prefill (reload,
+                  // editing another session); never discard it silently.
+                  if (prefill || timer.endedAt) {
                     setDiscardPrompt("timer");
                     return;
                   }
-                  useStudyTimerStore.getState().discard();
+                  timer.discard();
                 }}
               />
             </div>
@@ -386,7 +389,9 @@ export function StudyWorkspace() {
         description="جلسه ذخیره نشده است؛ دور انداخته شود؟"
         confirmLabel="دور انداختن"
         cancelLabel={
-          discardPrompt === "form" ? "نگه داشتن نتیجه" : "انصراف"
+          discardPrompt === "form"
+            ? "بستن فرم و نگه داشتن نتیجه"
+            : "انصراف"
         }
         onConfirm={() => {
           discardMeasurement();
