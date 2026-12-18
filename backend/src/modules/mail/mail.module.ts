@@ -29,6 +29,11 @@ import { InMemoryMailer } from './testing/in-memory.mailer';
               config.get<string>('app.mail.from') ??
               'Novis <noreply@novis.app>',
             tlsServername: config.get<string>('app.mail.tlsServername') ?? '',
+            connectionTimeoutMs: config.get<number>(
+              'app.mail.connectionTimeoutMs',
+            ),
+            greetingTimeoutMs: config.get<number>('app.mail.greetingTimeoutMs'),
+            socketTimeoutMs: config.get<number>('app.mail.socketTimeoutMs'),
           });
         }
 

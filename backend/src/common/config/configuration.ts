@@ -36,6 +36,9 @@ export default registerAs('app', () => ({
       ? process.env.MINIO_PUBLIC_USE_SSL === 'true'
       : process.env.MINIO_USE_SSL === 'true',
     signedUrlTtlSeconds: 15 * 60,
+    // S3 request timeouts (#123); see env.validation.ts.
+    connectTimeoutMs: Number(process.env.MINIO_CONNECT_TIMEOUT_MS ?? 2_000),
+    requestTimeoutMs: Number(process.env.MINIO_REQUEST_TIMEOUT_MS ?? 30_000),
   },
   ocr: {
     provider:
@@ -111,6 +114,12 @@ export default registerAs('app', () => ({
     secure: process.env.MAIL_SECURE === 'true',
     from: process.env.MAIL_FROM ?? 'Novis <noreply@novis.app>',
     tlsServername: process.env.MAIL_TLS_SERVERNAME ?? '',
+    // SMTP timeouts (#123); see env.validation.ts.
+    connectionTimeoutMs: Number(
+      process.env.MAIL_CONNECTION_TIMEOUT_MS ?? 10_000,
+    ),
+    greetingTimeoutMs: Number(process.env.MAIL_GREETING_TIMEOUT_MS ?? 10_000),
+    socketTimeoutMs: Number(process.env.MAIL_SOCKET_TIMEOUT_MS ?? 60_000),
   },
   logLevel: process.env.LOG_LEVEL ?? 'info',
   sentry: {

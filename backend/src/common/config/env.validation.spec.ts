@@ -231,3 +231,41 @@ describe('validateEnv mail driver (production, #114)', () => {
     },
   );
 });
+
+describe('validateEnv dependency timeouts (#123)', () => {
+  it('applies bounded defaults for SMTP and S3 when unset', () => {
+    const env = validateEnv(baseEnv());
+    expect(env.MAIL_CONNECTION_TIMEOUT_MS).toBe(10_000);
+    expect(env.MAIL_GREETING_TIMEOUT_MS).toBe(10_000);
+    expect(env.MAIL_SOCKET_TIMEOUT_MS).toBe(60_000);
+    expect(env.MINIO_CONNECT_TIMEOUT_MS).toBe(2_000);
+    expect(env.MINIO_REQUEST_TIMEOUT_MS).toBe(30_000);
+  });
+
+  it('accepts positive overrides', () => {
+    const env = validateEnv(
+      baseEnv({
+        MAIL_CONNECTION_TIMEOUT_MS: '3000',
+        MAIL_GREETING_TIMEOUT_MS: '4000',
+        MAIL_SOCKET_TIMEOUT_MS: '5000',
+        MINIO_CONNECT_TIMEOUT_MS: '1500',
+        MINIO_REQUEST_TIMEOUT_MS: '7000',
+      }),
+    );
+    expect(env.MAIL_CONNECTION_TIMEOUT_MS).toBe(3_000);
+    expect(env.MAIL_GREETING_TIMEOUT_MS).toBe(4_000);
+    expect(env.MAIL_SOCKET_TIMEOUT_MS).toBe(5_000);
+    expect(env.MINIO_CONNECT_TIMEOUT_MS).toBe(1_500);
+    expect(env.MINIO_REQUEST_TIMEOUT_MS).toBe(7_000);
+  });
+
+  it.each([
+    'MAIL_CONNECTION_TIMEOUT_MS',
+    'MAIL_GREETING_TIMEOUT_MS',
+    'MAIL_SOCKET_TIMEOUT_MS',
+    'MINIO_CONNECT_TIMEOUT_MS',
+    'MINIO_REQUEST_TIMEOUT_MS',
+  ])('rejects a non-positive %s', (key) => {
+    expect(() => validateEnv(baseEnv({ [key]: '0' }))).toThrow(new RegExp(key));
+  });
+});

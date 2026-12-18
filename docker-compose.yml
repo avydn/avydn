@@ -178,6 +178,9 @@ services:
       MINIO_PUBLIC_PORT: ${MINIO_PUBLIC_PORT:-80}
       # Scheme of signed media URLs; set true when the public gateway is https.
       MINIO_PUBLIC_USE_SSL: ${MINIO_PUBLIC_USE_SSL:-false}
+      # Bounded S3 waits (#123): connect / whole request. Keep positive; 0 disables.
+      MINIO_CONNECT_TIMEOUT_MS: ${MINIO_CONNECT_TIMEOUT_MS:-2000}
+      MINIO_REQUEST_TIMEOUT_MS: ${MINIO_REQUEST_TIMEOUT_MS:-30000}
       OCR_PROVIDER: ${OCR_PROVIDER:-tesseract}
       GOOGLE_VISION_API_KEY: ${GOOGLE_VISION_API_KEY:-}
       OCR_MAX_ATTEMPTS: ${OCR_MAX_ATTEMPTS:-3}
@@ -218,6 +221,10 @@ services:
       MAIL_FROM: ${MAIL_FROM:-Novis <noreply@novis.app>}
       # TLS SNI name for a bare-IP MAIL_HOST (mail host behind a CDN proxy).
       MAIL_TLS_SERVERNAME: ${MAIL_TLS_SERVERNAME:-}
+      # Bounded SMTP waits (#123): connect / greeting / socket inactivity.
+      MAIL_CONNECTION_TIMEOUT_MS: ${MAIL_CONNECTION_TIMEOUT_MS:-10000}
+      MAIL_GREETING_TIMEOUT_MS: ${MAIL_GREETING_TIMEOUT_MS:-10000}
+      MAIL_SOCKET_TIMEOUT_MS: ${MAIL_SOCKET_TIMEOUT_MS:-60000}
       SENTRY_DSN: ${SENTRY_DSN:-}
       SENTRY_ENVIRONMENT: ${SENTRY_ENVIRONMENT:-}
       LOG_LEVEL: ${LOG_LEVEL:-info}

@@ -32,6 +32,8 @@ import { InMemoryObjectStorage } from './testing/in-memory-object-storage';
           publicUseSsl: config.get<boolean>('app.minio.publicUseSsl') ?? false,
           signedUrlTtlSeconds:
             config.get<number>('app.minio.signedUrlTtlSeconds') ?? 900,
+          connectTimeoutMs: config.get<number>('app.minio.connectTimeoutMs'),
+          requestTimeoutMs: config.get<number>('app.minio.requestTimeoutMs'),
         });
       },
     },
