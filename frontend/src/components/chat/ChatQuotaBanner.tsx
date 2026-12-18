@@ -2,11 +2,11 @@
 
 import Link from "next/link";
 import { AlertCircle } from "lucide-react";
+import type { ChatErrorCode, DailyUsage } from "@/lib/chat/types";
 import {
-  isFreeQuota,
-  type ChatErrorCode,
-  type DailyUsage,
-} from "@/lib/chat/types";
+  resolveQuotaBannerState,
+  type QuotaBannerKind,
+} from "@/lib/chat/quota-banner";
 import { formatFaDate, PAID_DAILY_QUESTION_LIMIT } from "@/lib/billing/types";
 import { toFaDigits } from "@/lib/calendar/jalali";
 
@@ -24,12 +24,39 @@ export function ChatQuotaBanner({
   errorCode,
   onRetry,
 }: ChatQuotaBannerProps) {
-  const limitReached = Boolean(usage && usage.used >= usage.limit);
-  const dailyLimit = errorCode === "DAILY_LIMIT" || limitReached;
-  const free = isFreeQuota(usage);
-  const endsLabel = formatFaDate(usage?.endsAt ?? null);
+  const { quota, showError } = resolveQuotaBannerState({
+    usage,
+    error,
+    errorCode,
+  });
 
-  if (usage?.status === "expired") {
+  return (
+    <>
+      {quota ? (
+        <QuotaNotice
+          kind={quota}
+          usage={usage}
+          endsLabel={formatFaDate(usage?.endsAt ?? null)}
+        />
+      ) : null}
+      {showError && error ? (
+        <TurnErrorNotice message={error} onRetry={onRetry} />
+      ) : null}
+    </>
+  );
+}
+
+/** Quota state is advisory context, so it is announced politely (#127). */
+function QuotaNotice({
+  kind,
+  usage,
+  endsLabel,
+}: {
+  kind: QuotaBannerKind;
+  usage: DailyUsage | null;
+  endsLabel: string | null;
+}) {
+  if (kind === "expired") {
     return (
       <div
         className="mx-4 mt-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 sm:mx-6"
@@ -51,7 +78,7 @@ export function ChatQuotaBanner({
     );
   }
 
-  if (usage?.expiringSoon) {
+  if (kind === "expiringSoon") {
     return (
       <div
         className="mx-4 mt-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 sm:mx-6"
@@ -73,12 +100,12 @@ export function ChatQuotaBanner({
     );
   }
 
-  if (dailyLimit && free) {
+  if (kind === "dailyLimitFree") {
     const limit = usage?.limit ?? 10;
     return (
       <div
         className="mx-4 mt-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 sm:mx-6"
-        role="alert"
+        role="status"
       >
         <div className="flex items-start gap-2 text-sm text-foreground">
           <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
@@ -97,22 +124,27 @@ export function ChatQuotaBanner({
     );
   }
 
-  if (dailyLimit && !free) {
-    return (
-      <div
-        className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground sm:mx-6"
-        role="alert"
-      >
-        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
-        <p>
-          سهمیه امروز تمام شد ({usage ? toFaDigits(usage.limit) : "…"} سوال). فردا دوباره تلاش کنید.
-        </p>
-      </div>
-    );
-  }
+  return (
+    <div
+      className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground sm:mx-6"
+      role="status"
+    >
+      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
+      <p>
+        سهمیه امروز تمام شد ({usage ? toFaDigits(usage.limit) : "…"} سوال). فردا دوباره تلاش کنید.
+      </p>
+    </div>
+  );
+}
 
-  if (!error) return null;
-
+/** Turn failures stay assertive and keep their retry action (#127). */
+function TurnErrorNotice({
+  message,
+  onRetry,
+}: {
+  message: string;
+  onRetry?: () => void;
+}) {
   return (
     <div
       className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-danger/30 bg-danger-soft px-4 py-3 text-sm text-foreground sm:mx-6"
@@ -120,7 +152,7 @@ export function ChatQuotaBanner({
     >
       <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-danger-deep" aria-hidden />
       <div className="flex flex-wrap items-center gap-3">
-        <p>{error}</p>
+        <p>{message}</p>
         {onRetry ? (
           <button
             type="button"
