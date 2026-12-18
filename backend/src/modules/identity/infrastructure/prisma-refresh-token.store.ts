@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import { randomUUID } from 'crypto';
 import { PrismaService } from '../../../prisma/prisma.service';
 import {
@@ -9,9 +9,17 @@ import {
   type RefreshTokenStore,
 } from './refresh-token.store';
 
+/** Optional clock override for time-dependent tests; defaults to Date.now. */
+export const REFRESH_TOKEN_CLOCK = Symbol('REFRESH_TOKEN_CLOCK');
+
 @Injectable()
 export class PrismaRefreshTokenStore implements RefreshTokenStore {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    @Optional()
+    @Inject(REFRESH_TOKEN_CLOCK)
+    private readonly clock: () => number = Date.now,
+  ) {}
 
   async create(
     userId: string,
@@ -24,7 +32,7 @@ export class PrismaRefreshTokenStore implements RefreshTokenStore {
         jti: randomUUID(),
         familyId: familyId ?? randomUUID(),
         userId,
-        expiresAt: new Date(Date.now() + ttlMs),
+        expiresAt: new Date(this.clock() + ttlMs),
       },
     });
     return this.toRecord(created);
@@ -36,7 +44,7 @@ export class PrismaRefreshTokenStore implements RefreshTokenStore {
     familyId: string,
     ttlMs: number,
   ): Promise<ConsumeResult> {
-    const now = new Date();
+    const now = new Date(this.clock());
 
     return this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`
@@ -66,7 +74,7 @@ export class PrismaRefreshTokenStore implements RefreshTokenStore {
             jti: randomUUID(),
             familyId: existing.familyId,
             userId,
-            expiresAt: new Date(Date.now() + ttlMs),
+            expiresAt: new Date(this.clock() + ttlMs),
           },
         });
         await tx.refreshSession.update({
@@ -132,7 +140,7 @@ export class PrismaRefreshTokenStore implements RefreshTokenStore {
 
   private async pruneExpired(): Promise<void> {
     await this.prisma.refreshSession.deleteMany({
-      where: { expiresAt: { lte: new Date() } },
+      where: { expiresAt: { lte: new Date(this.clock()) } },
     });
   }
 
