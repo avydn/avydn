@@ -13,6 +13,9 @@
   --color-warning: #b45309;
   --color-warning-deep: #92400e;
   --color-warning-soft: #fffbeb;
+  --color-success: #15803d;
+  --color-success-deep: #166534;
+  --color-success-soft: #f0fdf4;
   --color-accent: #ff8a4c;
   --color-foreground: #0a1f1e;
   --color-background: #f3f7f6;
@@ -45,6 +48,9 @@
   --color-warning: #f59e0b;
   --color-warning-deep: #fbbf24;
   --color-warning-soft: rgba(251, 191, 36, 0.12);
+  --color-success: #4ade80;
+  --color-success-deep: #86efac;
+  --color-success-soft: rgba(74, 222, 128, 0.12);
   --color-accent: #ff9b63;
   --color-foreground: #e6f4f2;
   --color-background: #071716;
@@ -75,6 +81,9 @@
   --color-warning: var(--color-warning);
   --color-warning-deep: var(--color-warning-deep);
   --color-warning-soft: var(--color-warning-soft);
+  --color-success: var(--color-success);
+  --color-success-deep: var(--color-success-deep);
+  --color-success-soft: var(--color-success-soft);
   --color-accent: var(--color-accent);
   --color-foreground: var(--color-foreground);
   --color-background: var(--color-background);

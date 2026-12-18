@@ -189,7 +189,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                   <span
                     className={`inline-flex items-center gap-1 text-xs font-bold ${
                       question.isCorrect === true
-                        ? "text-emerald-600"
+                        ? "text-success"
                         : question.isCorrect === false
                           ? "text-danger"
                           : "text-warning"
@@ -221,7 +221,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                   <div className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
                     {(question.correctKey ? [question.correctKey] : []).map(
                       (key) => (
-                        <p key={key} className="text-emerald-600">
+                        <p key={key} className="text-success">
                           گزینه درست: {key}
                         </p>
                       ),
