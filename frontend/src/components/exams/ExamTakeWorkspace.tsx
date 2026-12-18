@@ -392,7 +392,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         <aside className="xl:sticky xl:top-4 xl:h-fit">
           <DashboardPanel padding="p-3">
             <PanelHeader title="راهنمای سوالات" />
-            <div className="mt-2 grid grid-cols-5 gap-1.5 xl:grid-cols-4">
+            <div className="mt-2 grid grid-cols-5 gap-2 xl:grid-cols-4">
               {questions.map((question, index) => {
                 const answer = answers[question.id];
                 const answered = Boolean(

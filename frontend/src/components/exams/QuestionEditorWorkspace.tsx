@@ -409,7 +409,7 @@ export function QuestionEditorWorkspace({
                 />
               </Field>
               {questionId ? (
-                <label className="flex items-end gap-2 pb-2 text-sm font-semibold">
+                <label className="flex min-h-11 items-end gap-2 pb-2 text-sm font-semibold">
                   <input
                     type="checkbox"
                     checked={form.isActive}
@@ -498,7 +498,7 @@ export function QuestionEditorWorkspace({
               {visibilityOptions.map((option) => (
                 <label
                   key={option.id}
-                  className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${
+                  className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${
                     form.visibility === option.id
                       ? "border-primary bg-soft/60"
                       : "border-border"

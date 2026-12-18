@@ -117,7 +117,7 @@ export function CustomizeDrawer({
                     key={widget.id}
                     className="flex items-center gap-2 rounded-xl border border-border/70 bg-soft/20 p-2"
                   >
-                    <label className="flex min-w-0 flex-1 items-center gap-2">
+                    <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2">
                       <input
                         type="checkbox"
                         checked={widget.visible}

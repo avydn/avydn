@@ -262,7 +262,7 @@ export function ChatHistoryWorkspace() {
               className="field-control mt-1"
             />
           </label>
-          <label className="flex items-center gap-2 self-end text-xs font-bold">
+          <label className="flex min-h-11 items-center gap-2 self-end text-xs font-bold">
             <input
               type="checkbox"
               checked={archived}

@@ -3,6 +3,12 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { openingTags, touchTargetViolations } from "./touch-targets";
 
+// Deviation from the issue wording (#189): the node test environment has no DOM
+// renderer, so instead of measuring targets at 375/1440 and driving a keyboard
+// interaction we statically scan every JSX opening tag (including icon-only
+// buttons, pinned below) for sub-44px sizing and verify the native controls are
+// wrapped in a 44px label. A real browser/a11y test belongs to e2e, not Vitest.
+
 const SRC = fileURLToPath(new URL("../../", import.meta.url));
 
 function collectTsxFiles(dir: string): string[] {
@@ -66,6 +72,24 @@ describe("touch target scan (#189)", () => {
     expect(remove).toContain("h-11");
     expect(remove).toContain("w-11");
     expect(attrOf(source, "X", "")).toContain("h-4 w-4");
+  });
+
+  it("gives every icon-only button a 44px target (keyboard path)", () => {
+    // >=44px: h/min-h 11+ (11 == 44px), or a full-bleed backdrop overlay.
+    const tall = /(?<![\w-])(?:min-)?h-(?:1[1-9]|[2-9]\d|\d{3,})(?![\w.-])/;
+    const covers = /(?<![\w-])inset-0(?![\w.-])/;
+    const offenders = collectTsxFiles(SRC).flatMap((file) => {
+      const source = readFileSync(file, "utf8");
+      return openingTags(source)
+        .filter((tag) => {
+          if (tag.name.split(".").pop() !== "button") return false;
+          if (!/aria-label\s*=/.test(tag.attrs)) return false;
+          const self = tall.test(tag.attrs) || covers.test(tag.attrs);
+          return !self && !tag.ancestors.some((a) => tall.test(a.attrs));
+        })
+        .map((tag) => `${shortPath(file)}:${tag.line}`);
+    });
+    expect(offenders).toEqual([]);
   });
 
   it("keeps 8px between the two drawer reorder buttons", () => {

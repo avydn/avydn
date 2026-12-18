@@ -207,7 +207,7 @@ export function SessionForm({
 
           <fieldset>
             <legend className="mb-1.5 text-sm font-semibold">مدت مطالعه</legend>
-            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+            <div className="inline-flex gap-2 rounded-xl border border-border bg-surface p-1">
               <button
                 type="button"
                 onClick={() => setMode("duration")}

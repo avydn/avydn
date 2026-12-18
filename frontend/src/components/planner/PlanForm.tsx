@@ -119,7 +119,7 @@ export function PlanForm({ value, onChange, onSubmit, generating }: PlanFormProp
         </div>
       </fieldset>
 
-      <label className="flex items-center gap-2 text-xs font-bold">
+      <label className="flex min-h-11 items-center gap-2 text-xs font-bold">
         <input
           type="checkbox"
           checked={value.preferences?.examSoon ?? false}

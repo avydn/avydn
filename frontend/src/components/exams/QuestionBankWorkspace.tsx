@@ -232,7 +232,7 @@ export function QuestionBankWorkspace() {
             />
           </Field>
         </div>
-        <label className="mt-3 flex items-center gap-2 text-sm font-semibold">
+        <label className="mt-3 flex min-h-11 items-center gap-2 text-sm font-semibold">
           <input
             type="checkbox"
             checked={includeInactive}

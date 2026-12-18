@@ -357,7 +357,7 @@ export function ExamBuilderWorkspace() {
                   return (
                     <li key={item.id}>
                       <label
-                        className={`flex cursor-pointer gap-3 rounded-xl border p-3 ${
+                        className={`flex min-h-11 cursor-pointer gap-3 rounded-xl border p-3 ${
                           checked
                             ? "border-primary bg-soft/60"
                             : "border-border bg-surface"

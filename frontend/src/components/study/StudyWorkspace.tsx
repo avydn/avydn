@@ -256,7 +256,7 @@ export function StudyWorkspace() {
       {!loading && stats ? (
         <>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <div className="inline-flex rounded-xl border border-border bg-surface p-1">
+            <div className="inline-flex gap-2 rounded-xl border border-border bg-surface p-1">
               {(["week", "month"] as const).map((item) => (
                 <button
                   key={item}
