@@ -230,7 +230,7 @@ export function PlannerWorkspace() {
     <DashboardPage>
       <PageHero
         kicker="دستیار تحصیلی"
-        title="برنامه\u200cریزی مطالعه"
+        title="برنامه‌ریزی مطالعه"
         description="برنامه پیشنهادی بر اساس آزمون‌ها، مطالعه ثبتشده و ظرفیت شماست. هیچ تسکی پیش از تأیید شما ساخته نمیشود."
         action={
           <Link href="/home" className="btn-secondary btn-compact">

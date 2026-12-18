@@ -130,10 +130,10 @@ export function ExamAnalyticsWorkspace() {
     <DashboardPage>
       <PageHero
         kicker="تحلیل آزمون"
-        title={isStaff ? "تحلیل آزمون\u200cها" : "عملکرد آزمونی من"}
+        title={isStaff ? "تحلیل آزمون‌ها" : "عملکرد آزمونی من"}
         description={
           isStaff
-            ? "توزیع نمرات، دقت سوالات و شرکت\u200cکنندگان را بررسی کنید."
+            ? "توزیع نمرات، دقت سوالات و شرکت‌کنندگان را بررسی کنید."
             : "روند نمرات، میانگین دروس و دقت مباحث خود را ببینید."
         }
         action={
@@ -141,7 +141,7 @@ export function ExamAnalyticsWorkspace() {
             href="/exams"
             className="inline-flex min-h-11 items-center rounded-xl border border-border px-4 text-sm font-bold"
           >
-            بازگشت به آزمون\u200cها
+            بازگشت به آزمون‌ها
           </Link>
         }
       />
@@ -210,7 +210,7 @@ export function ExamAnalyticsWorkspace() {
           <div className="mt-4 grid gap-3">
             <div className="grid gap-2 sm:grid-cols-3">
               <StatCard
-                label="شرکت\u200cکنندگان"
+                label="شرکت‌کنندگان"
                 value={analysis.exam.attemptCount}
                 icon={Users}
               />
@@ -262,10 +262,10 @@ export function ExamAnalyticsWorkspace() {
                   <thead className="text-xs text-muted-fg">
                     <tr>
                       <th className="py-2">سوال</th>
-                      <th>پاسخ\u200cداده</th>
+                      <th>پاسخ‌داده</th>
                       <th>درست</th>
                       <th>درصد درستی</th>
-                      <th>رایج\u200cترین خطا</th>
+                      <th>رایج‌ترین خطا</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -289,7 +289,7 @@ export function ExamAnalyticsWorkspace() {
               <h2 className="text-sm font-extrabold">مباحث</h2>
               <div className="mt-2 flex flex-wrap gap-2">
                 {analysis.topics.length === 0 ? (
-                  <p className="text-sm text-muted-fg">داده\u200cای وجود ندارد.</p>
+                  <p className="text-sm text-muted-fg">داده‌ای وجود ندارد.</p>
                 ) : (
                   analysis.topics.map((topic) => (
                     <span
@@ -305,7 +305,7 @@ export function ExamAnalyticsWorkspace() {
 
             {analysis.timeline.length > 0 ? (
               <DashboardPanel padding="p-4">
-                <h2 className="text-sm font-extrabold">زمان\u200cبندی تلاش\u200cها</h2>
+                <h2 className="text-sm font-extrabold">زمان‌بندی تلاش‌ها</h2>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {analysis.timeline.map((point) => (
                     <span
@@ -323,7 +323,7 @@ export function ExamAnalyticsWorkspace() {
 
             {participants && participants.items.length > 0 ? (
               <DashboardPanel padding="p-4">
-                <h2 className="text-sm font-extrabold">شرکت\u200cکنندگان</h2>
+                <h2 className="text-sm font-extrabold">شرکت‌کنندگان</h2>
                 <ul className="mt-2 divide-y divide-border/60 text-sm">
                   {participants.items.map((item) => (
                     <li key={item.attemptId} className="flex justify-between gap-2 py-2">
@@ -350,7 +350,7 @@ export function ExamAnalyticsWorkspace() {
         <div className="mt-4 grid gap-3">
           <div className="grid gap-2 sm:grid-cols-3">
             <StatCard
-              label="آزمون\u200cهای تکمیل\u200cشده"
+              label="آزمون‌های تکمیل‌شده"
               value={student.completedCount}
               icon={CircleCheck}
             />
@@ -372,7 +372,7 @@ export function ExamAnalyticsWorkspace() {
             <h2 className="text-sm font-extrabold">روند نمرات</h2>
             {student.trend.length === 0 ? (
               <p className="mt-2 text-sm text-muted-fg">
-                هنوز آزمون تکمیل\u200cشده\u200cای ثبت نشده است.
+                هنوز آزمون تکمیل‌شده‌ای ثبت نشده است.
               </p>
             ) : (
               <ul className="mt-2 space-y-2">
@@ -396,7 +396,7 @@ export function ExamAnalyticsWorkspace() {
               <h2 className="text-sm font-extrabold">میانگین دروس</h2>
               <div className="mt-2 space-y-2">
                 {student.subjects.length === 0 ? (
-                  <p className="text-sm text-muted-fg">داده\u200cای وجود ندارد.</p>
+                  <p className="text-sm text-muted-fg">داده‌ای وجود ندارد.</p>
                 ) : (
                   student.subjects.map((subject) => (
                     <div key={subject.subject} className="flex justify-between text-sm">
@@ -411,7 +411,7 @@ export function ExamAnalyticsWorkspace() {
               <h2 className="text-sm font-extrabold">دقت مباحث</h2>
               <div className="mt-2 space-y-2">
                 {student.topics.length === 0 ? (
-                  <p className="text-sm text-muted-fg">داده\u200cای وجود ندارد.</p>
+                  <p className="text-sm text-muted-fg">داده‌ای وجود ندارد.</p>
                 ) : (
                   student.topics.map((topic) => (
                     <div key={topic.topic} className="flex justify-between text-sm">

@@ -387,7 +387,7 @@ function renderWidget(
           <p className="mt-1 text-xs text-muted-fg">
             {value
               ? `${getSubjectLabel(value.subject as SubjectId)} · آماده برای شرکت`
-              : "آزمون آماده\u200cای وجود ندارد."}
+              : "آزمون آماده‌ای وجود ندارد."}
           </p>
         </div>,
         value ? `/exams/${value.examId}` : "/exams",
@@ -404,7 +404,7 @@ function renderWidget(
           <p className="mt-1 text-xs text-muted-fg">
             {value
               ? `${value.examTitle} · از ${toFaDigits(String(value.maxScore))} نمره`
-              : "هنوز آزمونی ارسال نکرده\u200cاید."}
+              : "هنوز آزمونی ارسال نکرده‌اید."}
           </p>
         </div>,
         value ? `/exams/attempts/${value.attemptId}/result` : "/exams",

@@ -5,7 +5,7 @@ import { ExamResultWorkspace } from "@/components/exams/ExamResultWorkspace";
 
 export const metadata: Metadata = {
   title: "نتیجه آزمون | Novis",
-  description: "مشاهده نمره و مرور پاسخ\u200cهای آزمون",
+  description: "مشاهده نمره و مرور پاسخ‌های آزمون",
 };
 
 type PageProps = {
