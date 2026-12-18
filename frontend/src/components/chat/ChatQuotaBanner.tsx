@@ -69,7 +69,7 @@ function QuotaNotice({
             <p className="mt-1 leading-7 text-muted-fg">
               سهمیه امروز ۱۰ سوال است. با تمدید تا {toFaDigits(PAID_DAILY_QUESTION_LIMIT)} سوال در روز برمی‌گردد.
             </p>
-            <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-10 px-4 text-sm">
+            <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-11 px-4 text-sm">
               تمدید اشتراک
             </Link>
           </div>
@@ -91,7 +91,7 @@ function QuotaNotice({
             <p className="mt-1 leading-7 text-muted-fg">
               اعتبار تا {endsLabel ?? "چند روز دیگر"} است. بعد از آن سهمیه به ۱۰ سوال در روز برمی‌گردد.
             </p>
-            <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-10 px-4 text-sm">
+            <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-11 px-4 text-sm">
               تمدید اشتراک
             </Link>
           </div>
@@ -115,7 +115,7 @@ function QuotaNotice({
               پلن رایگان {toFaDigits(limit)} سوال در روز است. با اشتراک دانش‌آموز تا{" "}
               {toFaDigits(PAID_DAILY_QUESTION_LIMIT)} سوال در روز می‌توانید همان امروز ادامه دهید.
             </p>
-            <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-10 px-4 text-sm">
+            <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-11 px-4 text-sm">
               ارتقا اشتراک
             </Link>
           </div>
@@ -157,7 +157,7 @@ function TurnErrorNotice({
           <button
             type="button"
             onClick={onRetry}
-            className="btn-secondary min-h-10 px-4 text-sm"
+            className="btn-secondary min-h-11 px-4 text-sm"
           >
             تلاش دوباره
           </button>

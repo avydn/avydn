@@ -167,7 +167,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                       href={`/chat?subject=math&prompt=${encodeURIComponent(
                         `تمرینی درباره ${topic.topic} به من بده.`,
                       )}`}
-                      className="btn-secondary inline-flex min-h-10 items-center px-3 text-xs font-bold"
+                      className="btn-secondary inline-flex min-h-11 items-center px-3 text-xs font-bold"
                     >
                       تمرین با معلم: {topic.topic}
                     </Link>

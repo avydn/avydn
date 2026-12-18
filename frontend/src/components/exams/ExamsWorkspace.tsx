@@ -307,20 +307,20 @@ export function ExamsWorkspace() {
                       {canTake ? (
                         <Link
                           href={`/exams/${exam.id}/take`}
-                          className="btn-primary inline-flex min-h-10 items-center px-3 text-sm font-bold"
+                          className="btn-primary inline-flex min-h-11 items-center px-3 text-sm font-bold"
                         >
                           شروع آزمون
                         </Link>
                       ) : null}
                       <Link
                         href={`/exams/${exam.id}`}
-                        className="inline-flex min-h-10 items-center rounded-xl border border-border px-3 text-sm font-bold"
+                        className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-sm font-bold"
                       >
                         جزئیات
                       </Link>
                       <button
                         type="button"
-                        className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-border text-muted-fg hover:text-danger"
+                        className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border text-muted-fg hover:text-danger"
                         aria-label="حذف آزمون"
                         onClick={() => requestDelete(exam)}
                       >
@@ -364,7 +364,7 @@ export function ExamsWorkspace() {
                   </div>
                   <Link
                     href={`/exams/${exam.id}/take`}
-                    className="btn-primary inline-flex min-h-10 items-center px-4 text-sm font-bold"
+                    className="btn-primary inline-flex min-h-11 items-center px-4 text-sm font-bold"
                   >
                     شروع آزمون
                   </Link>
@@ -387,7 +387,7 @@ export function ExamsWorkspace() {
               </div>
               <Link
                 href="/exams/analysis"
-                className="btn-secondary inline-flex min-h-10 items-center px-4 text-sm font-bold"
+                className="btn-secondary inline-flex min-h-11 items-center px-4 text-sm font-bold"
               >
                 باز کردن تحلیل
               </Link>

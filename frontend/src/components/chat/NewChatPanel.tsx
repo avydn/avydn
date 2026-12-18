@@ -59,7 +59,7 @@ export function NewChatPanel({
                   key={item.id}
                   type="button"
                   onClick={() => onSubjectChange(item.id)}
-                  className={`min-h-10 rounded-xl px-3.5 text-sm font-semibold transition ${
+                  className={`min-h-11 rounded-xl px-3.5 text-sm font-semibold transition ${
                     active
                       ? "bg-primary-strong text-on-primary shadow-[0_8px_20px_rgba(13,148,136,0.3)]"
                       : "border border-border bg-surface text-foreground hover:border-primary/40"

@@ -261,7 +261,7 @@ export function StudyWorkspace() {
                 <button
                   key={item}
                   type="button"
-                  className={`min-h-10 cursor-pointer rounded-lg px-3 text-sm font-bold ${range === item ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
+                  className={`min-h-11 cursor-pointer rounded-lg px-3 text-sm font-bold ${range === item ? "bg-soft text-primary-strong" : "text-muted-fg"}`}
                   onClick={() => {
                     setPage(1);
                     setRange(item);
@@ -274,7 +274,7 @@ export function StudyWorkspace() {
             <label className="flex items-center gap-2 text-sm">
               <span className="font-semibold text-muted-fg">درس</span>
               <select
-                className="field-control min-h-10 w-44"
+                className="field-control min-h-11 w-44"
                 value={subjectFilter}
                 onChange={(event) => {
                   setPage(1);

@@ -195,7 +195,7 @@ export function AdminRefundsWorkspace() {
                     <div className="flex flex-wrap gap-2">
                       <button
                         type="button"
-                        className="btn-primary inline-flex min-h-10 items-center gap-1.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+                        className="btn-primary inline-flex min-h-11 items-center gap-1.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                         disabled={busy}
                         onClick={() => requestApprove(refund)}
                       >
@@ -221,7 +221,7 @@ export function AdminRefundsWorkspace() {
                     </label>
                     <button
                       type="button"
-                      className="btn-secondary inline-flex min-h-10 items-center gap-1.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
+                      className="btn-secondary inline-flex min-h-11 items-center gap-1.5 px-4 text-sm disabled:cursor-not-allowed disabled:opacity-60"
                       disabled={busy}
                       onClick={() => requestReject(refund)}
                     >

@@ -200,7 +200,7 @@ export function ChatSidebar({
           </div>
           <button
             type="button"
-            className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-xl border border-border bg-surface lg:hidden"
+            className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-border bg-surface lg:hidden"
             onClick={onClose}
             aria-label="بستن تاریخچه"
           >
@@ -219,7 +219,7 @@ export function ChatSidebar({
                   onChange={(event) => setSearch(event.target.value)}
                   maxLength={100}
                   placeholder="جستجو در گفتگو‌ها…"
-                  className="min-h-10 w-full bg-transparent text-sm outline-none"
+                  className="min-h-11 w-full bg-transparent text-sm outline-none"
                 />
               </span>
             </label>
@@ -364,7 +364,7 @@ export function ChatSidebar({
               type="button"
               onClick={onLoadMore}
               disabled={loadingMore}
-              className="mt-2 min-h-10 w-full rounded-xl border border-border text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 min-h-11 w-full rounded-xl border border-border text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
             >
               {loadingMore ? "در حال بارگذاری…" : "بیشتر"}
             </button>

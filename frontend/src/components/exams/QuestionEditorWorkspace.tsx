@@ -439,7 +439,7 @@ export function QuestionEditorWorkspace({
               <ul className="mt-3 space-y-2">
                 {form.choices.map((choice, index) => (
                   <li key={choice.key} className="flex items-center gap-2">
-                    <label className="flex min-h-10 items-center gap-2 text-sm font-bold">
+                    <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
                       <input
                         type="radio"
                         name="correctKey"
@@ -462,7 +462,7 @@ export function QuestionEditorWorkspace({
                 <div className="mt-3 flex gap-2">
                   <button
                     type="button"
-                    className="min-h-10 rounded-xl border border-border px-3 text-sm font-bold"
+                    className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold"
                     onClick={addChoice}
                     disabled={form.choices.length >= 6}
                   >
@@ -470,7 +470,7 @@ export function QuestionEditorWorkspace({
                   </button>
                   <button
                     type="button"
-                    className="min-h-10 rounded-xl border border-border px-3 text-sm font-bold"
+                    className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold"
                     onClick={removeChoice}
                     disabled={form.choices.length <= 2}
                   >

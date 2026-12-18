@@ -365,7 +365,7 @@ export function AppShell({
 
           <button
             type="button"
-            className="ms-auto inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted-fg lg:hidden"
+            className="ms-auto inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl border border-border bg-surface text-muted-fg lg:hidden"
             onClick={() => setMobileOpen(false)}
             aria-label="بستن منو"
           >
@@ -423,7 +423,7 @@ export function AppShell({
           <button
             type="button"
             onClick={toggleCollapsed}
-            className="mb-2 hidden min-h-10 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-semibold text-muted-fg transition hover:bg-soft/50 hover:text-foreground lg:flex"
+            className="mb-2 hidden min-h-11 w-full cursor-pointer items-center justify-center gap-2 rounded-xl text-xs font-semibold text-muted-fg transition hover:bg-soft/50 hover:text-foreground lg:flex"
             aria-label={collapsed ? "گشودن نوار کناری" : "جمع کردن نوار کناری"}
           >
             {collapsed ? (
@@ -456,7 +456,7 @@ export function AppShell({
             <button
               type="button"
               onClick={() => void handleLogout()}
-              className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-surface hover:text-foreground"
+              className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-surface hover:text-foreground"
               aria-label="خروج"
               title="خروج"
             >
@@ -615,7 +615,7 @@ export function AppShell({
                         <button
                           type="button"
                           onClick={() => setMoreOpen(false)}
-                          className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
+                          className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
                           aria-label="بستن"
                         >
                           <X className="h-4 w-4" />

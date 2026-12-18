@@ -100,7 +100,7 @@ export function CustomizeDrawer({
               <button
                 type="button"
                 onClick={onClose}
-                className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
+                className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft/60 hover:text-foreground"
                 aria-label="بستن"
               >
                 <X className="h-4 w-4" />
@@ -133,7 +133,7 @@ export function CustomizeDrawer({
                       onClick={() => move(index, -1)}
                       disabled={index === 0}
                       aria-label={`بالا بردن ${WIDGET_LABELS[widget.id]}`}
-                      className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ChevronUp className="h-4 w-4" aria-hidden />
                     </button>
@@ -142,7 +142,7 @@ export function CustomizeDrawer({
                       onClick={() => move(index, 1)}
                       disabled={index === draft.length - 1}
                       aria-label={`پایین بردن ${WIDGET_LABELS[widget.id]}`}
-                      className="inline-flex min-h-10 min-w-10 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
+                      className="inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center rounded-lg text-muted-fg transition hover:bg-soft/60 hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       <ChevronDown className="h-4 w-4" aria-hidden />
                     </button>

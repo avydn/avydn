@@ -35,7 +35,7 @@ export function MessagePane({
         <button
           type="button"
           onClick={onBack}
-          className="min-h-10 rounded-xl px-2 text-sm font-bold lg:hidden"
+          className="min-h-11 rounded-xl px-2 text-sm font-bold lg:hidden"
           aria-label="بازگشت به فهرست گفتگو‌ها"
         >
           ←

@@ -200,7 +200,7 @@ export function ReportsWorkspace() {
               type="button"
               aria-pressed={period === value}
               onClick={() => setPeriod(value)}
-              className={`min-h-10 rounded-xl border px-3 text-xs font-bold ${
+              className={`min-h-11 rounded-xl border px-3 text-xs font-bold ${
                 period === value
                   ? "border-primary bg-primary/10 text-primary-deep"
                   : "border-border"
