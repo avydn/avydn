@@ -27,7 +27,8 @@ cp .env.staging.example .env.staging
 # `openssl rand -hex 32`; placeholders boot-fail, #17), ZARINPAL_MERCHANT_ID
 # (sandbox merchant), SMTP host/user/pass, SENTRY_DSN. Never commit this file.
 # env marker for ops/staging/env-detect.sh (alternative to .server-marker):
-#   NOVIS_WHERE=server  (already present in .env.staging.example)
+#   NOVIS_WHERE=server  (already present in .env.staging.example; in
+#   .env.staging it implies staging, and NOVIS_ENV=staging names it explicitly)
 echo staging > .server-marker
 docker compose --env-file .env.staging up --build -d   # also runs the one-shot `migrate` service (below) before `api` starts
 docker compose exec -T api npm run prisma:seed:questions
@@ -109,8 +110,10 @@ reload path.)
 The script refuses to run when `ops/staging/env-detect.sh` does not report
 `NOVIS_WHERE=server` + `NOVIS_ENV=staging` (so a local or unknown checkout can
 never compose up), on a dirty tree, on a checkout without `.env.staging`, on a ref
-that is not on `main`, or without a public health URL. It prints the backup file,
-deployed SHA and the rollback/`restore.sh` commands. Raw pieces, for debugging only:
+that is not on `main`, or without a public health URL. `env-detect.sh` has its
+regression tests in `ops/staging/env-detect.test.sh` (`sh` it after changing the
+detection rules) - 21 throwaway-fixture cases, no real env files or secrets. It
+prints the backup file, deployed SHA and the rollback/`restore.sh` commands. Raw pieces, for debugging only:
 
 ```bash
 sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/novis-staging && sh ops/postgres/backup.sh`
