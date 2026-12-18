@@ -20,6 +20,7 @@ import {
   MessageCircle,
   MessageSquare,
   MoreHorizontal,
+  Receipt,
   Sparkles,
   Timer,
   UserRound,
@@ -114,6 +115,11 @@ function navItemsFor(
         href: "/admin/knowledge",
         label: "دانشنامه",
         icon: BookOpen,
+      });
+      staffItems.push({
+        href: "/admin/refunds",
+        label: "استرداد‌ها",
+        icon: Receipt,
       });
     }
     staffItems.push({ href: "/profile", label: "پروفایل", icon: UserRound });

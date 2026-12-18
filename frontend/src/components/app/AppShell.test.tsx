@@ -6,10 +6,12 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: vi.fn() }),
 }));
 
+const authState = vi.hoisted(() => ({ role: "student" }));
+
 vi.mock("@/contexts/auth-context", () => ({
   useAuth: () => ({
     user: {
-      role: "student",
+      role: authState.role,
       profile: { completed: true, fullName: "سارا احمدی" },
     },
     logout: vi.fn(),
@@ -126,4 +128,32 @@ describe("AppShell page titles (#48)", () => {
     expect(pageTitle("/exams/new/")).toBe("ساخت آزمون");
     expect(pageTitle("/chat/history/")).toBe("تاریخچه گفتگو");
   });
+});
+
+describe("AppShell admin navigation (#184)", () => {
+  function renderAs(role: string) {
+    authState.role = role;
+    try {
+      return renderToStaticMarkup(
+        <AppShell>
+          <p>محتوا</p>
+        </AppShell>,
+      );
+    } finally {
+      authState.role = "student";
+    }
+  }
+
+  it("shows the refunds item to platform admins", () => {
+    const html = renderAs("platform_admin");
+    expect(html).toContain('href="/admin/refunds"');
+    expect(html).toContain("استرداد‌ها");
+  });
+
+  it.each(["student", "parent", "teacher", "school_admin"])(
+    "never shows the refunds item to %s",
+    (role) => {
+      expect(renderAs(role)).not.toContain('href="/admin/refunds"');
+    },
+  );
 });
