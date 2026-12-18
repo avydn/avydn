@@ -16,6 +16,11 @@
 #   ALERT_WEBHOOK        Webhook URL for failure alerts (optional)
 set -eu
 
+# Dumps contain PII (users, students, parents, messages): never let them be
+# world-readable. 077 makes new files 0600 and new dirs 0700 regardless of the
+# caller's umask (systemd unit, deploy.sh, or a manual shell) - issue #130.
+umask 077
+
 BACKUP_DIR="${BACKUP_DIR:-./backups}"
 RETENTION_DAYS="${RETENTION_DAYS:-7}"
 POSTGRES_USER_VAL="${POSTGRES_USER:-novis}"
@@ -32,7 +37,7 @@ MINIO_USE_SSL="${MINIO_USE_SSL:-false}"
 ALERT_EMAIL="${ALERT_EMAIL:-}"
 ALERT_WEBHOOK="${ALERT_WEBHOOK:-}"
 
-mkdir -p "$BACKUP_DIR"
+mkdir -p -m 700 "$BACKUP_DIR"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 OUT="$BACKUP_DIR/novis-$STAMP.dump"
 
@@ -60,8 +65,17 @@ case "$RETENTION_DAYS" in
   ''|*[!0-9]*) fail "RETENTION_DAYS must be a non-negative integer (got: $RETENTION_DAYS)" ;;
 esac
 
+# Harden an existing backup directory too: `mkdir -m` only applies to newly
+# created dirs, and older deployments created it 0755.
+chmod 700 "$BACKUP_DIR" 2>/dev/null \
+  || fail "Could not restrict permissions on backup directory: $BACKUP_DIR"
+
 # --- 1. Create dump ---
 log "Starting backup to $OUT"
+# Pre-create the dump owner-only: the redirection below does not re-apply the
+# umask to a file that already exists (e.g. a same-second re-run).
+: > "$OUT"
+chmod 600 "$OUT"
 docker compose exec -T postgres pg_dump \
   -U "$POSTGRES_USER_VAL" \
   -d "$POSTGRES_DB_VAL" \
