@@ -55,6 +55,7 @@
     "@nestjs/throttler": "^6.8.0",
     "@prisma/adapter-pg": "^7.10.1",
     "@prisma/client": "^7.10.1",
+    "@smithy/node-http-handler": "^4.14.2",
     "bcrypt": "^6.0.0",
     "bullmq": "^6.7.14",
     "class-transformer": "^0.5.1",

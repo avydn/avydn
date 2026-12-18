@@ -6,6 +6,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import { Logger } from '@nestjs/common';
+import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { MediaDomainError } from '../domain/media.errors';
 import type { ObjectStorage, PutObjectInput } from './object-storage';
 
@@ -20,7 +21,25 @@ export type MinioStorageConfig = {
   publicPort: number;
   publicUseSsl: boolean;
   signedUrlTtlSeconds: number;
+  connectTimeoutMs?: number;
+  requestTimeoutMs?: number;
 };
+
+// Bounded S3 waits (#123). The AWS SDK defaults both to 0 (no cap), so a
+// suspended storage endpoint can pin an upload request indefinitely.
+export const DEFAULT_STORAGE_CONNECTION_TIMEOUT_MS = 2_000;
+export const DEFAULT_STORAGE_REQUEST_TIMEOUT_MS = 30_000;
+
+function createRequestHandler(config: MinioStorageConfig): NodeHttpHandler {
+  return new NodeHttpHandler({
+    connectionTimeout:
+      config.connectTimeoutMs ?? DEFAULT_STORAGE_CONNECTION_TIMEOUT_MS,
+    requestTimeout:
+      config.requestTimeoutMs ?? DEFAULT_STORAGE_REQUEST_TIMEOUT_MS,
+    // Without this the SDK only warns when the request deadline passes.
+    throwOnRequestTimeout: true,
+  });
+}
 
 function origin(endpoint: string, port: number, useSsl: boolean): string {
   const protocol = useSsl ? 'https' : 'http';
@@ -44,6 +63,7 @@ export class MinioObjectStorage implements ObjectStorage {
       endpoint: origin(config.endpoint, config.port, config.useSsl),
       forcePathStyle: true,
       credentials,
+      requestHandler: createRequestHandler(config),
     });
     this.signer = new S3Client({
       region: 'us-east-1',
@@ -54,6 +74,7 @@ export class MinioObjectStorage implements ObjectStorage {
       ),
       forcePathStyle: true,
       credentials,
+      requestHandler: createRequestHandler(config),
     });
   }
 
