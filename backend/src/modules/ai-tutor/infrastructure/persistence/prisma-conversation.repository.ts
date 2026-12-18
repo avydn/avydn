@@ -76,47 +76,115 @@ export class PrismaConversationRepository implements ConversationRepository {
     studentId: string,
     query: ListConversationsQuery = {},
   ): Promise<ListConversationsResult> {
-    const rows = await this.prisma.conversation.findMany({
-      where: {
-        studentId,
-        ...(query.archived === undefined
-          ? {}
-          : query.archived
-            ? { archivedAt: { not: null } }
-            : { archivedAt: null }),
-      },
-      orderBy: { lastMessageAt: 'desc' },
-      include: {
-        messages: {
-          orderBy: { createdAt: 'asc' },
-          include: messageInclude,
-        },
-      },
-    });
+    const page = Math.max(1, query.page ?? 1);
+    const pageSize = query.pageSize ?? 20;
+    const needle = (query.q ?? '').trim();
+    const where: Prisma.ConversationWhereInput = {
+      studentId,
+      ...(query.archived === undefined
+        ? {}
+        : query.archived
+          ? { archivedAt: { not: null } }
+          : { archivedAt: null }),
+      ...(needle
+        ? {
+            OR: [
+              { title: { contains: needle, mode: 'insensitive' } },
+              {
+                messages: {
+                  some: {
+                    content: { contains: needle, mode: 'insensitive' },
+                  },
+                },
+              },
+            ],
+          }
+        : {}),
+    };
 
-    const needle = (query.q ?? '').trim().toLocaleLowerCase('fa');
-    const summaries = rows
-      .map((row) => ({
+    // #121: paginate in the database and select only what the summary needs
+    // (latest user message for the preview); the cost no longer grows with
+    // the conversation history.
+    const [total, rows] = await Promise.all([
+      this.prisma.conversation.count({ where }),
+      this.prisma.conversation.findMany({
+        where,
+        // id breaks lastMessageAt ties so page boundaries are stable.
+        orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        select: {
+          id: true,
+          subject: true,
+          title: true,
+          archivedAt: true,
+          updatedAt: true,
+          messages: {
+            where: { role: 'user' },
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              role: true,
+              content: true,
+              attachments: { select: { id: true }, take: 1 },
+            },
+          },
+        },
+      }),
+    ]);
+
+    if (rows.length === 0) {
+      return { items: [], total, page, pageSize };
+    }
+
+    const ids = rows.map((row) => row.id);
+    // Welcome-only conversations have no user message; their preview falls
+    // back to the latest message, preserving previewFromMessages behavior.
+    const withoutUserMessage = rows
+      .filter((row) => row.messages.length === 0)
+      .map((row) => row.id);
+    const fallbackPreviewQuery =
+      withoutUserMessage.length === 0
+        ? Promise.resolve(
+            [] as Array<{ conversationId: string; content: string }>,
+          )
+        : this.prisma.message.findMany({
+            where: { conversationId: { in: withoutUserMessage } },
+            orderBy: { createdAt: 'desc' },
+            distinct: ['conversationId'],
+            select: { conversationId: true, content: true },
+          });
+
+    const [counts, fallbackMessages] = await Promise.all([
+      this.prisma.message.groupBy({
+        by: ['conversationId'],
+        where: { conversationId: { in: ids }, role: { not: 'system' } },
+        _count: { _all: true },
+      }),
+      fallbackPreviewQuery,
+    ]);
+
+    const countByConversation = new Map(
+      counts.map((row) => [row.conversationId, row._count._all]),
+    );
+    const fallbackPreview = new Map(
+      fallbackMessages.map((row) => [row.conversationId, row.content]),
+    );
+
+    return {
+      items: rows.map((row) => ({
         id: row.id,
         subject: row.subject,
         title: row.title,
-        preview: previewFromMessages(row.messages),
+        preview:
+          row.messages.length > 0
+            ? previewFromMessages(row.messages)
+            : (fallbackPreview.get(row.id) ?? ''),
         updatedAt: row.updatedAt,
-        messageCount: row.messages.filter((item) => item.role !== 'system')
-          .length,
+        messageCount: countByConversation.get(row.id) ?? 0,
         archivedAt: row.archivedAt,
-      }))
-      .filter(
-        (item) =>
-          !needle ||
-          item.title.toLocaleLowerCase('fa').includes(needle) ||
-          item.preview.toLocaleLowerCase('fa').includes(needle),
-      );
-    const page = query.page ?? 1;
-    const pageSize = query.pageSize ?? 20;
-    return {
-      items: summaries.slice((page - 1) * pageSize, page * pageSize),
-      total: summaries.length,
+      })),
+      total,
       page,
       pageSize,
     };

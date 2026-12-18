@@ -67,6 +67,8 @@ export class InMemoryConversationRepository implements ConversationRepository {
     query: ListConversationsQuery = {},
   ): Promise<ListConversationsResult> {
     const needle = (query.q ?? '').trim().toLocaleLowerCase('fa');
+    const page = Math.max(1, query.page ?? 1);
+    const pageSize = query.pageSize ?? 20;
     const items = [...this.conversations.values()]
       .filter((item) => item.studentId === studentId)
       .filter((item) =>
@@ -76,7 +78,21 @@ export class InMemoryConversationRepository implements ConversationRepository {
             ? item.archivedAt != null
             : item.archivedAt == null,
       )
-      .sort((a, b) => b.lastMessageAt.getTime() - a.lastMessageAt.getTime())
+      // #121: parity with the Prisma search, which matches any message
+      // content, not only the latest preview.
+      .filter(
+        (item) =>
+          !needle ||
+          item.title.toLocaleLowerCase('fa').includes(needle) ||
+          item.messages.some((message) =>
+            message.content.toLocaleLowerCase('fa').includes(needle),
+          ),
+      )
+      .sort(
+        (a, b) =>
+          b.lastMessageAt.getTime() - a.lastMessageAt.getTime() ||
+          b.id.localeCompare(a.id),
+      )
       .map((item) => ({
         id: item.id,
         subject: item.subject,
@@ -87,15 +103,7 @@ export class InMemoryConversationRepository implements ConversationRepository {
           (message) => message.role !== 'system',
         ).length,
         archivedAt: item.archivedAt ?? null,
-      }))
-      .filter(
-        (item) =>
-          !needle ||
-          item.title.toLocaleLowerCase('fa').includes(needle) ||
-          item.preview.toLocaleLowerCase('fa').includes(needle),
-      );
-    const page = query.page ?? 1;
-    const pageSize = query.pageSize ?? 20;
+      }));
     return {
       items: items.slice((page - 1) * pageSize, page * pageSize),
       total: items.length,
