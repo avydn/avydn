@@ -48,6 +48,14 @@ export const envSchema = z
     MINIO_PUBLIC_ENDPOINT: z.string().optional(),
     MINIO_PUBLIC_PORT: z.coerce.number().int().positive().optional(),
     MINIO_PUBLIC_USE_SSL: z.union([z.boolean(), z.string()]).optional(),
+    // S3 request timeouts (#123): AWS SDK defaults both to 0 (no cap), so a
+    // suspended storage endpoint can pin an upload indefinitely.
+    MINIO_CONNECT_TIMEOUT_MS: z.coerce.number().int().positive().default(2_000),
+    MINIO_REQUEST_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(30_000),
 
     OCR_PROVIDER: z.enum(['tesseract', 'google-vision', 'fake']).optional(),
     GOOGLE_VISION_API_KEY: z.string().optional().default(''),
@@ -102,6 +110,20 @@ export const envSchema = z
       .default(false),
     MAIL_FROM: z.string().optional().default('Novis <noreply@novis.app>'),
     MAIL_TLS_SERVERNAME: z.string().optional().default(''),
+    // SMTP timeouts (#123): nodemailer defaults are 2 min to connect, 30 s for
+    // the greeting and 10 min of socket inactivity, which pins the signup or
+    // password-reset request that awaits the send.
+    MAIL_CONNECTION_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10_000),
+    MAIL_GREETING_TIMEOUT_MS: z.coerce
+      .number()
+      .int()
+      .positive()
+      .default(10_000),
+    MAIL_SOCKET_TIMEOUT_MS: z.coerce.number().int().positive().default(60_000),
 
     SENTRY_DSN: z.string().optional().default(''),
     SENTRY_ENVIRONMENT: z.string().optional().default(''),
