@@ -2,6 +2,12 @@ import { Logger } from '@nestjs/common';
 import * as nodemailer from 'nodemailer';
 import type { MailMessage, Mailer } from '../domain/mailer';
 
+// Bounded SMTP waits (#123). nodemailer defaults: 2 min connect, 30 s
+// greeting, 10 min socket inactivity - a hung mail server pins the request.
+export const DEFAULT_SMTP_CONNECTION_TIMEOUT_MS = 10_000;
+export const DEFAULT_SMTP_GREETING_TIMEOUT_MS = 10_000;
+export const DEFAULT_SMTP_SOCKET_TIMEOUT_MS = 60_000;
+
 export type SmtpMailerOptions = {
   host: string;
   port: number;
@@ -14,6 +20,9 @@ export type SmtpMailerOptions = {
    * Certificate validation stays on; only the presented name changes.
    */
   tlsServername?: string;
+  connectionTimeoutMs?: number;
+  greetingTimeoutMs?: number;
+  socketTimeoutMs?: number;
 };
 
 export class SmtpMailer implements Mailer {
@@ -33,6 +42,11 @@ export class SmtpMailer implements Mailer {
       ...(tlsServername.length > 0
         ? { tls: { servername: tlsServername } }
         : {}),
+      connectionTimeout:
+        options.connectionTimeoutMs ?? DEFAULT_SMTP_CONNECTION_TIMEOUT_MS,
+      greetingTimeout:
+        options.greetingTimeoutMs ?? DEFAULT_SMTP_GREETING_TIMEOUT_MS,
+      socketTimeout: options.socketTimeoutMs ?? DEFAULT_SMTP_SOCKET_TIMEOUT_MS,
     });
   }
 
