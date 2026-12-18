@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   CHAT_HISTORY_PAGE_SIZE,
   CHAT_SIDEBAR_PAGE_SIZE,
+  firstPageWindow,
   hasMoreHistory,
   hasMoreInWindow,
   isCurrentHistoryRequest,
@@ -115,6 +116,28 @@ describe("chat history window (#183)", () => {
       query: "ریاضی",
       page: 2,
     });
+  });
+
+  it("rewinds the window when page 1 replaces the list", () => {
+    // A manual retry succeeded while page 2 was loaded: the list is page 1
+    // again, so keeping page 2 would hide "بیشتر" and the next request would
+    // ask for page 3 over a page-1 list.
+    expect(firstPageWindow({ query: "ریاضی", page: 2 }, "ریاضی")).toEqual({
+      query: "ریاضی",
+      page: 1,
+    });
+  });
+
+  it("never rewinds a newer query's window after a page-1 replace", () => {
+    const newer = { query: "فیزیک", page: 1 };
+    expect(firstPageWindow(newer, "ریاضی")).toBe(newer);
+    const newerPaged = { query: "فیزیک", page: 2 };
+    expect(firstPageWindow(newerPaged, "ریاضی")).toBe(newerPaged);
+  });
+
+  it("keeps the same window object when already on page 1", () => {
+    const window = { query: "ریاضی", page: 1 };
+    expect(firstPageWindow(window, "ریاضی")).toBe(window);
   });
 
   it("head refresh follows the server order and keeps extra pages after it", () => {

@@ -20,6 +20,7 @@ import {
 } from "@/lib/api/chat";
 import {
   CHAT_SIDEBAR_PAGE_SIZE,
+  firstPageWindow,
   hasMoreInWindow,
   isCurrentHistoryRequest,
   loadedWindow,
@@ -57,6 +58,33 @@ type ChatWorkspaceProps = {
 
 function isSubjectId(value: string | null): value is SubjectId {
   return Boolean(value && SUBJECTS.some((item) => item.id === value));
+}
+
+type WorkspaceHistoryBannerProps = {
+  message: string | null;
+  sidebarOpen: boolean;
+  onRetry: () => void;
+};
+
+/**
+ * Mobile mirror of the drawer's history error (#183). While the drawer is
+ * open it already shows the same alert, so rendering this one too would
+ * announce the failure twice; the banner is therefore hidden until the
+ * drawer closes again.
+ */
+export function WorkspaceHistoryBanner({
+  message,
+  sidebarOpen,
+  onRetry,
+}: WorkspaceHistoryBannerProps) {
+  if (!message || sidebarOpen) return null;
+  return (
+    <ChatHistoryError
+      message={message}
+      onRetry={onRetry}
+      className="mx-4 mt-2 lg:hidden"
+    />
+  );
 }
 
 export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
@@ -140,6 +168,10 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       setSummaries(nextList.items);
       setHistoryTotal(nextList.total);
       setUsage(nextUsage);
+      // The list now holds exactly page 1: rewind the window too, guarded by
+      // query like load-more, so a retry during paging cannot leave "بیشتر"
+      // hidden while the next request would skip over unloaded pages (#183).
+      setHistory((current) => firstPageWindow(current, history.query));
     } catch (err) {
       if (seq !== historyRequestRef.current) return;
       // Kept as a sidebar error with a manual retry (#183): the error state
@@ -681,13 +713,11 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
 
         {/* Mobile reaches the history through a drawer: a failed list load
             also surfaces here, with its retry, while the drawer is closed. */}
-        {historyError ? (
-          <ChatHistoryError
-            message={historyError}
-            onRetry={() => void loadFirstPage()}
-            className="mx-4 mt-2 lg:hidden"
-          />
-        ) : null}
+        <WorkspaceHistoryBanner
+          message={historyError}
+          sidebarOpen={sidebarOpen}
+          onRetry={() => void loadFirstPage()}
+        />
 
         {exportError ? (
           <div

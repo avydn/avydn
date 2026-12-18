@@ -103,6 +103,22 @@ export function loadedWindow(
 }
 
 /**
+ * Records a successful page-1 replace (#183): the list now holds exactly page
+ * 1, so the window must follow it back. Without the rewind, a manual retry
+ * while page 2 was loaded leaves `hasMoreInWindow` hiding "بیشتر" with rows
+ * still unloaded, and the next "بیشتر" would request page 3 over a page-1
+ * list. Like `loadedWindow`, it is guarded by query: a response that settles
+ * after a newer search must never rewind that search's window.
+ */
+export function firstPageWindow(
+  current: HistoryWindow,
+  query: string,
+): HistoryWindow {
+  if (current.query !== query || current.page === 1) return current;
+  return { query, page: 1 };
+}
+
+/**
  * Refreshes the head of the list after a turn/metadata change while keeping
  * the pages loaded with "بیشتر" (#183): the head follows the server order
  * (lastMessageAt desc, so the active conversation moves to the top after a
