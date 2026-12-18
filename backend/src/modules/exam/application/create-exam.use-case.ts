@@ -56,27 +56,27 @@ export class CreateExamUseCase {
       );
     }
 
-    await this.quota.consume(authUser);
-
-    return this.exams.create({
-      id: randomUUID(),
-      creatorUserId: authUser.id,
-      ownerStudentId: owner.ownerStudentId,
-      title: valid.title,
-      grade: valid.grade,
-      subject: valid.subject,
-      topic: valid.topic,
-      difficulty: valid.difficulty,
-      status: 'ready',
-      includeAnswerKey: valid.includeAnswerKey,
-      access: valid.access,
-      durationMinutes: valid.durationMinutes,
-      questions: valid.questionIds.map((questionId, index) => ({
+    return this.quota.runWithQuota(authUser, () =>
+      this.exams.create({
         id: randomUUID(),
-        questionId,
-        sortOrder: index + 1,
-        points: 1,
-      })),
-    });
+        creatorUserId: authUser.id,
+        ownerStudentId: owner.ownerStudentId,
+        title: valid.title,
+        grade: valid.grade,
+        subject: valid.subject,
+        topic: valid.topic,
+        difficulty: valid.difficulty,
+        status: 'ready',
+        includeAnswerKey: valid.includeAnswerKey,
+        access: valid.access,
+        durationMinutes: valid.durationMinutes,
+        questions: valid.questionIds.map((questionId, index) => ({
+          id: randomUUID(),
+          questionId,
+          sortOrder: index + 1,
+          points: 1,
+        })),
+      }),
+    );
   }
 }
