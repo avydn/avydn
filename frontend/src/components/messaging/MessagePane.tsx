@@ -6,6 +6,7 @@ import {
   EMPTY_THREAD_PANE_MESSAGE,
 } from "@/lib/messaging/empty-inbox";
 import type { DirectMessage, ThreadSummary } from "@/lib/messaging/types";
+import { ErrorState } from "@/components/ui/ErrorState";
 import { MessageComposer } from "./MessageComposer";
 
 type MessagePaneProps = {
@@ -13,6 +14,9 @@ type MessagePaneProps = {
   messages: DirectMessage[];
   currentUserId: string | null;
   loading: boolean;
+  /** Message-load failure; kept inside the pane so the thread header stays. */
+  error?: string | null;
+  onRetry?: () => void;
   sending: boolean;
   onSend: (content: string) => Promise<boolean>;
   onBack: () => void;
@@ -23,6 +27,8 @@ export function MessagePane({
   messages,
   currentUserId,
   loading,
+  error = null,
+  onRetry,
   sending,
   onSend,
   onBack,
@@ -61,6 +67,8 @@ export function MessagePane({
               <div key={item} className="h-12 animate-pulse rounded-xl bg-soft/40" />
             ))}
           </div>
+        ) : error ? (
+          <ErrorState message={error} onRetry={onRetry} />
         ) : messages.length === 0 ? (
           <p className="text-sm text-muted-fg">
             {thread
