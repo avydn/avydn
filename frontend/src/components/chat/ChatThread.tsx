@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef } from "react";
-import { BookOpen, Sparkles } from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { useReducedMotion } from "framer-motion";
+import { ArrowDown, BookOpen, Sparkles } from "lucide-react";
 import type {
   ChatCitation,
   ChatMessage,
@@ -9,6 +10,7 @@ import type {
   ChatToolStatus,
 } from "@/lib/chat/types";
 import { toFaDigits } from "@/lib/calendar/jalali";
+import { isNearBottom, resolveScrollBehavior } from "@/lib/chat/autoscroll";
 
 type ChatThreadProps = {
   messages: ChatMessage[];
@@ -48,11 +50,46 @@ export function ChatThread({
   ocrNotice,
   toolStatus,
 }: ChatThreadProps) {
-  const bottomRef = useRef<HTMLDivElement>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Ref for the effect (no re-subscribe per scroll tick), state for the button.
+  const nearBottomRef = useRef(true);
+  const [nearBottom, setNearBottom] = useState(true);
+  const reduceMotion = useReducedMotion() ?? false;
+  const streaming = pending && streamingText !== null;
+
+  const handleScroll = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const near = isNearBottom({
+      scrollHeight: el.scrollHeight,
+      scrollTop: el.scrollTop,
+      clientHeight: el.clientHeight,
+    });
+    nearBottomRef.current = near;
+    setNearBottom((previous) => (previous === near ? previous : near));
+  }, []);
+
+  const scrollToBottom = useCallback(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: resolveScrollBehavior({ streaming: false, reduceMotion }),
+    });
+    nearBottomRef.current = true;
+    setNearBottom(true);
+  }, [reduceMotion]);
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [messages, pending, streamingText]);
+    // Keep the reader's position: only follow when they were already at the end.
+    if (!nearBottomRef.current) return;
+    const el = containerRef.current;
+    if (!el) return;
+    el.scrollTo({
+      top: el.scrollHeight,
+      behavior: resolveScrollBehavior({ streaming, reduceMotion }),
+    });
+  }, [messages, pending, streamingText, streaming, reduceMotion]);
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
@@ -63,7 +100,11 @@ export function ChatThread({
         </h1>
       </div>
 
-      <div className="flex-1 overflow-y-auto px-4 py-5 sm:px-6">
+      <div
+        ref={containerRef}
+        onScroll={handleScroll}
+        className="flex-1 overflow-y-auto px-4 py-5 sm:px-6"
+      >
         <ul className="mx-auto flex max-w-3xl flex-col gap-4">
           {messages.map((message) => {
             if (message.role === "system") return null;
@@ -150,7 +191,18 @@ export function ChatThread({
             </li>
           ) : null}
         </ul>
-        <div ref={bottomRef} />
+        {!nearBottom ? (
+          <div className="pointer-events-none sticky bottom-0 flex justify-center pt-2">
+            <button
+              type="button"
+              onClick={scrollToBottom}
+              className="pointer-events-auto inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full border border-border/80 bg-surface px-4 text-xs font-bold text-primary-deep shadow-[0_8px_24px_rgba(5,47,46,0.18)] transition-colors hover:bg-background focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+            >
+              <ArrowDown className="h-4 w-4" aria-hidden />
+              رفتن به آخرین پیام
+            </button>
+          </div>
+        ) : null}
       </div>
     </div>
   );
