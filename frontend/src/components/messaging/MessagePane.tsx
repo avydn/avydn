@@ -1,6 +1,10 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import {
+  COMPOSER_AWAITING_THREAD_PLACEHOLDER,
+  EMPTY_THREAD_PANE_MESSAGE,
+} from "@/lib/messaging/empty-inbox";
 import type { DirectMessage, ThreadSummary } from "@/lib/messaging/types";
 import { MessageComposer } from "./MessageComposer";
 
@@ -45,7 +49,7 @@ export function MessagePane({
             {thread?.subject ?? "پشتیبانی (دمو)"}
           </h2>
           <p className="text-[11px] text-muted-fg">
-            پشتیبانی دمو — پاسخ‌ها خودکار و آزمایشیاند
+            پشتیبانی دمو — پاسخ‌ها خودکار و آزمایشی‌اند
           </p>
         </div>
       </header>
@@ -59,7 +63,9 @@ export function MessagePane({
           </div>
         ) : messages.length === 0 ? (
           <p className="text-sm text-muted-fg">
-            هنوز پیامی وجود ندارد. اولین پیام را بفرستید تا گفتگو با پشتیبانی شروع شود.
+            {thread
+              ? "هنوز پیامی وجود ندارد. اولین پیام را بفرستید تا گفتگو با پشتیبانی شروع شود."
+              : EMPTY_THREAD_PANE_MESSAGE}
           </p>
         ) : (
           <ul className="mx-auto flex max-w-3xl flex-col gap-3">
@@ -93,7 +99,11 @@ export function MessagePane({
         <div ref={bottomRef} />
       </div>
 
-      <MessageComposer onSend={onSend} disabled={sending} />
+      <MessageComposer
+        onSend={onSend}
+        disabled={sending || !thread}
+        placeholder={thread ? "پیام خود را بنویسید…" : COMPOSER_AWAITING_THREAD_PLACEHOLDER}
+      />
     </section>
   );
 }

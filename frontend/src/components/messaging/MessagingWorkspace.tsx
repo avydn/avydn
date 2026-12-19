@@ -11,7 +11,9 @@ import {
 } from "@/lib/api/messaging";
 import { MessagingError, type DirectMessage, type ThreadSummary } from "@/lib/messaging/types";
 import { pollDelay, startPollTimer } from "@/lib/messaging/poll-backoff";
-import { sendFirstMessage } from "@/lib/messaging/first-send";
+import { retryAction, type RetryKind } from "@/lib/messaging/retry";
+import { sendInThread } from "@/lib/messaging/send-in-thread";
+import { startSupportThread } from "@/lib/messaging/start-thread";
 import { DashboardPage, DashboardSkeleton } from "@/components/dashboard/ui";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { MessagePane } from "./MessagePane";
@@ -29,7 +31,9 @@ export function MessagingWorkspace() {
   const [loading, setLoading] = useState(true);
   const [messagesLoading, setMessagesLoading] = useState(false);
   const [sending, setSending] = useState(false);
+  const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [retryKind, setRetryKind] = useState<RetryKind>("load");
   const [mobilePane, setMobilePane] = useState(false);
   const readTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failureCount = useRef(0);
@@ -50,7 +54,10 @@ export function MessagingWorkspace() {
         if (!cancelled && next.length > 0) setActiveId((current) => current ?? next[0].id);
       })
       .catch((err: unknown) => {
-        if (!cancelled) setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید."));
+        if (!cancelled) {
+          setRetryKind("load");
+          setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید."));
+        }
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -64,10 +71,13 @@ export function MessagingWorkspace() {
     setMessagesLoading(true);
     try {
       setMessages(await listMessages(threadId));
+      // Whatever failed before, a loaded thread is the retry target now.
+      setRetryKind("load");
       setThreads((current) =>
         current.map((thread) => (thread.id === threadId ? { ...thread, unreadCount: 0 } : thread)),
       );
     } catch (err) {
+      setRetryKind("load");
       setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید."));
     } finally {
       setMessagesLoading(false);
@@ -108,6 +118,29 @@ export function MessagingWorkspace() {
     };
   }, [activeId, messages.length]);
 
+  /** Empty inbox: create the support thread and select it (#190). */
+  async function handleStart(): Promise<void> {
+    if (starting) return;
+    setStarting(true);
+    setError(null);
+    const outcome = await startSupportThread(openSupportThread);
+    if (outcome.status === "started") {
+      const thread = outcome.thread;
+      setThreads((current) =>
+        current.some((item) => item.id === thread.id)
+          ? current.map((item) => (item.id === thread.id ? thread : item))
+          : [thread, ...current],
+      );
+      setActiveId(thread.id);
+      setMobilePane(true);
+      setRetryKind("load");
+    } else {
+      setRetryKind("start");
+      setError(messageOf(outcome.error, "باز کردن گفتگو ناموفق بود. دوباره تلاش کنید."));
+    }
+    setStarting(false);
+  }
+
   async function handleSend(content: string): Promise<boolean> {
     const optimistic: DirectMessage = {
       id: `pending-${Date.now()}`,
@@ -117,27 +150,24 @@ export function MessagingWorkspace() {
     };
     setMessages((current) => [...current, optimistic]);
     setSending(true);
+    setError(null);
     try {
+      // Without a selected thread, the support thread is opened first and
+      // the typed content is sent into it (#116/#190).
+      const { threadId, message } = await sendInThread({
+        activeId,
+        content,
+        openThread: openSupportThread,
+        send: sendMessage,
+      });
+      setMessages((current) =>
+        current.map((item) => (item.id === optimistic.id ? message : item)),
+      );
       if (!activeId) {
-        // Empty inbox: the first message must open the support thread first (#116).
-        const { threadId, message } = await sendFirstMessage({
-          content,
-          openThread: openSupportThread,
-          send: sendMessage,
-        });
-        setMessages((current) =>
-          current.map((item) => (item.id === optimistic.id ? message : item)),
-        );
         setActiveId(threadId);
         setMobilePane(true);
         // The activeId effect reloads the thread (welcome + sent message).
-        await refreshThreads().catch(() => undefined);
-        return true;
       }
-      const saved = await sendMessage(activeId, content);
-      setMessages((current) =>
-        current.map((item) => (item.id === optimistic.id ? saved : item)),
-      );
       // The message is saved; a thread-list refresh failure must not turn
       // this into a "failed" send that restores the draft (#129).
       await refreshThreads().catch(() => undefined);
@@ -145,6 +175,7 @@ export function MessagingWorkspace() {
     } catch (err) {
       // `false` keeps the typed text in the composer (#129).
       setMessages((current) => current.filter((item) => item.id !== optimistic.id));
+      setRetryKind("load");
       setError(messageOf(err, "ارسال پیام ناموفق بود. دوباره تلاش کنید."));
       return false;
     } finally {
@@ -153,7 +184,6 @@ export function MessagingWorkspace() {
   }
 
   const active = threads.find((thread) => thread.id === activeId) ?? null;
-  const emptyInbox = threads.length === 0;
 
   function retryLoad() {
     setError(null);
@@ -162,8 +192,19 @@ export function MessagingWorkspace() {
       .then((next) => {
         if (next.length > 0) setActiveId((current) => current ?? next[0].id);
       })
-      .catch((err: unknown) => setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود.")))
+      .catch((err: unknown) => {
+        setRetryKind("load");
+        setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود."));
+      })
       .finally(() => setLoading(false));
+  }
+
+  function retryFailed() {
+    if (retryAction(retryKind, threads.length > 0) === "start") {
+      void handleStart();
+      return;
+    }
+    retryLoad();
   }
 
   if (loading) {
@@ -173,13 +214,13 @@ export function MessagingWorkspace() {
   return (
     <DashboardPage className="!py-0 lg:!py-6">
       {error ? (
-        <ErrorState message={error} onRetry={retryLoad} className="mb-3" />
+        <ErrorState message={error} onRetry={retryFailed} className="mb-3" />
       ) : null}
       <div className="grid h-[calc(100dvh-8rem)] min-h-0 overflow-hidden rounded-2xl border border-border/70 bg-surface/80 lg:h-[calc(100dvh-11rem)] lg:grid-cols-[20rem_minmax(0,1fr)]">
         <aside
           className={`${
-            emptyInbox ? "hidden lg:flex" : mobilePane ? "hidden" : "flex"
-          } min-h-0 flex-col border-e border-border/70`}
+            mobilePane ? "hidden" : "flex"
+          } min-h-0 flex-col border-e border-border/70 lg:flex`}
         >
           <div className="border-b border-border/70 px-4 py-3">
             <h1 className="text-base font-extrabold">پیام‌ها</h1>
@@ -189,6 +230,8 @@ export function MessagingWorkspace() {
             <ThreadList
               threads={threads}
               activeId={activeId}
+              starting={starting}
+              onStart={() => void handleStart()}
               onSelect={(id) => {
                 setActiveId(id);
                 setMobilePane(true);
@@ -197,9 +240,7 @@ export function MessagingWorkspace() {
           </div>
         </aside>
         <div
-          className={`${
-            emptyInbox || mobilePane ? "flex" : "hidden lg:flex"
-          } min-h-0 flex-col`}
+          className={`${mobilePane ? "flex" : "hidden lg:flex"} min-h-0 flex-col`}
         >
           <MessagePane
             thread={active}

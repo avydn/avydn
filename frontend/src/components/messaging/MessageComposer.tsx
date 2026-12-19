@@ -7,9 +7,11 @@ import { draftAfterSend, runMessageSend } from "@/lib/messaging/send-flow";
 export function MessageComposer({
   onSend,
   disabled,
+  placeholder = "پیام خود را بنویسید…",
 }: {
   onSend: (content: string) => Promise<boolean>;
   disabled?: boolean;
+  placeholder?: string;
 }) {
   const [value, setValue] = useState("");
   const [pending, setPending] = useState(false);
@@ -41,10 +43,10 @@ export function MessageComposer({
       <textarea
         value={value}
         onChange={(event) => setValue(event.target.value)}
-        disabled={pending}
+        disabled={pending || disabled}
         rows={2}
         maxLength={2000}
-        placeholder="پیام خود را بنویسید…"
+        placeholder={placeholder}
         aria-label="متن پیام"
         className="field-control min-h-11 flex-1 resize-none"
       />
