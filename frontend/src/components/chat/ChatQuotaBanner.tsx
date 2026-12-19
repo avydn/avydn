@@ -30,17 +30,19 @@ export function ChatQuotaBanner({
     errorCode,
   });
 
+  // Independent banner parts (#193): the turn error always comes first so a
+  // quota notice can never push it (or its retry) out of sight.
   return (
     <>
+      {showError && error ? (
+        <TurnErrorNotice message={error} onRetry={onRetry} />
+      ) : null}
       {quota ? (
         <QuotaNotice
           kind={quota}
           usage={usage}
           endsLabel={formatFaDate(usage?.endsAt ?? null)}
         />
-      ) : null}
-      {showError && error ? (
-        <TurnErrorNotice message={error} onRetry={onRetry} />
       ) : null}
     </>
   );
