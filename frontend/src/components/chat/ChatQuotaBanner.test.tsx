@@ -60,7 +60,7 @@ describe("ChatQuotaBanner (#127, #193)", () => {
     expect(html).not.toContain("تلاش دوباره");
   });
 
-  it("keeps the renewal link on the expired notice", () => {
+  it("keeps the renewal link after the error on the expired notice (#193)", () => {
     const html = render({
       usage: paidUsage({ status: "expired", used: 0 }),
       error: TURN_ERROR,
@@ -68,6 +68,8 @@ describe("ChatQuotaBanner (#127, #193)", () => {
       onRetry: vi.fn(),
     });
     expect(html).toContain("تمدید اشتراک");
+    // Pins the reorder: the error (and its retry) comes before the quota CTA.
+    expect(html.indexOf(TURN_ERROR)).toBeLessThan(html.indexOf("تمدید اشتراک"));
   });
 
   it("keeps the error-only block with its retry action", () => {
@@ -95,6 +97,7 @@ describe("ChatQuotaBanner (#127, #193)", () => {
     // One live region per piece, not one role on a shared parent.
     expect(html).toContain('role="status"');
     expect(html).toContain('role="alert"');
+    expect(html.indexOf(TURN_ERROR)).toBeLessThan(html.indexOf("سهمیه رایگان امروز تمام شد"));
   });
 
   it("shows both when the subscription expired and a turn failed, error first (#193)", () => {
@@ -136,6 +139,8 @@ describe("ChatQuotaBanner (#127, #193)", () => {
     expect(html).not.toContain("تلاش دوباره");
   });
 
+  // Smoke test: passes before #193 as well; it guards against a
+  // false-positive quota notice, the DAILY_LIMIT suppression is pinned above.
   it("never shows a quota notice for a non-quota error (#193)", () => {
     const html = render({
       usage: freeUsage(),
@@ -145,6 +150,14 @@ describe("ChatQuotaBanner (#127, #193)", () => {
     });
     expect(html).toContain(TURN_ERROR);
     expect(html).not.toContain('role="status"');
+  });
+
+  it("offers the renewal link on the paid daily-limit notice (#193)", () => {
+    const html = render({ usage: paidUsage({ used: 50, limit: 50 }) });
+    expect(html).toContain("سهمیه امروز تمام شد");
+    expect(html).toContain("تمدید اشتراک");
+    expect(html).toContain('href="/billing?from=chat"');
+    expect(html).toContain('role="status"');
   });
 
   it("omits the retry button when no retry callback is available", () => {
