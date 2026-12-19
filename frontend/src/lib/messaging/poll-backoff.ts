@@ -10,12 +10,14 @@ export const POLL_BASE_DELAY_MS = 4_000;
 export const POLL_MAX_DELAY_MS = 30_000;
 
 /**
- * Delay before the next poll: the 4s base, one extra 4s step per consecutive
- * failure (linear, matching the original intent), capped at 30s.
+ * Delay before the next poll (#191): doubles per consecutive failure
+ * (4s -> 8s -> 16s -> ...), capped at 30s, and back to 4s once the counter
+ * is reset after a success.
  */
 export function pollDelay(failureCount: number): number {
   const failures = Number.isFinite(failureCount) ? Math.max(0, Math.floor(failureCount)) : 0;
-  return Math.min(POLL_MAX_DELAY_MS, POLL_BASE_DELAY_MS * Math.max(1, failures));
+  // Clamp the exponent so a huge counter cannot overflow to Infinity first.
+  return Math.min(POLL_MAX_DELAY_MS, POLL_BASE_DELAY_MS * 2 ** Math.min(failures, 8));
 }
 
 export type PollTimerOptions = {

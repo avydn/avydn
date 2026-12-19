@@ -10,6 +10,14 @@ import {
   sendMessage,
 } from "@/lib/api/messaging";
 import { MessagingError, type DirectMessage, type ThreadSummary } from "@/lib/messaging/types";
+import {
+  beginLoad,
+  invalidateLoads,
+  isCurrentLoad,
+  nextPollFailures,
+  type LoadOutcome,
+} from "@/lib/messaging/message-load";
+import { mergeOptimisticMessages } from "@/lib/messaging/optimistic-merge";
 import { pollDelay, startPollTimer } from "@/lib/messaging/poll-backoff";
 import { retryAction, type RetryKind } from "@/lib/messaging/retry";
 import { sendInThread } from "@/lib/messaging/send-in-thread";
@@ -33,15 +41,19 @@ export function MessagingWorkspace() {
   const [sending, setSending] = useState(false);
   const [starting, setStarting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [messagesError, setMessagesError] = useState<string | null>(null);
   const [retryKind, setRetryKind] = useState<RetryKind>("load");
   const [mobilePane, setMobilePane] = useState(false);
   const readTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const failureCount = useRef(0);
+  // Guards against an older thread's response landing after a newer request.
+  const messagesSeq = useRef(0);
+  // Thread of the newest request, so a confirmed send only invalidates its own.
+  const requestThread = useRef<string | null>(null);
 
   const refreshThreads = useCallback(async () => {
     const next = await listThreads();
     setThreads(next);
-    failureCount.current = 0;
     return next;
   }, []);
 
@@ -67,22 +79,58 @@ export function MessagingWorkspace() {
     };
   }, [user, refreshThreads]);
 
-  const loadMessages = useCallback(async (threadId: string) => {
-    setMessagesLoading(true);
-    try {
-      setMessages(await listMessages(threadId));
-      // Whatever failed before, a loaded thread is the retry target now.
-      setRetryKind("load");
-      setThreads((current) =>
-        current.map((thread) => (thread.id === threadId ? { ...thread, unreadCount: 0 } : thread)),
-      );
-    } catch (err) {
-      setRetryKind("load");
-      setError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید."));
-    } finally {
-      setMessagesLoading(false);
-    }
-  }, []);
+  /**
+   * Loads one thread's messages (#191).
+   *
+   * `silent` is the poll path: no skeleton, no error banner, and the response
+   * is merged with the optimistic `pending-*` rows instead of overwriting
+   * them. A non-silent load (first open, thread change, retry) owns the pane:
+   * it clears the previous thread's messages up front and shows the skeleton.
+   * Resolves what the load meant for the poll backoff; a response superseded
+   * by a newer request resolves `superseded` and touches nothing.
+   */
+  const loadMessages = useCallback(
+    async (
+      threadId: string,
+      { silent = false }: { silent?: boolean } = {},
+    ): Promise<LoadOutcome> => {
+      const requestId = beginLoad(messagesSeq);
+      requestThread.current = threadId;
+      if (!silent) {
+        setMessagesLoading(true);
+        setMessagesError(null);
+        setMessages([]);
+      }
+      try {
+        const next = await listMessages(threadId);
+        if (!isCurrentLoad(messagesSeq, requestId)) return "superseded";
+        setMessages((current) =>
+          silent ? mergeOptimisticMessages(next, current) : next,
+        );
+        setMessagesError(null);
+        // Whatever failed before, a loaded thread is the retry target now.
+        setRetryKind("load");
+        setThreads((current) =>
+          current.map((thread) =>
+            thread.id === threadId ? { ...thread, unreadCount: 0 } : thread,
+          ),
+        );
+        return "ok";
+      } catch (err) {
+        if (!isCurrentLoad(messagesSeq, requestId)) return "superseded";
+        if (!silent) {
+          setMessages([]);
+          setMessagesError(messageOf(err, "بارگذاری پیام‌ها ناموفق بود. دوباره تلاش کنید."));
+        }
+        return "failed";
+      } finally {
+        // The newest request owns the skeleton, silent or not: a poll that
+        // superseded a slow non-silent load must still clear it (#191).
+        if (isCurrentLoad(messagesSeq, requestId)) setMessagesLoading(false);
+      }
+    },
+    [],
+  );
 
   useEffect(() => {
     if (!activeId) return;
@@ -90,21 +138,32 @@ export function MessagingWorkspace() {
   }, [activeId, loadMessages]);
 
   // Poll only while the tab is visible; back off after repeated failures.
+  // The chain re-reads failureCount after every attempt, so the delay really
+  // grows 4s -> 8s -> 16s -> 30s and drops back to 4s on the next success.
   useEffect(() => {
     if (!activeId) return;
-    return startPollTimer({
+    let stopped = false;
+    failureCount.current = 0;
+    const stop = startPollTimer({
       poll: async () => {
+        if (stopped) return;
+        const outcome = await loadMessages(activeId, { silent: true });
+        let threadsOk = true;
         try {
-          await loadMessages(activeId);
-          const next = await refreshThreads();
-          if (next.some((thread) => thread.id === activeId)) failureCount.current = 0;
+          await refreshThreads();
         } catch {
-          failureCount.current += 1;
+          threadsOk = false;
         }
+        if (stopped) return;
+        failureCount.current = nextPollFailures(failureCount.current, outcome, threadsOk);
       },
       nextDelay: () => pollDelay(failureCount.current),
       isVisible: () => document.visibilityState === "visible",
     });
+    return () => {
+      stopped = true;
+      stop();
+    };
   }, [activeId, loadMessages, refreshThreads]);
 
   useEffect(() => {
@@ -131,7 +190,14 @@ export function MessagingWorkspace() {
           ? current.map((item) => (item.id === thread.id ? thread : item))
           : [thread, ...current],
       );
-      setActiveId(thread.id);
+      // Same-thread: keep the pane (the load effect would not re-run anyway).
+      if (thread.id !== activeId) {
+        // Invalidate the previous thread's in-flight response before switching,
+        // so it cannot land between commit and the new effect.
+        invalidateLoads(messagesSeq);
+        setMessages([]);
+        setActiveId(thread.id);
+      }
       setMobilePane(true);
       setRetryKind("load");
     } else {
@@ -160,9 +226,23 @@ export function MessagingWorkspace() {
         openThread: openSupportThread,
         send: sendMessage,
       });
-      setMessages((current) =>
-        current.map((item) => (item.id === optimistic.id ? message : item)),
-      );
+      // A poll snapshot taken before the send was saved must not drop the
+      // confirmed message: invalidate it (and its skeleton) while the newest
+      // request still belongs to the thread we sent into. The poll counts
+      // that as `superseded`, not as a failure (see nextPollFailures).
+      if (requestThread.current === threadId) {
+        invalidateLoads(messagesSeq);
+        setMessagesLoading(false);
+      }
+      setMessages((current) => {
+        // The invalidated load may have cleared the pane already: keep the
+        // confirmed message visible either way.
+        if (current.some((item) => item.id === message.id)) return current;
+        if (current.some((item) => item.id === optimistic.id)) {
+          return current.map((item) => (item.id === optimistic.id ? message : item));
+        }
+        return [...current, message];
+      });
       if (!activeId) {
         setActiveId(threadId);
         setMobilePane(true);
@@ -199,6 +279,10 @@ export function MessagingWorkspace() {
       .finally(() => setLoading(false));
   }
 
+  function retryMessages() {
+    if (activeId) void loadMessages(activeId);
+  }
+
   function retryFailed() {
     if (retryAction(retryKind, threads.length > 0) === "start") {
       void handleStart();
@@ -233,7 +317,14 @@ export function MessagingWorkspace() {
               starting={starting}
               onStart={() => void handleStart()}
               onSelect={(id) => {
-                setActiveId(id);
+                // Re-selecting the active thread keeps the pane: activeId does
+                // not change, so the load effect would never refill it.
+                if (id !== activeId) {
+                  // Synchronously invalidate the old thread's in-flight poll.
+                  invalidateLoads(messagesSeq);
+                  setMessages([]);
+                  setActiveId(id);
+                }
                 setMobilePane(true);
               }}
             />
@@ -247,6 +338,8 @@ export function MessagingWorkspace() {
             messages={messages}
             currentUserId={user?.id ?? null}
             loading={messagesLoading}
+            error={messagesError}
+            onRetry={retryMessages}
             sending={sending}
             onSend={handleSend}
             onBack={() => setMobilePane(false)}
