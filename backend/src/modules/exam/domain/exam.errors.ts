@@ -4,7 +4,8 @@ export type ExamErrorCode =
   | 'FORBIDDEN'
   | 'EXAM_QUOTA'
   | 'CONFLICT'
-  | 'ATTEMPT_SUBMITTED';
+  | 'ATTEMPT_SUBMITTED'
+  | 'ATTEMPT_EXPIRED';
 
 export class ExamDomainError extends Error {
   constructor(

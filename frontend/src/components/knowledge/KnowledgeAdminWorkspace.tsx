@@ -3,7 +3,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BookOpen, FileText, RefreshCw, Search, Trash2, Upload } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { SUBJECTS, getSubjectLabel, type SubjectId } from "@/lib/curriculum";
+import {
+  GRADES,
+  SUBJECTS,
+  getSubjectLabel,
+  type SubjectId,
+} from "@/lib/curriculum";
 import { toFaDigits } from "@/lib/calendar/jalali";
 import {
   createTextDocument,
@@ -14,6 +19,11 @@ import {
   searchKnowledge,
   uploadKnowledgeFile,
 } from "@/lib/api/knowledge";
+import {
+  buildFileUploadMeta,
+  buildSearchInput,
+  buildTextDocumentInput,
+} from "@/lib/knowledge/request-params";
 import {
   KnowledgeError,
   type KnowledgeDocument,
@@ -52,7 +62,7 @@ export function KnowledgeAdminWorkspace() {
   const [tab, setTab] = useState<"text" | "file">("text");
   const [title, setTitle] = useState("");
   const [docSubject, setDocSubject] = useState<string>(SUBJECTS[0]?.id ?? "math");
-  const [grade, setGrade] = useState("");
+  const [docGrade, setDocGrade] = useState("");
   const [content, setContent] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -61,8 +71,12 @@ export function KnowledgeAdminWorkspace() {
     useState<KnowledgeDocument | null>(null);
   const [deletingDocument, setDeletingDocument] = useState(false);
   const [query, setQuery] = useState("");
+  const [searchSubject, setSearchSubject] = useState("");
+  const [searchGrade, setSearchGrade] = useState("");
+  const [searching, setSearching] = useState(false);
   const [result, setResult] = useState<KnowledgeSearchResult | null>(null);
   const fileInput = useRef<HTMLInputElement>(null);
+  const hasSearchFilter = searchSubject !== "" || searchGrade !== "";
 
   const reload = useCallback(async (silent = false) => {
     if (!silent) setLoading(true);
@@ -132,19 +146,24 @@ export function KnowledgeAdminWorkspace() {
     setBusy(true);
     try {
       if (tab === "text") {
-        await createTextDocument({
-          title,
-          subject: docSubject,
-          grade: grade ? Number(grade) : undefined,
-          content,
-        });
+        await createTextDocument(
+          buildTextDocumentInput({
+            title,
+            subject: docSubject,
+            grade: docGrade,
+            content,
+          }),
+        );
       } else {
         if (!file) throw new KnowledgeError("VALIDATION", "فایلی انتخاب کنید.");
-        await uploadKnowledgeFile(file, {
-          title,
-          subject: docSubject,
-          grade: grade ? Number(grade) : undefined,
-        });
+        await uploadKnowledgeFile(
+          file,
+          buildFileUploadMeta({
+            title,
+            subject: docSubject,
+            grade: docGrade,
+          }),
+        );
       }
       setNotice("سند ثبت شد. پس از پردازش، وضعیت آن «آماده» می‌شود.");
       setTitle("");
@@ -190,19 +209,38 @@ export function KnowledgeAdminWorkspace() {
     }
   }
 
-  async function runSearch(event: React.FormEvent) {
-    event.preventDefault();
+  async function performSearch(filters: { subject: string; grade: string }) {
     setFormError(null);
+    setSearching(true);
     try {
       setResult(
-        await searchKnowledge({
-          query,
-          subject: subject || undefined,
-          grade: grade ? Number(grade) : undefined,
-        }),
+        await searchKnowledge(
+          buildSearchInput({
+            query,
+            subject: filters.subject,
+            grade: filters.grade,
+          }),
+        ),
       );
     } catch (err) {
       setFormError(messageOf(err, "جستجو ناموفق بود. دوباره تلاش کنید."));
+    } finally {
+      setSearching(false);
+    }
+  }
+
+  function runSearch(event: React.FormEvent) {
+    event.preventDefault();
+    void performSearch({ subject: searchSubject, grade: searchGrade });
+  }
+
+  function clearSearchFilters() {
+    setSearchSubject("");
+    setSearchGrade("");
+    if (query.trim().length >= 2) {
+      void performSearch({ subject: "", grade: "" });
+    } else {
+      setResult(null);
     }
   }
 
@@ -293,8 +331,8 @@ export function KnowledgeAdminWorkspace() {
                   type="number"
                   min={1}
                   max={12}
-                  value={grade}
-                  onChange={(event) => setGrade(event.target.value)}
+                  value={docGrade}
+                  onChange={(event) => setDocGrade(event.target.value)}
                   className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm font-normal"
                 />
               </label>
@@ -352,19 +390,68 @@ export function KnowledgeAdminWorkspace() {
                 className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm font-normal"
               />
             </label>
-            <button
-              type="submit"
-              className="min-h-11 rounded-xl border border-border px-4 text-sm font-bold"
-            >
-              جستجو
-            </button>
+            <div className="grid grid-cols-2 gap-3">
+              <label className="text-xs font-bold">
+                درس (اختیاری)
+                <select
+                  value={searchSubject}
+                  onChange={(event) => setSearchSubject(event.target.value)}
+                  className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm font-normal"
+                >
+                  <option value="">همه درس‌ها</option>
+                  {SUBJECTS.map((item) => (
+                    <option key={item.id} value={item.id}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="text-xs font-bold">
+                پایه (اختیاری)
+                <select
+                  value={searchGrade}
+                  onChange={(event) => setSearchGrade(event.target.value)}
+                  className="mt-1 w-full rounded-xl border border-border bg-surface px-3 py-2 text-sm font-normal"
+                >
+                  <option value="">همه پایه‌ها</option>
+                  {GRADES.map((item) => (
+                    <option key={item.value} value={item.value}>
+                      {item.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <div className="flex gap-2">
+              <button
+                type="submit"
+                disabled={searching}
+                className="min-h-11 flex-1 rounded-xl border border-border px-4 text-sm font-bold disabled:opacity-60"
+              >
+                {searching ? "در حال جستجو…" : "جستجو"}
+              </button>
+              <button
+                type="button"
+                onClick={clearSearchFilters}
+                disabled={!hasSearchFilter}
+                className="min-h-11 rounded-xl border border-border px-4 text-sm font-bold disabled:opacity-60"
+              >
+                پاک کردن فیلترها
+              </button>
+            </div>
           </form>
           {result ? (
             <div className="mt-4 space-y-3 text-sm">
               {result.disabled ? (
                 <p className="text-muted-fg">بازاییابی در حال حاضر غیرفعال است.</p>
               ) : result.citations.length === 0 ? (
-                <p className="text-muted-fg">منبع مرتبطی پیدا نشد.</p>
+                <p className="text-muted-fg">
+                  {searchGrade
+                    ? "در این پایه نتیجه‌ای نیافت شد؛ فیلتر را بردارید."
+                    : searchSubject
+                      ? "در این درس نتیجه‌ای نیافت شد؛ فیلتر را بردارید."
+                      : "منبع مرتبطی پیدا نشد."}
+                </p>
               ) : (
                 result.citations.map((citation) => (
                   <div

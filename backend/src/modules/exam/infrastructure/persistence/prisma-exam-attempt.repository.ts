@@ -194,20 +194,15 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
 
   async submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord> {
     return this.prisma.$transaction(async (tx) => {
-      // Claim the attempt before grading: the same first lock as saveAnswers
-      // (#115) serializes autosave and submit, and the conditional status
-      // makes a concurrent second submit a no-op instead of a regrade.
+      // Claim the attempt before reading or grading: the same first lock as
+      // saveAnswers (#115) serializes autosave and submit, and the conditional
+      // status makes a concurrent second submit a no-op instead of a regrade.
       const claimed = await tx.examAttempt.updateMany({
         where: { id: input.attemptId, status: 'in_progress' },
         data: {
           status: 'submitted',
           submittedAt: input.now,
           durationSeconds: input.durationSeconds,
-          score: input.score.toFixed(2),
-          maxScore: input.maxScore,
-          correctCount: input.correctCount,
-          wrongCount: input.wrongCount,
-          blankCount: input.blankCount,
           updatedAt: input.now,
         },
       });
@@ -222,7 +217,28 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
         return mapAttempt(current);
       }
 
-      for (const scored of input.answers) {
+      // Read the answers only after the claim (#227): an autosave that
+      // committed before the lock is visible here and gets graded; one that
+      // arrives later is blocked on the same row and then rejected by its
+      // status guard, so it can never desync a stored answer from its grade.
+      const saved = await tx.examAnswer.findMany({
+        where: { attemptId: input.attemptId },
+      });
+      const graded = input.grade(saved.map(mapAnswer));
+
+      await tx.examAttempt.update({
+        where: { id: input.attemptId },
+        data: {
+          score: graded.score.toFixed(2),
+          maxScore: graded.maxScore,
+          correctCount: graded.correctCount,
+          wrongCount: graded.wrongCount,
+          blankCount: graded.blankCount,
+          updatedAt: input.now,
+        },
+      });
+
+      for (const scored of graded.answers) {
         // An untouched question has no answer row yet (answers are only
         // autosaved once the student interacts). Upsert so submit grades it
         // blank instead of failing on a missing row (#109); the update branch

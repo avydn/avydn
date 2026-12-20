@@ -303,8 +303,6 @@ select.field-control {
   background-position:
     calc(0% + 0.85rem) calc(50% - 0.15rem),
     calc(0% + 1.15rem) calc(50% - 0.15rem);
-  padding-inline-end: 0.875rem;
-  padding-inline-start: 2.25rem;
 }
 
 .field-control::placeholder {

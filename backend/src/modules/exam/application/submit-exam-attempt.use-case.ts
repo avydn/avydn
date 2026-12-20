@@ -46,24 +46,16 @@ export class SubmitExamAttemptUseCase {
     const links = (exam.questions ?? [])
       .slice()
       .sort((a, b) => a.sortOrder - b.sortOrder);
-    const graded = gradeAttempt(
-      links.map((link) => ({
-        examQuestionId: link.id,
-        sortOrder: link.sortOrder,
-        type: link.question.type,
-        points: link.points,
-        topic: link.question.topic || 'سایر',
-        correctKey: link.question.correctKey,
-        choices: link.question.choices,
-      })),
-      (current.answers ?? []).map((answer) => ({
-        examQuestionId: answer.examQuestionId,
-        selectedKey: answer.selectedKey,
-        essayText: answer.essayText,
-      })),
-    );
 
+    // #226: a late submit is intentionally accepted. The deadline only guards
+    // autosave writes (save-attempt-answers.use-case.ts); grading whatever was
+    // stored keeps an expired tab from losing answers, and
+    // attemptDurationSeconds still caps the recorded duration at the exam
+    // limit (the real overrun is not persisted).
     const now = new Date();
+    // Grading runs inside the submit transaction, after the attempt row is
+    // claimed, against the answers persisted at that moment (#227): an
+    // autosave that committed first is graded, a later one is rejected.
     const attempt = await this.attempts.submit({
       attemptId,
       now,
@@ -72,12 +64,23 @@ export class SubmitExamAttemptUseCase {
         now,
         exam.durationMinutes,
       ),
-      score: graded.score,
-      maxScore: graded.maxScore,
-      correctCount: graded.correctCount,
-      wrongCount: graded.wrongCount,
-      blankCount: graded.blankCount,
-      answers: graded.answers,
+      grade: (answers) =>
+        gradeAttempt(
+          links.map((link) => ({
+            examQuestionId: link.id,
+            sortOrder: link.sortOrder,
+            type: link.question.type,
+            points: link.points,
+            topic: link.question.topic || 'سایر',
+            correctKey: link.question.correctKey,
+            choices: link.question.choices,
+          })),
+          answers.map((answer) => ({
+            examQuestionId: answer.examQuestionId,
+            selectedKey: answer.selectedKey,
+            essayText: answer.essayText,
+          })),
+        ),
     });
     return { attempt, exam };
   }
