@@ -1,7 +1,8 @@
 "use client";
 
-import { useMemo, useState, type FormEvent } from "react";
+import { useId, useMemo, useRef, useState, type FormEvent } from "react";
 import { X } from "lucide-react";
+import { useFocusTrap } from "@/lib/a11y/focus-trap";
 import { Field, FormError, TextInput } from "@/components/auth/FormFields";
 import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
 import { SUBJECTS, type SubjectId, type User } from "@/lib/auth/types";
@@ -54,6 +55,8 @@ export function SessionForm({
   onClose,
   onSubmit,
 }: SessionFormProps) {
+  const formRef = useRef<HTMLFormElement>(null);
+  const titleId = useId();
   const { source, editing } = resolveSessionInitial(initial);
   const startParts = source?.startedAt
     ? isoToTehranParts(source.startedAt)
@@ -92,6 +95,8 @@ export function SessionForm({
     return SUBJECTS.filter((item) => ids.includes(item.id as SubjectId));
   }, [user.profile.subjects]);
 
+  useFocusTrap(formRef, { onEscape: onClose });
+
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     setLocalError(null);
@@ -121,18 +126,24 @@ export function SessionForm({
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
       <button
         type="button"
+        tabIndex={-1}
         className="absolute inset-0 bg-night/40 backdrop-blur-[3px]"
         aria-label="بستن"
         onClick={onClose}
       />
       <form
+        ref={formRef}
         onSubmit={(event) => void handleSubmit(event)}
-        className="relative z-[1] max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] border border-border bg-surface p-5 shadow-[var(--shadow-lift)] sm:rounded-[1.75rem] sm:p-6"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+        className="relative z-[1] max-h-[92dvh] w-full max-w-lg overflow-y-auto rounded-t-[1.75rem] border border-border bg-surface p-5 shadow-[var(--shadow-lift)] outline-none sm:rounded-[1.75rem] sm:p-6"
       >
         <div className="mb-4 flex items-start justify-between gap-3">
           <div>
             <p className="text-sm font-semibold text-primary-deep">مطالعه</p>
-            <h2 className="text-lg font-extrabold">
+            <h2 id={titleId} className="text-lg font-extrabold">
               {editing ? "ویرایش جلسه" : "ثبت جلسه مطالعه"}
             </h2>
           </div>
