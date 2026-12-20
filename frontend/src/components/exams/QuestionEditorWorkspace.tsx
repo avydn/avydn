@@ -34,6 +34,7 @@ import {
   type QuestionType,
   type QuestionVisibility,
 } from "@/lib/exams/types";
+import { resolveMultipleChoiceSelection } from "@/lib/exams/question-payload";
 
 const CHOICE_KEYS = ["a", "b", "c", "d", "e", "f"] as const;
 
@@ -221,6 +222,22 @@ export function QuestionEditorWorkspace({
       setError("حداقل دو گزینه با متن لازم است.");
       return;
     }
+    let multipleChoice: { choices: QuestionChoice[]; correctKey: string } | null =
+      null;
+    if (form.type === "multiple_choice") {
+      const selection = resolveMultipleChoiceSelection(
+        form.choices,
+        form.correctKey,
+      );
+      if (!selection.ok) {
+        setError(selection.error);
+        return;
+      }
+      multipleChoice = {
+        choices: selection.choices,
+        correctKey: selection.correctKey,
+      };
+    }
     setError(null);
     setSubmitting(true);
     try {
@@ -235,10 +252,10 @@ export function QuestionEditorWorkspace({
         year: form.year ? Number(form.year) : null,
         visibility: form.visibility,
         isActive: form.isActive,
-        ...(form.type === "multiple_choice"
+        ...(multipleChoice
           ? {
-              choices: form.choices.filter((c) => c.text.trim()),
-              correctKey: form.correctKey,
+              choices: multipleChoice.choices,
+              correctKey: multipleChoice.correctKey,
               essayRubric: null,
             }
           : {
