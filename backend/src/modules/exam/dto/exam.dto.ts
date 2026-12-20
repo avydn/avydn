@@ -156,7 +156,7 @@ export class CreateExamDto {
   @IsArray()
   @ArrayMinSize(EXAM_QUESTIONS_MIN)
   @ArrayMaxSize(EXAM_QUESTIONS_MAX)
-  @IsString({ each: true })
+  @Matches(UUID_RE, { each: true, message: 'questionIds must be UUIDs' })
   questionIds!: string[];
 
   @ApiPropertyOptional({ default: false })
