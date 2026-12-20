@@ -221,12 +221,21 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                   <div className="mt-2 grid gap-1 text-sm sm:grid-cols-2">
                     {(question.correctKey ? [question.correctKey] : []).map(
                       (key) => (
-                        <p key={key} className="text-success">
+                        <p
+                          key={key}
+                          className="inline-flex items-center gap-1 text-success"
+                        >
+                          <CircleCheck className="h-4 w-4" aria-hidden />
                           گزینه درست: {key}
                         </p>
                       ),
                     )}
-                    <p className={question.selectedKey ? "" : "text-muted-fg"}>
+                    <p
+                      className={`inline-flex items-center gap-1 ${
+                        question.selectedKey ? "text-foreground" : "text-muted-fg"
+                      }`}
+                    >
+                      <CircleDot className="h-4 w-4" aria-hidden />
                       گزینه شما: {question.selectedKey ?? "بدون پاسخ"}
                     </p>
                   </div>
