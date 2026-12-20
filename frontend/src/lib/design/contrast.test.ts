@@ -24,6 +24,8 @@ const TEXT_PAIRS: ReadonlyArray<readonly [string, string]> = [
   ["foreground", "surface"],
   ["muted-fg", "surface"],
   ["muted-fg", "background"],
+  ["success", "surface"], // exam answered state + correct option (#210)
+  ["success", "background"],
 ];
 
 /** Non-text pairs (icons, focus ring) only need 3:1. */

@@ -287,4 +287,63 @@ describe('Workspace use cases', () => {
     // totalMinutes is unchanged by the active-day fix: 60*10 + 10 + 5.
     expect(result.totalMinutes).toBe(615);
   });
+
+  // #232: an edit form sends only one of durationMinutes/endedAt; the other
+  // must be derived, not compared against the stored value.
+  describe('study session time edits', () => {
+    const START = '2026-12-08T10:00:00.000Z';
+
+    it('updates duration only on a session that has an end time', async () => {
+      const created = await facade.createStudySession(studentAuth(), {
+        subject: 'math',
+        startedAt: START,
+        endedAt: '2026-12-08T10:30:00.000Z',
+      });
+      expect(created.session.endedAt).toEqual(
+        new Date('2026-12-08T10:30:00.000Z'),
+      );
+
+      const updated = await facade.updateStudySession(
+        studentAuth(),
+        created.session.id,
+        { durationMinutes: 45 },
+      );
+      expect(updated.session.durationMinutes).toBe(45);
+      expect(updated.session.endedAt).toBeNull();
+    });
+
+    it('updates the end time only and derives the duration', async () => {
+      const created = await facade.createStudySession(studentAuth(), {
+        subject: 'math',
+        startedAt: START,
+        durationMinutes: 30,
+      });
+      expect(created.session.endedAt).toBeNull();
+
+      const updated = await facade.updateStudySession(
+        studentAuth(),
+        created.session.id,
+        { endedAt: '2026-12-08T11:00:00.000Z' },
+      );
+      expect(updated.session.endedAt).toEqual(
+        new Date('2026-12-08T11:00:00.000Z'),
+      );
+      expect(updated.session.durationMinutes).toBe(60);
+    });
+
+    it('still rejects an inconsistent pair supplied together', async () => {
+      const created = await facade.createStudySession(studentAuth(), {
+        subject: 'math',
+        startedAt: START,
+        durationMinutes: 30,
+      });
+
+      await expect(
+        facade.updateStudySession(studentAuth(), created.session.id, {
+          endedAt: '2026-12-08T11:00:00.000Z',
+          durationMinutes: 30,
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+    });
+  });
 });
