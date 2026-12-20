@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import {
   type ExamAnswerRecord,
@@ -121,18 +122,35 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
   }
 
   async create(input: CreateAttemptInput): Promise<ExamAttemptRecord> {
-    const row = await this.prisma.examAttempt.create({
-      data: {
-        id: input.id,
-        examId: input.examId,
-        studentId: input.studentId,
-        status: 'in_progress',
-        startedAt: input.startedAt,
-        maxScore: input.maxScore,
-      },
-      include: ATTEMPT_INCLUDE,
-    });
-    return mapAttempt(row);
+    try {
+      const row = await this.prisma.examAttempt.create({
+        data: {
+          id: input.id,
+          examId: input.examId,
+          studentId: input.studentId,
+          status: 'in_progress',
+          startedAt: input.startedAt,
+          maxScore: input.maxScore,
+        },
+        include: ATTEMPT_INCLUDE,
+      });
+      return mapAttempt(row);
+    } catch (error) {
+      // The partial unique index (exam_id, student_id) WHERE
+      // status='in_progress' rejects a start that lost the insert race (#240):
+      // the winner's row is committed by the time P2002 is raised. The use
+      // case re-queries and returns that attempt instead of a second one.
+      if (
+        error instanceof PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ExamDomainError(
+          'CONFLICT',
+          'یک تلاش ناتمام برای این آزمون وجود دارد.',
+        );
+      }
+      throw error;
+    }
   }
 
   async saveAnswers(input: SaveAnswersInput): Promise<ExamAttemptRecord> {
