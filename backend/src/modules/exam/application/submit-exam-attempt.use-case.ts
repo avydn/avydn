@@ -63,6 +63,11 @@ export class SubmitExamAttemptUseCase {
       })),
     );
 
+    // #226: a late submit is intentionally accepted. The deadline only guards
+    // autosave writes (save-attempt-answers.use-case.ts); grading whatever was
+    // stored keeps an expired tab from losing answers, and
+    // attemptDurationSeconds still caps the recorded duration at the exam
+    // limit (the real overrun is not persisted).
     const now = new Date();
     const attempt = await this.attempts.submit({
       attemptId,
