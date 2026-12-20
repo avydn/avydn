@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatFaDate,
+  formatFaMonth,
   formatJalaliDay,
   formatJalaliShortDay,
   gregorianToJalali,
@@ -63,5 +65,36 @@ describe("day keys and formatting", () => {
     expect(jalaliWeekdayIndex("2024-03-20")).toBe(4);
     expect(formatJalaliDay("2024-03-20")).toBe("چهارشنبه ۱ فروردین ۱۴۰۳");
     expect(formatJalaliShortDay("2024-03-20")).toBe("۱ فروردین");
+  });
+});
+
+describe("Persian date labels (#207)", () => {
+  it("formats ISO day keys as Jalali dates with Persian digits", () => {
+    expect(formatFaDate("2024-03-20")).toBe("۱ فروردین ۱۴۰۳");
+    expect(formatFaDate("2026-08-21")).toBe("۳۰ مرداد ۱۴۰۵");
+    expect(formatFaDate("2026-12-18")).toBe("۲۷ آذر ۱۴۰۵");
+    expect(formatFaDate("2026-12-18")).not.toMatch(/[0-9]/);
+  });
+
+  it("handles month and year boundaries", () => {
+    // 1403 is a leap year: Esfand has 30 days and Nowruz follows it.
+    expect(formatFaDate("2025-03-20")).toBe("۳۰ اسفند ۱۴۰۳");
+    expect(formatFaDate("2025-03-21")).toBe("۱ فروردین ۱۴۰۴");
+    expect(formatFaDate("2026-03-20")).toBe("۲۹ اسفند ۱۴۰۴");
+    expect(formatFaDate("2026-03-21")).toBe("۱ فروردین ۱۴۰۵");
+    expect(formatFaDate("2026-12-31")).toBe("۱۰ دی ۱۴۰۵");
+  });
+
+  it("resolves full timestamps on the Tehran calendar day", () => {
+    expect(formatFaDate("2026-12-18T10:00:00.000Z")).toBe("۲۷ آذر ۱۴۰۵");
+    // 2026-12-18T21:00Z is already 2026-12-19 00:30 in Asia/Tehran.
+    expect(formatFaDate("2026-12-18T21:00:00.000Z")).toBe("۲۸ آذر ۱۴۰۵");
+  });
+
+  it("formats Gregorian month keys as Jalali month names", () => {
+    expect(formatFaMonth("2026-12")).toBe("آذر ۱۴۰۵");
+    expect(formatFaMonth("2026-03")).toBe("اسفند ۱۴۰۴");
+    expect(formatFaMonth("2024-03")).toBe("اسفند ۱۴۰۲");
+    expect(formatFaMonth("2026-12")).not.toMatch(/[0-9]/);
   });
 });
