@@ -4,6 +4,7 @@ import {
   assertAnswerCount,
   assertAttemptInProgress,
   assertAttemptOwner,
+  isAttemptExpired,
   type AnswerDraft,
 } from '../domain/attempt';
 import { ExamDomainError } from '../domain/exam.errors';
@@ -45,6 +46,17 @@ export class SaveAttemptAnswersUseCase {
     const exam = await this.exams.findById(attempt.examId);
     if (!exam) throw new ExamDomainError('NOT_FOUND', 'آزمون یافت نشد.');
 
+    // Server-side timed exams (#226): the exam duration plus a short grace
+    // window is the deadline. Check it before validating or writing so an
+    // expired tab cannot keep editing answers; untimed exams never expire.
+    const now = new Date();
+    if (isAttemptExpired(attempt, exam.durationMinutes, now)) {
+      throw new ExamDomainError(
+        'ATTEMPT_EXPIRED',
+        'زمان این تلاش آزمون به پایان رسیده است.',
+      );
+    }
+
     const links = new Map(
       (exam.questions ?? []).map((link) => [link.id, link]),
     );
@@ -75,7 +87,7 @@ export class SaveAttemptAnswersUseCase {
     const saved = await this.attempts.saveAnswers({
       attemptId,
       answers: drafts,
-      now: new Date(),
+      now,
     });
     return { answersSavedAt: saved.updatedAt.toISOString() };
   }

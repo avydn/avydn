@@ -1,8 +1,8 @@
 "use client";
 
 import { useEffect } from "react";
-import Link from "next/link";
 import { AlertTriangle, RefreshCw } from "lucide-react";
+import { RecoveryActions } from "@/components/app/RecoveryActions";
 
 type ErrorPageProps = {
   /** The thrown value; may not be an Error when thrown from a Client Component. */
@@ -16,7 +16,8 @@ type ErrorPageProps = {
 
 /**
  * Root error boundary UI (#43): Persian fallback with an explicit retry and a
- * way home. The raw `error.message` is never shown to the user.
+ * way out. The raw `error.message` is never shown to the user. Links stay
+ * public for guests (#211): `/home` is behind `AuthGuard requireAuth`.
  */
 export default function ErrorPage({ error, retry }: ErrorPageProps) {
   useEffect(() => {
@@ -40,14 +41,12 @@ export default function ErrorPage({ error, retry }: ErrorPageProps) {
         <p className="mt-2 text-sm leading-7 text-muted-fg sm:text-base">
           در نمایش این صفحه خطایی رخ داد. می‌توانید دوباره تلاش کنید یا به خانه برگردید.
         </p>
-        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-          <button type="button" onClick={retry} className="btn-primary">
+        <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row sm:flex-wrap">
+          <button type="button" onClick={retry} className="btn-secondary">
             <RefreshCw className="h-4 w-4" aria-hidden />
             تلاش دوباره
           </button>
-          <Link href="/home" className="btn-secondary">
-            بازگشت به خانه
-          </Link>
+          <RecoveryActions />
         </div>
       </div>
     </div>
