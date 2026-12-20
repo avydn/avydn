@@ -96,7 +96,10 @@ export function SubjectComparison({
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
-                      <span className="font-sans text-[10px] font-bold tabular-nums text-muted-fg">
+                      <span
+                        className="font-sans text-[10px] font-bold tabular-nums text-muted-fg"
+                        aria-hidden
+                      >
                         {String(index + 1).padStart(2, "0")}
                       </span>
                       <h3 className="truncate text-sm font-extrabold tracking-tight">
@@ -127,10 +130,11 @@ export function SubjectComparison({
                     <p
                       className="font-sans text-xl font-bold leading-none tracking-tight tabular-nums"
                     >
+                      <span className="sr-only">نمره: </span>
                       {toFaDigits(item.score)}
                     </p>
                     <p className="mt-0.5 text-[10px] font-medium text-muted-fg">
-                      میانگین{" "}
+                      میانگین <span className="sr-only">هم‌پایه </span>
                       <span className="font-bold tabular-nums">
                         {toFaDigits(item.peerAverage)}
                       </span>
@@ -140,8 +144,7 @@ export function SubjectComparison({
 
                 <div
                   className="relative mt-2 h-2.5 w-full overflow-visible rounded-full bg-soft"
-                  role="img"
-                  aria-label={`${subjectLabel(item.subject)}: نمره ${toFaDigits(item.score)}، میانگین هم‌پایه ${toFaDigits(item.peerAverage)}`}
+                  aria-hidden
                 >
                   <motion.div
                     className="absolute inset-y-0 start-0 rounded-full bg-gradient-to-l from-primary via-primary to-primary-deep"
@@ -158,7 +161,6 @@ export function SubjectComparison({
                     style={{ insetInlineStart: `calc(${peerPos}% - 5px)` }}
                   >
                     <span className="block h-2.5 w-2.5 rounded-full border border-border bg-night shadow-[0_0_0_2px_var(--color-surface)]" />
-                    <span className="sr-only">میانگین هم‌پایه: {toFaDigits(item.peerAverage)}</span>
                   </div>
                 </div>
               </article>
