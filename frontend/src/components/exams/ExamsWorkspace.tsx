@@ -5,7 +5,7 @@ import Link from "next/link";
 import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchMyChildren } from "@/lib/api/profile";
-import { toFaDigits } from "@/lib/calendar/jalali";
+import { formatFaMonth, toFaDigits } from "@/lib/calendar/jalali";
 import {
   deleteExam,
   getExamQuota,
@@ -161,7 +161,7 @@ export function ExamsWorkspace() {
   ) : quota ? (
     <>
       {toFaDigits(quota.used)} از {quota.limit != null ? toFaDigits(quota.limit) : "نامحدود"} در ماه{" "}
-      <span dir="ltr">{quota.month}</span>
+      {formatFaMonth(quota.month)}
     </>
   ) : (
     "—"
