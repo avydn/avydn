@@ -11,6 +11,8 @@ import {
   listExams,
 } from "@/lib/api/exams";
 import { getSubjectLabel } from "@/lib/curriculum";
+import type { User } from "@/lib/auth/types";
+import { childPickerModel } from "@/lib/exams/child-picker";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
@@ -42,7 +44,7 @@ export function ExamAnalyticsWorkspace() {
   const [analysis, setAnalysis] = useState<ExamAnalysisView | null>(null);
   const [participants, setParticipants] = useState<ExamAttemptList | null>(null);
   const [student, setStudent] = useState<StudentExamAnalytics | null>(null);
-  const [children, setChildren] = useState<Array<{ id: string }>>([]);
+  const [children, setChildren] = useState<User[]>([]);
   const [childId, setChildId] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -85,6 +87,9 @@ export function ExamAnalyticsWorkspace() {
 
   useEffect(() => {
     if (!user || loading) return;
+    // A parent without a linked child has nothing to analyze: the empty state
+    // is shown instead and no student id (or the parent's own id) is sent.
+    if (user.role === "parent" && !childId) return;
     let cancelled = false;
     (async () => {
       setError(null);
@@ -125,6 +130,8 @@ export function ExamAnalyticsWorkspace() {
       cancelled = true;
     };
   }, [user, loading, isStaff, examId, childId]);
+
+  const childPicker = childPickerModel(children);
 
   return (
     <DashboardPage>
@@ -168,26 +175,39 @@ export function ExamAnalyticsWorkspace() {
           </label>
         </DashboardPanel>
       ) : user?.role === "parent" ? (
-        <DashboardPanel className="mt-4" padding="p-3">
-          <label className="block text-sm font-semibold">
-            فرزند
-            <select
-              className="field-control mt-1.5"
-              value={childId}
-              onChange={(event) => setChildId(event.target.value)}
-            >
-              {children.length === 0 ? (
-                <option value="">فرزندی متصل نیست</option>
-              ) : (
-                children.map((child) => (
-                  <option key={child.id} value={child.id}>
-                    {child.id}
+        loading ? null : childPicker.isEmpty ? (
+          error ? null : (
+            <DashboardPanel className="mt-4" padding="p-8">
+              <div className="mx-auto max-w-lg text-center">
+                <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
+                <p className="mt-2 text-sm leading-7 text-muted-fg">
+                  کد دعوت دانش‌آموز را در پروفایل وارد کنید؛ پس از تأیید او، تحلیل
+                  آزمون‌هایش اینجا نمایش داده می‌شود.
+                </p>
+                <Link href="/profile" className="btn-primary mt-5 inline-flex">
+                  پروفایل و کد دعوت
+                </Link>
+              </div>
+            </DashboardPanel>
+          )
+        ) : (
+          <DashboardPanel className="mt-4" padding="p-3">
+            <label className="block text-sm font-semibold">
+              فرزند
+              <select
+                className="field-control mt-1.5"
+                value={childId}
+                onChange={(event) => setChildId(event.target.value)}
+              >
+                {childPicker.options.map((option) => (
+                  <option key={option.value} value={option.value}>
+                    {option.label}
                   </option>
-                ))
-              )}
-            </select>
-          </label>
-        </DashboardPanel>
+                ))}
+              </select>
+            </label>
+          </DashboardPanel>
+        )
       ) : null}
 
       {error ? (
