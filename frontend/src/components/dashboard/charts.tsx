@@ -2,6 +2,7 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import type { SubjectScore, WeeklyPoint } from "@/lib/dashboard/types";
 import { easeOut } from "./ui";
 
@@ -51,14 +52,14 @@ export function RadarChart({ scores, audience = "student" }: RadarChartProps) {
 
   const studentPoly = polygon(scores.map((s) => s.score));
   const peerPoly = polygon(scores.map((s) => s.peerAverage));
+  const studentHeader = audience === "parent" ? "نمره فرزند" : "نمره من";
 
   return (
     <figure className="w-full overflow-hidden">
       <svg
         viewBox={`0 0 ${size} ${size}`}
         className="mx-auto h-auto w-full max-w-[280px]"
-        role="img"
-        aria-label="نمودار رادار عملکرد دروس نسبت به میانگین هم‌پایه"
+        aria-hidden
       >
         {levels.map((level) => (
           <polygon
@@ -121,12 +122,34 @@ export function RadarChart({ scores, audience = "student" }: RadarChartProps) {
           );
         })}
       </svg>
+      <table className="sr-only">
+        <caption>نمره دروس و میانگین هم‌پایه</caption>
+        <thead>
+          <tr>
+            <th scope="col">درس</th>
+            <th scope="col">{studentHeader}</th>
+            <th scope="col">میانگین هم‌پایه</th>
+          </tr>
+        </thead>
+        <tbody>
+          {scores.map((score) => (
+            <tr key={score.subject}>
+              <th scope="row">{label(score.subject)}</th>
+              <td>{toFaDigits(score.score)}</td>
+              <td>{toFaDigits(score.peerAverage)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <figcaption className="mt-1.5 flex flex-wrap items-center justify-center gap-3 text-[11px] text-muted-fg">
-        <span className="inline-flex items-center gap-1.5">
+        <span className="sr-only">
+          مقایسه نمره هر درس با میانگین هم‌پایه؛ مقادیر در جدول جایگزین متن آمده است.
+        </span>
+        <span className="inline-flex items-center gap-1.5" aria-hidden>
           <span className="h-2.5 w-2.5 rounded-sm bg-primary" aria-hidden />
           {audience === "parent" ? "عملکرد فرزند" : "عملکرد تو"}
         </span>
-        <span className="inline-flex items-center gap-1.5">
+        <span className="inline-flex items-center gap-1.5" aria-hidden>
           <span
             className="h-2.5 w-2.5 rounded-sm border border-dashed border-muted-fg bg-muted-fg/20"
             aria-hidden
@@ -178,12 +201,7 @@ export function LineChart({ points, audience = "student" }: LineChartProps) {
 
   return (
     <figure className="w-full">
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-auto w-full"
-        role="img"
-        aria-label="روند هفتگی پیشرفت تحصیلی"
-      >
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full" aria-hidden>
         <defs>
           <linearGradient id="scoreArea" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0%" stopColor="var(--color-primary)" stopOpacity="0.28" />
@@ -257,8 +275,28 @@ export function LineChart({ points, audience = "student" }: LineChartProps) {
           );
         })}
       </svg>
+      <table className="sr-only">
+        <caption>امتیاز هفتگی</caption>
+        <thead>
+          <tr>
+            <th scope="col">هفته</th>
+            <th scope="col">امتیاز</th>
+          </tr>
+        </thead>
+        <tbody>
+          {points.map((point) => (
+            <tr key={point.weekLabel}>
+              <th scope="row">{point.weekLabel}</th>
+              <td>{toFaDigits(point.score)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
       <figcaption className="mt-1 text-center text-[11px] text-muted-fg">
-        خط ممتد: {audience === "parent" ? "فرزند" : "تو"} · خط‌چین: میانگین هم‌پایه (ناشناس)
+        <span className="sr-only">روند هفتگی امتیاز؛ مقادیر در جدول جایگزین متن آمده است.</span>
+        <span aria-hidden>
+          خط ممتد: {audience === "parent" ? "فرزند" : "تو"} · خط‌چین: میانگین هم‌پایه (ناشناس)
+        </span>
       </figcaption>
     </figure>
   );

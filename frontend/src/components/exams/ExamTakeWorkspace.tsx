@@ -18,6 +18,7 @@ import {
 import { toFaDigits } from "@/lib/calendar/jalali";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { shouldSaveDrafts } from "@/lib/exams/drafts";
+import { submitConfirmationCopy } from "@/lib/exams/submit-confirmation";
 import {
   createExamAutosave,
   saveIndicator,
@@ -265,8 +266,8 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
   );
 
   // Actual submission, without any confirmation: manual clicks go through
-  // requestSubmit (dialog when answers are missing), while the timer
-  // auto-submit at expiry must go straight here and never block on a dialog.
+  // requestSubmit (which always confirms first), while the timer auto-submit
+  // at expiry must go straight here and never block on a dialog.
   const submitAttempt = useCallback(async () => {
     if (!attempt || submitting) return;
     setSubmitting(true);
@@ -294,11 +295,9 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
 
   function requestSubmit() {
     if (!attempt || submitting) return;
-    if (countUnansweredQuestions(attempt, answers) > 0) {
-      setConfirmSubmitOpen(true);
-      return;
-    }
-    void submitAttempt();
+    // Submitting is irreversible, so a manual click always confirms first -
+    // whether or not some questions are still unanswered (#196).
+    setConfirmSubmitOpen(true);
   }
 
   async function saveAndExit() {
@@ -367,6 +366,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
   const questions = attempt.questions;
   const activeQuestion = questions[active] ?? questions[0];
   const unansweredCount = countUnansweredQuestions(attempt, answers);
+  const submitCopy = submitConfirmationCopy(questions.length, unansweredCount);
   const indicator = saveIndicator({ saveState, answersVersion, savedVersion });
 
   function questionCard(question: TakerQuestion, index: number) {
@@ -550,7 +550,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       <ConfirmDialog
         open={confirmSubmitOpen}
         title="ارسال آزمون"
-        description={`${toFaDigits(unansweredCount)} سوال بدون پاسخ است. با ارسال آزمون، پاسخ‌های خالی ثبت می‌شوند و امکان تغییر پاسخ‌ها وجود ندارد.`}
+        description={submitCopy.description}
         confirmLabel="ارسال آزمون"
         busy={submitting}
         onConfirm={() => void submitAttempt()}
