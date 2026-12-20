@@ -5,6 +5,7 @@ import {
   isIranianWeekend,
   tehranDayKey,
 } from './dates';
+import { normalizeWeekStart } from './study-plan';
 import { compareTasks, type TaskRecord } from './task';
 
 export type TaskSummary = {
@@ -30,6 +31,9 @@ export function buildTaskSummary(
   const today = tehranDayKey(now);
   const weekEnd = addDayKey(today, 6);
   const weekStart = today;
+  // Completions can never be in the future, so they use the backward window
+  // of the current Iranian week (starts Saturday) instead of the due window.
+  const completionFrom = normalizeWeekStart(today);
 
   let overdue = 0;
   let dueToday = 0;
@@ -48,13 +52,11 @@ export function buildTaskSummary(
       estimatedMinutesToday += task.estimatedMinutes;
     }
     if (openTask && due >= weekStart && due <= weekEnd) dueThisWeek += 1;
-    if (
-      task.status === 'done' &&
-      task.completedAt &&
-      tehranDayKey(task.completedAt) >= weekStart &&
-      tehranDayKey(task.completedAt) <= weekEnd
-    ) {
-      completedThisWeek += 1;
+    if (task.status === 'done' && task.completedAt) {
+      const completedDay = tehranDayKey(task.completedAt);
+      if (completedDay >= completionFrom && completedDay <= today) {
+        completedThisWeek += 1;
+      }
     }
   }
 
