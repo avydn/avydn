@@ -4,7 +4,7 @@ import { Plus, Trash2 } from "lucide-react";
 import { SUBJECTS } from "@/lib/auth/types";
 import { toFaDigits } from "@/lib/calendar/jalali";
 import type { PlanItemInput } from "@/lib/planner/types";
-import { weekDays, weekdayLabel } from "./PlanForm";
+import { weekDays, weekdayLabel } from "@/lib/planner/week";
 
 type PlanDraftTableProps = {
   items: PlanItemInput[];
