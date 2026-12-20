@@ -1,6 +1,6 @@
-import { Injectable, Optional } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
-import { addDayKey, dateToDayKey, tehranDayKey } from '../domain/dates';
+import { addDayKey, tehranDayKey } from '../domain/dates';
 import type { StudySessionMutationResult } from './create-study-session.use-case';
 import {
   normalizeWeekStart,
@@ -45,6 +45,10 @@ import { ListStudySessionsUseCase } from './list-study-sessions.use-case';
 import { ListTasksUseCase, type ListTasksResult } from './list-tasks.use-case';
 import { UpdateStudySessionUseCase } from './update-study-session.use-case';
 import { UpdateTaskUseCase } from './update-task.use-case';
+import {
+  STUDY_SESSION_REPOSITORY,
+  type StudySessionRepository,
+} from '../infrastructure/persistence/study-session.repository';
 
 /** Cross-module view used by the desktop aggregate; no raw sessions leak. */
 export type StudyOverview = {
@@ -72,6 +76,8 @@ export class WorkspaceFacade {
     private readonly deleteStudySessionUseCase: DeleteStudySessionUseCase,
     private readonly listStudySessionsUseCase: ListStudySessionsUseCase,
     private readonly getStudyStatsUseCase: GetStudyStatsUseCase,
+    @Inject(STUDY_SESSION_REPOSITORY)
+    private readonly studySessions: StudySessionRepository,
     @Optional()
     private readonly createPlanDraftUseCase?: CreateStudyPlanDraftUseCase,
     @Optional() private readonly listPlansUseCase?: ListStudyPlansUseCase,
@@ -224,7 +230,6 @@ export class WorkspaceFacade {
       email: null,
       status: 'active',
     };
-    const days = new Set<string>();
     let totalMinutes = 0;
     let cursor = from;
     while (cursor <= to) {
@@ -236,11 +241,14 @@ export class WorkspaceFacade {
         pageSize: 50,
       });
       totalMinutes += result.totalMinutes;
-      for (const session of result.items) {
-        days.add(dateToDayKey(session.startedAt));
-      }
       cursor = addDayKey(chunkEnd, 1);
     }
+    // #234: one unpaginated Tehran-day count instead of page-1-only, UTC-keyed.
+    const activeDays = await this.studySessions.countActiveDays(
+      studentId,
+      from,
+      to,
+    );
     const span = Math.max(
       1,
       Math.round(
@@ -251,7 +259,7 @@ export class WorkspaceFacade {
     );
     return {
       totalMinutes,
-      activeDays: days.size,
+      activeDays,
       dailyAverage: Math.round((totalMinutes / span) * 100) / 100,
     };
   }
