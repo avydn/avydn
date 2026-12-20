@@ -20,7 +20,7 @@ import {
   type StudyPlan,
 } from "@/lib/planner/types";
 import { runApplyFlow } from "@/lib/planner/apply-flow";
-import { toFaDigits } from "@/lib/calendar/jalali";
+import { formatFaDate, toFaDigits } from "@/lib/calendar/jalali";
 import {
   DashboardPage,
   DashboardPanel,
@@ -311,8 +311,8 @@ export function PlannerWorkspace() {
             <div className="space-y-4">
               <div className="rounded-xl bg-soft/40 p-3 text-sm">
                 <p className="font-extrabold">{draft.title}</p>
-                <p className="mt-1 text-xs text-muted-fg" dir="ltr">
-                  {draft.weekStart}
+                <p className="mt-1 text-xs text-muted-fg">
+                  هفته از {formatFaDate(draft.weekStart)}
                 </p>
                 {draft.rationale ? (
                   <details className="mt-2 text-xs">
@@ -349,7 +349,7 @@ export function PlannerWorkspace() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{plan.title}</p>
                   <p className="text-xs text-muted-fg">
-                    <span dir="ltr">{plan.weekStart}</span> · {toFaDigits(plan.items.length)} آیتم
+                    <span>{formatFaDate(plan.weekStart)}</span> · {toFaDigits(plan.items.length)} آیتم
                   </p>
                 </div>
                 <PlanStatus status={plan.status} />

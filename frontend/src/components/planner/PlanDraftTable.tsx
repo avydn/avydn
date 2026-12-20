@@ -2,7 +2,7 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { SUBJECTS } from "@/lib/auth/types";
-import { toFaDigits } from "@/lib/calendar/jalali";
+import { formatFaDate, toFaDigits } from "@/lib/calendar/jalali";
 import type { PlanItemInput } from "@/lib/planner/types";
 import { weekDays, weekdayLabel } from "./PlanForm";
 
@@ -60,8 +60,8 @@ export function PlanDraftTable({
             <header className="mb-2 flex items-center justify-between gap-2">
               <h3 className="text-sm font-extrabold">
                 {weekdayLabel(day, weekStart)}
-                <span className="me-2 text-xs font-medium text-muted-fg" dir="ltr">
-                  {day}
+                <span className="me-2 text-xs font-medium text-muted-fg">
+                  {formatFaDate(day)}
                 </span>
               </h3>
               <span

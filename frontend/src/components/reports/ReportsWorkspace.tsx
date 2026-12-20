@@ -7,6 +7,7 @@ import { fetchMyChildren } from "@/lib/api/profile";
 import { getRankEstimate, getReportCard } from "@/lib/api/reports";
 import type { RankEstimate, ReportCard } from "@/lib/reports/types";
 import { resolveReportStudentId } from "@/lib/reports/student-selection";
+import { formatFaDate } from "@/lib/calendar/jalali";
 import {
   DashboardPage,
   DashboardPanel,
@@ -219,7 +220,9 @@ export function ReportsWorkspace() {
       <DashboardPanel className="mt-4">
         {card ? (
           <>
-            <p className="mb-3 text-xs text-muted-fg">{card.period.label}</p>
+            <p className="mb-3 text-xs text-muted-fg">
+              {formatFaDate(card.period.from)} تا {formatFaDate(card.period.to)}
+            </p>
             <ReportCardTable card={card} />
           </>
         ) : (
