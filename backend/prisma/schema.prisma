@@ -305,6 +305,10 @@ model Payment {
 /// Refund lifecycle (#6): payer requests -> platform_admin (support) reviews ->
 /// gateway executes exactly once after an atomic pending_review -> processing claim.
 /// paidAt anchor is Payment.updatedAt while status='paid' (no paid_at column exists).
+/// A partial unique index on payment_id for the active statuses
+/// (pending_review/approved/processing/refunded) is created by migration
+/// 20261221120000_refund_active_payment_unique (#242); Prisma cannot express
+/// partial indexes, so it is intentionally absent from this model.
 model RefundRequest {
   id               String              @id @default(uuid()) @db.Uuid
   paymentId        String              @map("payment_id") @db.Uuid
