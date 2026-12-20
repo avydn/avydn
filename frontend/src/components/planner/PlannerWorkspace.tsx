@@ -21,7 +21,7 @@ import {
 } from "@/lib/planner/types";
 import { runApplyFlow } from "@/lib/planner/apply-flow";
 import { planEditState } from "@/lib/planner/edit-state";
-import { toFaDigits } from "@/lib/calendar/jalali";
+import { formatFaDate, toFaDigits } from "@/lib/calendar/jalali";
 import { currentWeekStart, weekDays } from "@/lib/planner/week";
 import {
   DashboardPage,
@@ -267,6 +267,7 @@ export function PlannerWorkspace() {
             onChange={setForm}
             onSubmit={() => void generate()}
             generating={generating}
+            user={user}
           />
           {generating ? (
             <p role="status" className="mt-3 text-xs text-muted-fg">
@@ -324,8 +325,8 @@ export function PlannerWorkspace() {
                   <p className="font-extrabold">{draft.title}</p>
                   <PlanStatus status={draft.status} />
                 </div>
-                <p className="mt-1 text-xs text-muted-fg" dir="ltr">
-                  {draft.weekStart}
+                <p className="mt-1 text-xs text-muted-fg">
+                  هفته از {formatFaDate(draft.weekStart)}
                 </p>
                 {draft.rationale ? (
                   <details className="mt-2 text-xs">
@@ -364,7 +365,7 @@ export function PlannerWorkspace() {
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-bold">{plan.title}</p>
                   <p className="text-xs text-muted-fg">
-                    <span dir="ltr">{plan.weekStart}</span> · {toFaDigits(plan.items.length)} آیتم
+                    <span>{formatFaDate(plan.weekStart)}</span> · {toFaDigits(plan.items.length)} آیتم
                   </p>
                 </div>
                 <PlanStatus status={plan.status} />
