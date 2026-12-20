@@ -14,6 +14,7 @@ const STATUS_BY_CODE: Record<ExamErrorCode, number> = {
   EXAM_QUOTA: HttpStatus.TOO_MANY_REQUESTS,
   CONFLICT: HttpStatus.CONFLICT,
   ATTEMPT_SUBMITTED: HttpStatus.CONFLICT,
+  ATTEMPT_EXPIRED: HttpStatus.CONFLICT,
 };
 
 @Catch(ExamDomainError)
