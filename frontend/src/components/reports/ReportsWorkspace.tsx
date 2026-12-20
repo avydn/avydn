@@ -4,10 +4,13 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchMyChildren } from "@/lib/api/profile";
-import { getRankEstimate, getReportCard } from "@/lib/api/reports";
 import type { RankEstimate, ReportCard } from "@/lib/reports/types";
-import { resolveReportStudentId } from "@/lib/reports/student-selection";
 import {
+  loadReportForStudent,
+  planReportsWorkspace,
+} from "@/lib/reports/workspace-plan";
+import {
+  DashboardMessage,
   DashboardPage,
   DashboardPanel,
   PageHero,
@@ -40,18 +43,20 @@ export function ReportsWorkspace() {
   const [estimate, setEstimate] = useState<RankEstimate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
 
-  // #117: a parent must never request with their own id. The default comes
-  // from the resolved children list (first child); an explicit select choice
-  // wins, and nothing is requested while children are still loading.
-  const studentId = resolveReportStudentId({
+  // #204: one plan decides the selector value, the report request id and the
+  // empty state, so they can never disagree. A parent only ever gets an id
+  // from the resolved children list, never their own id.
+  const plan = planReportsWorkspace({
     role: user?.role,
     userId: user?.id,
     childIds: children.map((child) => child.id),
     childrenResolved: childrenReady,
     current: selectedStudentId,
   });
+  const requestStudentId = plan.requestStudentId;
 
   useEffect(() => {
     if (user?.role !== "parent") return;
@@ -69,7 +74,7 @@ export function ReportsWorkspace() {
       })
       .catch(() => {
         if (!cancelled) {
-          setError("بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.");
+          setChildrenError("بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.");
         }
       })
       .finally(() => {
@@ -80,22 +85,15 @@ export function ReportsWorkspace() {
     };
   }, [user?.role, reloadKey]);
 
-  const reload = useCallback(async () => {
-    if (!studentId) return;
-    const range = rangeFor(period);
-    const [nextCard, nextEstimate] = await Promise.all([
-      getReportCard(studentId, range),
-      user?.role === "parent" ? Promise.resolve(null) : getRankEstimate().catch(() => null),
-    ]);
-    setCard(nextCard);
-    setEstimate(nextEstimate ?? nextCard.rank ?? null);
-  }, [studentId, period, user?.role]);
-
   useEffect(() => {
-    if (!studentId) return;
+    if (!requestStudentId) return;
     let cancelled = false;
-    void Promise.resolve()
-      .then(() => reload())
+    void loadReportForStudent(requestStudentId, rangeFor(period), user?.role)
+      .then((result) => {
+        if (cancelled || !result) return;
+        setCard(result.card);
+        setEstimate(result.estimate);
+      })
       .catch((err: unknown) => {
         if (!cancelled) {
           setError(
@@ -111,14 +109,42 @@ export function ReportsWorkspace() {
     return () => {
       cancelled = true;
     };
-  }, [studentId, reload, reloadKey]);
+  }, [requestStudentId, period, user?.role, reloadKey]);
 
   const retry = useCallback(() => {
     setError(null);
+    setChildrenError(null);
+    setLoading(true);
     setReloadKey((key) => key + 1);
   }, []);
 
-  if (!user || (isParent && !childrenReady)) {
+  const selectChild = useCallback(
+    (id: string) => {
+      if (id === requestStudentId) return;
+      // #204: the effect reloads with the new id; dropping the previous
+      // child's card and error keeps the selector and report in agreement.
+      setSelectedStudentId(id);
+      setError(null);
+      setCard(null);
+      setEstimate(null);
+      setLoading(true);
+    },
+    [requestStudentId],
+  );
+
+  const selectPeriod = useCallback(
+    (next: Period) => {
+      if (next === period) return;
+      setPeriod(next);
+      setError(null);
+      setCard(null);
+      setEstimate(null);
+      setLoading(true);
+    },
+    [period],
+  );
+
+  if (!user || plan.loadingChildren) {
     return (
       <DashboardPage>
         <div className="h-64 animate-pulse rounded-2xl bg-soft/40" role="status" />
@@ -126,34 +152,38 @@ export function ReportsWorkspace() {
     );
   }
 
-  // #117: a parent without a usable child sees a clear empty state and no
-  // report request is sent (the backend would answer FORBIDDEN otherwise).
-  if (isParent && children.length === 0) {
+  // #204: a parent without a usable child gets an explicit empty state (with a
+  // retry when the children list itself failed) and no report request at all.
+  if (isParent && plan.emptyState === "no-children") {
     return (
-      <DashboardPage>
-        {error ? (
-          <ErrorState message={error} onRetry={retry} />
-        ) : (
-          <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
-            <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
-            <p className="mt-2 text-sm leading-7 text-muted-fg">
-              کد دعوت دانش‌آموز را در پروفایل وارد کنید؛ پس از تأیید او،
-              کارنامه‌اش اینجا نمایش داده می‌شود.
-            </p>
-            <Link href="/profile" className="btn-primary mt-5 inline-flex">
+      <DashboardMessage
+        title={
+          childrenError
+            ? "بارگذاری فرزندان ناموفق بود."
+            : "هنوز فرزندی به حساب شما متصل نیست."
+        }
+        body={
+          childrenError
+            ? "ارتباط با سرور برقرار نشد. دوباره تلاش کنید یا بعداً سر بزنید."
+            : "کد دعوت دانش‌آموز را در پروفایل وارد کنید؛ پس از تأیید او، کارنامه‌اش اینجا نمایش داده می‌شود."
+        }
+        action={
+          <div className="flex flex-col items-center gap-3">
+            <Link href="/profile" className="btn-primary inline-flex">
               پروفایل و کد دعوت
             </Link>
-          </DashboardPanel>
-        )}
-      </DashboardPage>
-    );
-  }
-
-  if (loading) {
-    return (
-      <DashboardPage>
-        <div className="h-64 animate-pulse rounded-2xl bg-soft/40" role="status" />
-      </DashboardPage>
+            {childrenError ? (
+              <button
+                type="button"
+                onClick={retry}
+                className="min-h-11 text-sm font-bold text-primary-deep"
+              >
+                تلاش دوباره
+              </button>
+            ) : null}
+          </div>
+        }
+      />
     );
   }
 
@@ -164,8 +194,8 @@ export function ReportsWorkspace() {
         title="کارنامه من"
         description="گزارش غیررسمی از آزمون‌ها و مطالعه ثبتشده شما در بازه انتخابی."
         action={
-          card && studentId ? (
-            <ReportPdfButton studentId={studentId} period={rangeFor(period)} />
+          card && requestStudentId ? (
+            <ReportPdfButton studentId={requestStudentId} period={rangeFor(period)} />
           ) : null
         }
       />
@@ -182,8 +212,8 @@ export function ReportsWorkspace() {
         {isParent && children.length > 0 ? (
           <select
             aria-label="انتخاب فرزند"
-            value={studentId ?? ""}
-            onChange={(event) => setSelectedStudentId(event.target.value)}
+            value={requestStudentId ?? ""}
+            onChange={(event) => selectChild(event.target.value)}
             className="rounded-xl border border-border bg-surface px-3 py-2 text-sm"
           >
             {children.map((child) => (
@@ -199,7 +229,7 @@ export function ReportsWorkspace() {
               key={value}
               type="button"
               aria-pressed={period === value}
-              onClick={() => setPeriod(value)}
+              onClick={() => selectPeriod(value)}
               className={`min-h-11 rounded-xl border px-3 text-xs font-bold ${
                 period === value
                   ? "border-primary bg-primary/10 text-primary-deep"
@@ -212,20 +242,30 @@ export function ReportsWorkspace() {
         </div>
       </div>
 
-      <div className="mt-4">
-        <RankEstimateCard estimate={estimate} />
-      </div>
+      {loading ? (
+        <DashboardPanel className="mt-4">
+          <p className="text-sm text-muted-fg" role="status">
+            در حال بارگذاری کارنامه…
+          </p>
+        </DashboardPanel>
+      ) : (
+        <>
+          <div className="mt-4">
+            <RankEstimateCard estimate={estimate} />
+          </div>
 
-      <DashboardPanel className="mt-4">
-        {card ? (
-          <>
-            <p className="mb-3 text-xs text-muted-fg">{card.period.label}</p>
-            <ReportCardTable card={card} />
-          </>
-        ) : (
-          <p className="text-sm text-muted-fg">کارنامه‌ای برای نمایش وجود ندارد.</p>
-        )}
-      </DashboardPanel>
+          <DashboardPanel className="mt-4">
+            {card ? (
+              <>
+                <p className="mb-3 text-xs text-muted-fg">{card.period.label}</p>
+                <ReportCardTable card={card} />
+              </>
+            ) : (
+              <p className="text-sm text-muted-fg">کارنامه‌ای برای نمایش وجود ندارد.</p>
+            )}
+          </DashboardPanel>
+        </>
+      )}
     </DashboardPage>
   );
 }
