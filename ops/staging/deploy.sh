@@ -27,6 +27,9 @@ DEPLOY_REF="${DEPLOY_REF:-HEAD}"
 HEALTH_URL="${STAGING_HEALTH_URL:-}"
 HEALTH_ATTEMPTS="${HEALTH_ATTEMPTS:-60}"
 HEALTH_INTERVAL="${HEALTH_INTERVAL:-10}"
+# Pre-backup database readiness (#246): bounded retries, then a DB-specific error.
+DB_ATTEMPTS="${DB_ATTEMPTS:-60}"
+DB_INTERVAL="${DB_INTERVAL:-5}"
 ENV_FILE="${ENV_FILE:-.env.staging}"
 # Tolerate a trailing slash so the caller's URL composes to /health, not //health.
 HEALTH_URL="${HEALTH_URL%/}"
@@ -106,6 +109,10 @@ read_env_value() {
 }
 POSTGRES_USER="${POSTGRES_USER:-$(read_env_value POSTGRES_USER)}"
 POSTGRES_DB="${POSTGRES_DB:-$(read_env_value POSTGRES_DB)}"
+# Same defaults as docker-compose.yml / backup.sh, so the readiness check below
+# probes the DB the dump will actually use.
+POSTGRES_USER="${POSTGRES_USER:-novis}"
+POSTGRES_DB="${POSTGRES_DB:-novis}"
 export POSTGRES_USER POSTGRES_DB
 # backup.sh reads the rest from the environment (with dev defaults), so forward
 # the staging values too — otherwise the pre-migrate backup would upload with
@@ -119,6 +126,43 @@ for _bk_var in MINIO_ROOT_USER MINIO_ROOT_PASSWORD MINIO_ENDPOINT MINIO_BACKUP_B
   unset _bk_val
 done
 unset _bk_var
+
+# Recover a stopped/crashed stack before the backup (#246). This deploy is what
+# starts the stack, but the mandatory backup runs first and backup.sh needs
+# postgres (pg_dump) and storage (off-server upload) on the compose network.
+# Without this, `docker compose down` (or a crash / reboot without restart) left
+# the deploy permanently stuck at the backup with nothing to bring it back up.
+running_services="$(compose ps --status running --services 2>/dev/null || true)"
+stack_was_up=0
+if printf '%s\n' "$running_services" | grep -qx 'postgres' &&
+  printf '%s\n' "$running_services" | grep -qx 'storage'; then
+  stack_was_up=1
+fi
+if [ "$stack_was_up" -eq 0 ]; then
+  log "stack is not fully up (postgres/storage) — starting them for the backup; the backup is taken from the recovered DB BEFORE migrating"
+fi
+compose up -d postgres storage ||
+  fail "could not start postgres (the database) / storage for the pre-migrate backup (check: docker compose --env-file $ENV_FILE logs postgres storage)"
+
+wait_postgres() {
+  i=0
+  while [ "$i" -lt "$DB_ATTEMPTS" ]; do
+    if compose exec -T postgres pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB" >/dev/null 2>&1; then
+      log "postgres ready (attempt $((i + 1)))"
+      return 0
+    fi
+    i=$((i + 1))
+    sleep "$DB_INTERVAL"
+  done
+  fail "postgres did not become ready after $((DB_ATTEMPTS * DB_INTERVAL))s — the DATABASE failed to start, so the pre-migrate backup was not attempted (check: docker compose --env-file $ENV_FILE logs postgres)"
+}
+wait_postgres
+
+# storage has no compose healthcheck; storage-init already retries the S3
+# endpoint until it can create/head the bucket, and is idempotent once ready.
+compose run --rm -T storage-init >/dev/null ||
+  fail "object storage did not become ready for the backup upload (check: docker compose --env-file $ENV_FILE logs storage)"
+
 sh ops/postgres/backup.sh
 BACKUP_FILE="$(ls -t backups/novis-*.dump 2>/dev/null | head -n 1 || true)"
 log "backup file: ${BACKUP_FILE:-unknown}"
