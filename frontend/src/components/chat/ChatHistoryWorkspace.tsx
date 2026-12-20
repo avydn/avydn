@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Archive, Download, Pencil, Search, Trash2 } from "lucide-react";
 import { SUBJECTS } from "@/lib/auth/types";
-import { toFaDigits } from "@/lib/calendar/jalali";
+import { tehranDayKey } from "@/lib/calendar/jalali";
 import {
   deleteConversation,
   exportConversation,
@@ -22,6 +22,13 @@ import {
   createDebouncedSearch,
   type DebouncedSearch,
 } from "@/lib/chat/search-debounce";
+import {
+  filterHistoryItems,
+  hasHistoryClientFilter,
+  historyCounterText,
+  showHistoryLimitNote,
+} from "@/lib/chat/history-filter";
+import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
 import {
   DashboardPage,
   DashboardPanel,
@@ -155,17 +162,16 @@ export function ChatHistoryWorkspace() {
       .finally(() => setLoading(false));
   }
 
-  const hasClientFilters = subject !== "" || from !== "";
-  const visible = items.filter((item) => {
-    if (subject && item.subject !== subject) return false;
-    if (from && item.updatedAt.slice(0, 10) < from) return false;
-    return true;
+  const clientFilter = { subject, from };
+  const hasClientFilters = hasHistoryClientFilter(clientFilter);
+  const visible = filterHistoryItems(items, clientFilter);
+  const counter = historyCounterText({
+    visible: visible.length,
+    loaded: items.length,
+    total,
+    hasMore,
+    clientFiltered: hasClientFilters,
   });
-  const counter = hasClientFilters
-    ? `${toFaDigits(visible.length)} از ${toFaDigits(items.length)} گفتگوی بارگذاری‌شده`
-    : hasMore
-      ? `${toFaDigits(items.length)} از ${toFaDigits(total)} گفتگو`
-      : `${toFaDigits(total)} گفتگو یافت شد`;
 
   async function rename(item: ConversationSummary) {
     try {
@@ -205,6 +211,10 @@ export function ChatHistoryWorkspace() {
       setDeleting(false);
     }
   }
+
+  // The Shamsi field needs a complete day key, but an empty `from` means "no
+  // date filter": show today until the user actually picks a date.
+  const todayKey = tehranDayKey();
 
   return (
     <DashboardPage>
@@ -253,15 +263,27 @@ export function ChatHistoryWorkspace() {
               ))}
             </select>
           </label>
-          <label className="text-xs font-bold">
-            از تاریخ
-            <input
-              type="date"
-              value={from}
-              onChange={(event) => setFrom(event.target.value)}
-              className="field-control mt-1"
+          <div className="text-xs font-bold">
+            <ShamsiDateField
+              label="از تاریخ"
+              value={from || todayKey}
+              onChange={setFrom}
+              hint={
+                from
+                  ? "تقویم هجری شمسی"
+                  : "تا انتخاب تاریخ، فیلتری اعمال نمی‌شود."
+              }
             />
-          </label>
+            {from ? (
+              <button
+                type="button"
+                onClick={() => setFrom("")}
+                className="mt-1 text-[11px] font-normal text-muted-fg underline"
+              >
+                پاک کردن تاریخ
+              </button>
+            ) : null}
+          </div>
           <label className="flex min-h-11 items-center gap-2 self-end text-xs font-bold">
             <input
               type="checkbox"
@@ -273,7 +295,7 @@ export function ChatHistoryWorkspace() {
         </div>
 
         <p className="mt-3 text-xs text-muted-fg">{counter}</p>
-        {hasClientFilters && hasMore ? (
+        {showHistoryLimitNote(hasClientFilters, hasMore) ? (
           <p className="mt-1 text-[11px] text-muted-fg">
             فیلتر درس و تاریخ فقط روی گفتگوهای بارگذاری‌شده اعمال می‌شود.
           </p>
