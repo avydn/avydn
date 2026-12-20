@@ -37,7 +37,14 @@ function row(subject: string, percent: number, day: string): TrendRow {
   };
 }
 
-function makeUseCase(analytics: Record<string, unknown>): GetReportCardUseCase {
+function makeUseCase(
+  analytics: Record<string, unknown>,
+  study: { totalMinutes: number; dailyAverage: number; activeDays: number } = {
+    totalMinutes: 1200,
+    dailyAverage: 13,
+    activeDays: 90,
+  },
+): GetReportCardUseCase {
   const profiles = {
     studentSnapshot: jest.fn(() =>
       Promise.resolve({
@@ -56,13 +63,7 @@ function makeUseCase(analytics: Record<string, unknown>): GetReportCardUseCase {
     getStudentAnalytics: jest.fn(() => Promise.resolve(analytics)),
   } as unknown as ExamFacade;
   const workspace = {
-    getStudyRange: jest.fn(() =>
-      Promise.resolve({
-        totalMinutes: 1200,
-        dailyAverage: 13,
-        activeDays: 90,
-      }),
-    ),
+    getStudyRange: jest.fn(() => Promise.resolve(study)),
   } as unknown as WorkspaceFacade;
   const estimate = {
     forStudent: jest.fn(() => Promise.resolve(null)),
@@ -143,5 +144,18 @@ describe('GetReportCardUseCase per-subject trend (#21)', () => {
         'trend',
       ]);
     }
+  });
+
+  it('propagates the study range active days and target (#234)', async () => {
+    const useCase = makeUseCase(
+      { trend: [], subjects: [], topics: [] },
+      { totalMinutes: 615, dailyAverage: 9.92, activeDays: 61 },
+    );
+
+    const card = await useCase.execute(student, STUDENT_ID, PERIOD);
+
+    expect(card.study.activeDays).toBe(61);
+    expect(card.study.totalMinutes).toBe(615);
+    expect(card.study.targetMinutes).toBe(600);
   });
 });

@@ -13,6 +13,8 @@ import {
   makeParentUser,
   makeStudentUser,
 } from '../../profile/testing/in-memory-profile.repository';
+import { addDayKey } from '../domain/dates';
+import type { StudySessionRecord } from '../domain/study-session';
 import { InMemoryStudySessionRepository } from '../testing/in-memory-study-session.repository';
 import { InMemoryTaskRepository } from '../testing/in-memory-task.repository';
 import { CreateStudySessionUseCase } from './create-study-session.use-case';
@@ -84,6 +86,26 @@ function seedFamily(profiles: InMemoryProfileRepository): void {
   );
 }
 
+function studySession(
+  overrides: Pick<StudySessionRecord, 'id' | 'startedAt'> &
+    Partial<StudySessionRecord>,
+): StudySessionRecord {
+  return {
+    studentId: STUDENT_ID,
+    subject: 'math',
+    topic: null,
+    taskId: null,
+    endedAt: null,
+    durationMinutes: 10,
+    focusScore: null,
+    source: 'manual',
+    note: null,
+    createdAt: new Date('2026-01-01T00:00:00.000Z'),
+    updatedAt: new Date('2026-01-01T00:00:00.000Z'),
+    ...overrides,
+  };
+}
+
 function buildFacade(profiles = new InMemoryProfileRepository()) {
   const tasks = new InMemoryTaskRepository();
   const sessions = new InMemoryStudySessionRepository();
@@ -109,18 +131,20 @@ function buildFacade(profiles = new InMemoryProfileRepository()) {
     new DeleteStudySessionUseCase(sessions),
     new ListStudySessionsUseCase(sessions),
     new GetStudyStatsUseCase(sessions, profileFacade),
+    sessions,
   );
-  return { facade, tasks, profiles };
+  return { facade, tasks, profiles, sessions };
 }
 
 describe('Workspace use cases', () => {
   let profiles: InMemoryProfileRepository;
   let facade: WorkspaceFacade;
+  let sessions: InMemoryStudySessionRepository;
 
   beforeEach(() => {
     profiles = new InMemoryProfileRepository();
     seedFamily(profiles);
-    ({ facade } = buildFacade(profiles));
+    ({ facade, sessions } = buildFacade(profiles));
   });
 
   it('lets a student create, list, complete, and delete a task', async () => {
@@ -222,5 +246,45 @@ describe('Workspace use cases', () => {
     expect(calendar.days).toHaveLength(3);
     expect(calendar.days[1]?.tasks).toHaveLength(1);
     expect(calendar.days[1]?.date).toBe('2026-08-20');
+  });
+
+  it('counts every active Tehran day beyond one page (#234)', async () => {
+    // 60 sessions on 60 distinct days inside a single 62-day chunk: the old
+    // page-1-only aggregation could only ever see 50 of them.
+    for (let i = 0; i < 60; i += 1) {
+      const day = addDayKey('2026-01-01', i);
+      sessions.seed(
+        studySession({
+          id: `spread-${i}`,
+          startedAt: new Date(`${day}T10:00:00+03:30`),
+        }),
+      );
+    }
+    // A second session on an already active day still counts once.
+    sessions.seed(
+      studySession({
+        id: 'same-day',
+        startedAt: new Date('2026-01-05T20:00:00+03:30'),
+      }),
+    );
+    // 00:30 Tehran is 21:00 UTC the previous day; it belongs to 2026-03-02.
+    sessions.seed(
+      studySession({
+        id: 'after-midnight',
+        startedAt: new Date('2026-03-02T00:30:00+03:30'),
+        durationMinutes: 5,
+      }),
+    );
+
+    const result = await facade.getStudyRange(
+      STUDENT_ID,
+      '2026-01-01',
+      '2026-03-03',
+    );
+
+    // 60 spread days + the Tehran day after midnight (duplicate day adds none).
+    expect(result.activeDays).toBe(61);
+    // totalMinutes is unchanged by the active-day fix: 60*10 + 10 + 5.
+    expect(result.totalMinutes).toBe(615);
   });
 });
