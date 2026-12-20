@@ -19,7 +19,6 @@ import {
   uploadAttachment,
 } from "@/lib/api/chat";
 import {
-  CHAT_SIDEBAR_PAGE_SIZE,
   firstPageWindow,
   hasMoreInWindow,
   isCurrentHistoryRequest,
@@ -27,6 +26,7 @@ import {
   mergeHistoryHead,
   resolveHistoryItems,
   searchWindow,
+  sidebarListQuery,
   type HistoryWindow,
 } from "@/lib/chat/history-paging";
 import { ocrStatusLabel, pollOcrStatus } from "@/lib/chat/ocr-status";
@@ -160,11 +160,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     setHistoryError(null);
     try {
       const [nextList, nextUsage] = await Promise.all([
-        listConversationsPage({
-          q: history.query,
-          page: 1,
-          pageSize: CHAT_SIDEBAR_PAGE_SIZE,
-        }),
+        listConversationsPage(sidebarListQuery(history.query, 1)),
         getDailyUsage(),
       ]);
       if (seq !== historyRequestRef.current) return;
@@ -208,11 +204,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   const refreshMeta = useCallback(async () => {
     const request = { seq: historyRequestRef.current, query: history.query };
     const [nextList, nextUsage] = await Promise.all([
-      listConversationsPage({
-        q: history.query,
-        page: 1,
-        pageSize: CHAT_SIDEBAR_PAGE_SIZE,
-      }),
+      listConversationsPage(sidebarListQuery(history.query, 1)),
       getDailyUsage(),
     ]);
     const latest = {
@@ -637,11 +629,9 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     const { query, page } = history;
     const seq = historyRequestRef.current;
     try {
-      const result = await listConversationsPage({
-        q: query,
-        page: page + 1,
-        pageSize: CHAT_SIDEBAR_PAGE_SIZE,
-      });
+      const result = await listConversationsPage(
+        sidebarListQuery(query, page + 1),
+      );
       // The query changed while this page was in flight: drop it instead of
       // mixing two searches (#183).
       if (seq !== historyRequestRef.current) return;
