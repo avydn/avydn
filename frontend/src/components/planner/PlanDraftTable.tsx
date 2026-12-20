@@ -11,6 +11,10 @@ type PlanDraftTableProps = {
   weekStart: string;
   dailyMinutes: number;
   onChange: (items: PlanItemInput[]) => void;
+  /** Applied/archived plans are shown read-only: no field can be edited (#202). */
+  readOnly?: boolean;
+  /** Persian explanation shown above the table while read-only. */
+  readOnlyMessage?: string | null;
 };
 
 export function PlanDraftTable({
@@ -18,6 +22,8 @@ export function PlanDraftTable({
   weekStart,
   dailyMinutes,
   onChange,
+  readOnly = false,
+  readOnlyMessage = null,
 }: PlanDraftTableProps) {
   const days = weekDays(weekStart);
 
@@ -50,6 +56,11 @@ export function PlanDraftTable({
 
   return (
     <div className="space-y-4">
+      {readOnly && readOnlyMessage ? (
+        <p className="rounded-xl bg-soft/50 p-3 text-sm font-bold text-muted-fg">
+          {readOnlyMessage}
+        </p>
+      ) : null}
       {days.map((day, dayIndex) => {
         const rows = items
           .map((item, index) => ({ item, index }))
@@ -77,6 +88,7 @@ export function PlanDraftTable({
                   <input
                     aria-label="عنوان آیتم"
                     value={item.title}
+                    disabled={readOnly}
                     onChange={(event) => patch(index, { title: event.target.value })}
                     className="field-control"
                     maxLength={120}
@@ -84,6 +96,7 @@ export function PlanDraftTable({
                   <select
                     aria-label="درس"
                     value={item.subject}
+                    disabled={readOnly}
                     onChange={(event) => patch(index, { subject: event.target.value })}
                     className="field-control"
                   >
@@ -99,32 +112,37 @@ export function PlanDraftTable({
                     min={5}
                     max={480}
                     value={item.durationMinutes}
+                    disabled={readOnly}
                     onChange={(event) =>
                       patch(index, { durationMinutes: Number(event.target.value) })
                     }
                     className="field-control"
                   />
-                  <button
-                    type="button"
-                    aria-label="حذف آیتم"
-                    onClick={() => onChange(items.filter((_, i) => i !== index))}
-                    className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-danger"
-                  >
-                    <Trash2 className="h-4 w-4" aria-hidden />
-                  </button>
+                  {readOnly ? null : (
+                    <button
+                      type="button"
+                      aria-label="حذف آیتم"
+                      onClick={() => onChange(items.filter((_, i) => i !== index))}
+                      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl text-danger"
+                    >
+                      <Trash2 className="h-4 w-4" aria-hidden />
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
           </section>
         );
       })}
-      <button
-        type="button"
-        onClick={addItem}
-        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-bold"
-      >
-        <Plus className="h-4 w-4" aria-hidden /> افزودن آیتم
-      </button>
+      {readOnly ? null : (
+        <button
+          type="button"
+          onClick={addItem}
+          className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-border px-4 text-sm font-bold"
+        >
+          <Plus className="h-4 w-4" aria-hidden /> افزودن آیتم
+        </button>
+      )}
     </div>
   );
 }
