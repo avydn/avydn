@@ -14,6 +14,7 @@ import {
 import { ThrottlerBehindProxyGuard } from './common/http/throttler-behind-proxy.guard';
 import { ThrottlerExceptionFilter } from './common/http/throttler-exception.filter';
 import { AccessDeniedExceptionFilter } from './common/http/access-denied.filter';
+import { ReportErrorExceptionFilter } from './common/http/report-error.filter';
 import { ShutdownModule } from './common/lifecycle/shutdown.module';
 import { HealthModule } from './modules/health/health.module';
 import { MailModule } from './modules/mail/mail.module';
@@ -81,6 +82,12 @@ import { MessagingModule } from './modules/messaging/messaging.module';
     {
       provide: APP_GUARD,
       useClass: ThrottlerBehindProxyGuard,
+    },
+    // Global filters run in reverse registration order: register the
+    // catch-all reporter first so it runs last, after the 429/403 filters.
+    {
+      provide: APP_FILTER,
+      useClass: ReportErrorExceptionFilter,
     },
     {
       provide: APP_FILTER,
