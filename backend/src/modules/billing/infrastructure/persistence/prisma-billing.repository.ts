@@ -23,7 +23,15 @@ type BillingTx = {
   payment: PrismaService['payment'];
   subscription: PrismaService['subscription'];
   refundRequest: PrismaService['refundRequest'];
+  $executeRaw: Prisma.TransactionClient['$executeRaw'];
 };
+
+/**
+ * Transaction-scoped advisory lock key, namespaced so it cannot collide with
+ * other advisory-lock users in the database. Two concurrent completions for
+ * the same beneficiary serialize on this key (#228).
+ */
+const SUBSCRIPTION_LOCK_NAMESPACE = 'billing-subscription';
 
 const ACTIVE_REFUND_STATUSES: RefundRequestStatus[] = [
   'pending_review',
@@ -464,6 +472,18 @@ export class PrismaBillingRepository implements BillingRepository {
     userId: string,
     input: CompletePaidPaymentInput,
   ): Promise<SubscriptionRecord> {
+    // Serialize the activate/extend decision per beneficiary (#228). Without
+    // it, tx B can read "no live subscription", then tx A creates one and
+    // commits, and B's updateMany expires A's fresh row before creating its
+    // own - silently dropping A's paid period. The lock is released with the
+    // transaction, and the following read (READ COMMITTED) sees A's commit.
+    await tx.$executeRaw`
+      SELECT pg_advisory_xact_lock(
+        hashtext(${SUBSCRIPTION_LOCK_NAMESPACE}),
+        hashtext(${userId})
+      )
+    `;
+
     const live = await tx.subscription.findFirst({
       where: {
         userId,
