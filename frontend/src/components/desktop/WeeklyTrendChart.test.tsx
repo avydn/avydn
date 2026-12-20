@@ -1,5 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
+import { toFaDigits } from "@/lib/calendar/jalali";
 import { WeeklyTrendChart } from "./WeeklyTrendChart";
 
 const POINTS = [
@@ -35,5 +36,35 @@ describe("WeeklyTrendChart responsive layout (#199)", () => {
     expect(renderToStaticMarkup(<WeeklyTrendChart points={[]} />)).not.toContain(
       "min-w-0 flex-1",
     );
+  });
+});
+
+// #205: bars stay a visual layer (hover title); the sr-only list is the one
+// text alternative a screen reader announces.
+describe("WeeklyTrendChart text alternative (#205)", () => {
+  const html = renderToStaticMarkup(<WeeklyTrendChart points={POINTS} />);
+
+  it("keeps the bar layer aria-hidden and its hover titles", () => {
+    expect(html).toContain(
+      'class="flex h-32 items-end gap-1.5 sm:gap-2" aria-hidden="true"',
+    );
+    expect(occurrences(html, "title=")).toBe(POINTS.length);
+  });
+
+  it("exposes one sr-only list item per week with the score", () => {
+    expect(html).toContain('<ul class="sr-only">');
+    expect(occurrences(html, "<li>")).toBe(POINTS.length);
+
+    for (const point of POINTS) {
+      expect(html).toContain(`${point.weekLabel}: نمره ${toFaDigits(point.score)}`);
+    }
+  });
+
+  it("does not announce a score twice (titles are inside the hidden layer)", () => {
+    const withoutTitles = html.replace(/title="[^"]*"/g, "");
+
+    for (const point of POINTS) {
+      expect(occurrences(withoutTitles, toFaDigits(point.score))).toBe(1);
+    }
   });
 });

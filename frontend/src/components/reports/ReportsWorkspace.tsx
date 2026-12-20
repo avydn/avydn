@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchMyChildren } from "@/lib/api/profile";
 import type { RankEstimate, ReportCard } from "@/lib/reports/types";
+import { formatFaDate } from "@/lib/calendar/jalali";
 import {
   loadReportForStudent,
   planReportsWorkspace,
@@ -257,7 +258,9 @@ export function ReportsWorkspace() {
           <DashboardPanel className="mt-4">
             {card ? (
               <>
-                <p className="mb-3 text-xs text-muted-fg">{card.period.label}</p>
+                <p className="mb-3 text-xs text-muted-fg">
+                  {formatFaDate(card.period.from)} تا {formatFaDate(card.period.to)}
+                </p>
                 <ReportCardTable card={card} />
               </>
             ) : (
