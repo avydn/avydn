@@ -120,6 +120,26 @@ describe("study timer stop / clear / discard", () => {
     expect(result?.durationMinutes).toBe(5);
     expect(result?.endedAt).not.toBe(frozen);
   });
+
+  it("never rewinds the displayed elapsed time right after resume (#259)", () => {
+    useStudyTimerStore.getState().start("math");
+    vi.advanceTimersByTime(10 * 60_000);
+    useStudyTimerStore.getState().pause();
+
+    // The UI's `now` still holds the last tick from before the pause.
+    const staleNow = Date.now();
+    const atPause = timerElapsedMs(useStudyTimerStore.getState(), staleNow);
+    expect(atPause).toBe(10 * 60_000);
+
+    vi.advanceTimersByTime(60_000);
+    useStudyTimerStore.getState().resume();
+
+    // Resume stamps a fresh `startedAt`; the stale clock must not subtract
+    // the paused minute (10:00, not 9:00 or a negative value).
+    const afterResume = timerElapsedMs(useStudyTimerStore.getState(), staleNow);
+    expect(afterResume).toBeGreaterThanOrEqual(atPause);
+    expect(afterResume).toBe(10 * 60_000);
+  });
 });
 
 describe("decideStop", () => {
@@ -153,5 +173,15 @@ describe("decideStop", () => {
     );
 
     expect(outcome).toEqual({ kind: "too-short", elapsedMs: 30_000 });
+  });
+});
+
+describe("timerElapsedMs", () => {
+  it("clamps a rewound clock instead of showing a negative elapsed", () => {
+    const startedAt = new Date(10_000).toISOString();
+
+    expect(
+      timerElapsedMs({ running: true, startedAt, accumulatedMs: 600_000 }, 0),
+    ).toBe(600_000);
   });
 });
