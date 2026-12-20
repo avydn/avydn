@@ -3,7 +3,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Archive, Download, Pencil, Search, Trash2 } from "lucide-react";
+import {
+  Archive,
+  ArchiveRestore,
+  Download,
+  Pencil,
+  Search,
+  Trash2,
+} from "lucide-react";
 import { SUBJECTS } from "@/lib/auth/types";
 import { tehranDayKey } from "@/lib/calendar/jalali";
 import {
@@ -28,6 +35,10 @@ import {
   historyCounterText,
   showHistoryLimitNote,
 } from "@/lib/chat/history-filter";
+import {
+  archiveToggleLabel,
+  renameToggleLabel,
+} from "@/lib/chat/conversation-actions";
 import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
 import {
   DashboardPage,
@@ -36,6 +47,7 @@ import {
 } from "@/components/dashboard/ui";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
+import { ConversationRenameForm } from "./ConversationRenameForm";
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof ChatError ? error.message : fallback;
@@ -172,6 +184,16 @@ export function ChatHistoryWorkspace() {
     hasMore,
     clientFiltered: hasClientFilters,
   });
+
+  function startRename(item: ConversationSummary) {
+    setRenaming(item.id);
+    setDraftTitle(item.title);
+  }
+
+  function cancelRename() {
+    setRenaming(null);
+    setDraftTitle("");
+  }
 
   async function rename(item: ConversationSummary) {
     try {
@@ -317,35 +339,43 @@ export function ChatHistoryWorkspace() {
           <ul className="mt-3 divide-y divide-border/60">
             {visible.map((item) => (
               <li key={item.id} className="flex flex-wrap items-center gap-2 py-3">
-                <button
-                  type="button"
-                  onClick={() => router.push(`/chat/${item.id}`)}
-                  className="min-w-0 flex-1 text-start"
-                >
-                  <p className="truncate text-sm font-extrabold">
-                    {renaming === item.id ? draftTitle : item.title}
-                  </p>
-                  <p className="truncate text-xs text-muted-fg">{item.preview}</p>
-                </button>
                 {renaming === item.id ? (
-                  <input
+                  <ConversationRenameForm
+                    label="عنوان جدید"
                     value={draftTitle}
-                    onChange={(event) => setDraftTitle(event.target.value)}
-                    maxLength={120}
-                    aria-label="عنوان جدید"
-                    className="field-control w-40"
+                    onChange={setDraftTitle}
+                    onSave={() => void rename(item)}
+                    onCancel={cancelRename}
+                    className="min-w-0 flex-1"
+                    inputClassName="field-control w-full"
+                    actionsClassName="mt-1 flex flex-wrap gap-2"
+                    saveClassName="btn-primary btn-compact text-xs"
+                    cancelClassName="btn-secondary btn-compact text-xs"
                   />
-                ) : null}
+                ) : (
+                  <button
+                    type="button"
+                    onClick={() => router.push(`/chat/${item.id}`)}
+                    className="min-w-0 flex-1 text-start"
+                  >
+                    <p className="truncate text-sm font-extrabold">
+                      {item.title}
+                    </p>
+                    <p className="truncate text-xs text-muted-fg">
+                      {item.preview}
+                    </p>
+                  </button>
+                )}
                 <button
                   type="button"
                   onClick={() => {
                     if (renaming === item.id) void rename(item);
-                    else {
-                      setRenaming(item.id);
-                      setDraftTitle(item.title);
-                    }
+                    else startRename(item);
                   }}
-                  aria-label={`تغییر نام ${item.title}`}
+                  aria-label={renameToggleLabel(
+                    renaming === item.id,
+                    item.title,
+                  )}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-soft"
                 >
                   <Pencil className="h-3.5 w-3.5" aria-hidden />
@@ -353,10 +383,14 @@ export function ChatHistoryWorkspace() {
                 <button
                   type="button"
                   onClick={() => void archive(item)}
-                  aria-label={`بایگانی ${item.title}`}
+                  aria-label={archiveToggleLabel(archived, item.title)}
                   className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl hover:bg-soft"
                 >
-                  <Archive className="h-3.5 w-3.5" aria-hidden />
+                  {archived ? (
+                    <ArchiveRestore className="h-3.5 w-3.5" aria-hidden />
+                  ) : (
+                    <Archive className="h-3.5 w-3.5" aria-hidden />
+                  )}
                 </button>
                 <button
                   type="button"
