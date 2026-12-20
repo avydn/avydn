@@ -702,16 +702,6 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
             تاریخچه
           </button>
           <div className="flex items-center gap-2">
-            {conversationId ? (
-              <button
-                type="button"
-                onClick={() => void handleExport()}
-                disabled={exporting}
-                className="inline-flex min-h-11 items-center rounded-xl border border-border px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                {exporting ? "در حال دریافت…" : "دریافت متن"}
-              </button>
-            ) : null}
             <p className="text-xs text-muted-fg">
               {loadingList ? "…" : `${toFaDigits(summaries.length)} گفتگو`}
             </p>
@@ -725,23 +715,6 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
           sidebarOpen={sidebarOpen}
           onRetry={() => void loadFirstPage()}
         />
-
-        {exportError ? (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center gap-2 border-b border-danger/30 bg-danger-soft px-4 py-2 text-sm text-danger-deep"
-          >
-            <span className="min-w-0 flex-1">{exportError}</span>
-            <button
-              type="button"
-              className="btn-secondary btn-compact"
-              disabled={exporting}
-              onClick={() => void handleExport()}
-            >
-              {exporting ? "در حال دریافت…" : "تلاش دوباره"}
-            </button>
-          </div>
-        ) : null}
 
         {error || limitReached ? (
           <ChatQuotaBanner
@@ -774,6 +747,10 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
               toolStatus={toolStatus}
               title={visibleConversation.title}
               subjectLabel={subjectLabel}
+              onExport={() => void handleExport()}
+              exporting={exporting}
+              exportError={exportError}
+              onRetryExport={() => void handleExport()}
             />
             <ChatComposer
               pending={pending}

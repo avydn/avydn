@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useReducedMotion } from "framer-motion";
-import { ArrowDown, BookOpen, Sparkles } from "lucide-react";
+import { ArrowDown, BookOpen, Download, Sparkles } from "lucide-react";
 import type {
   ChatCitation,
   ChatMessage,
@@ -20,7 +21,85 @@ type ChatThreadProps = {
   subjectLabel: string;
   ocrNotice?: string | null;
   toolStatus?: ChatToolStatus | null;
+  onExport?: () => void;
+  exporting?: boolean;
+  exportError?: string | null;
+  onRetryExport?: () => void;
 };
+
+type ChatThreadHeaderProps = {
+  title: string;
+  subjectLabel: string;
+  onExport?: () => void;
+  exporting?: boolean;
+  exportError?: string | null;
+  onRetryExport?: () => void;
+};
+
+/**
+ * Thread header with the conversation title and the export control (#212).
+ * Export lives here, not in the mobile-only bar, so every breakpoint can
+ * reach it; its failure and retry stay next to the action.
+ */
+export function ChatThreadHeader({
+  title,
+  subjectLabel,
+  onExport,
+  exporting = false,
+  exportError,
+  onRetryExport,
+}: ChatThreadHeaderProps) {
+  return (
+    <div className="border-b border-border/70 bg-surface/70 px-4 py-3 backdrop-blur-sm sm:px-6">
+      <div className="flex items-start justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold text-primary-deep">{subjectLabel}</p>
+          <h1 className="truncate text-lg font-extrabold tracking-tight sm:text-xl">
+            {title}
+          </h1>
+        </div>
+        {onExport ? (
+          <button
+            type="button"
+            onClick={onExport}
+            disabled={exporting}
+            aria-label={
+              exporting ? "در حال دریافت متن گفتگو" : "دریافت متن گفتگو"
+            }
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-xl border border-border bg-surface px-3 text-xs font-bold disabled:cursor-not-allowed disabled:opacity-60"
+          >
+            <Download className="h-4 w-4" aria-hidden />
+            <span>{exporting ? "در حال دریافت…" : "دریافت متن"}</span>
+          </button>
+        ) : null}
+      </div>
+      {exportError ? (
+        <div
+          role="alert"
+          className="mt-2 flex flex-wrap items-center gap-2 rounded-xl border border-danger/30 bg-danger-soft px-3 py-2 text-xs text-danger-deep"
+        >
+          <span className="min-w-0 flex-1">{exportError}</span>
+          <Link
+            href="/chat/history"
+            className="font-semibold underline-offset-2 hover:underline"
+          >
+            رفتن به تاریخچه
+          </Link>
+          {onRetryExport ? (
+            <button
+              type="button"
+              className="btn-secondary btn-compact"
+              disabled={exporting}
+              onClick={onRetryExport}
+            >
+              {exporting ? "در حال دریافت…" : "تلاش دوباره"}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 const TOOL_LABEL: Record<string, string> = {
   search_textbook: "جستجو در دانشنامه",
@@ -49,6 +128,10 @@ export function ChatThread({
   subjectLabel,
   ocrNotice,
   toolStatus,
+  onExport,
+  exporting,
+  exportError,
+  onRetryExport,
 }: ChatThreadProps) {
   const containerRef = useRef<HTMLDivElement>(null);
   // Ref for the effect (no re-subscribe per scroll tick), state for the button.
@@ -93,12 +176,14 @@ export function ChatThread({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-b border-border/70 bg-surface/70 px-4 py-3 backdrop-blur-sm sm:px-6">
-        <p className="text-xs font-semibold text-primary-deep">{subjectLabel}</p>
-        <h1 className="truncate text-lg font-extrabold tracking-tight sm:text-xl">
-          {title}
-        </h1>
-      </div>
+      <ChatThreadHeader
+        title={title}
+        subjectLabel={subjectLabel}
+        onExport={onExport}
+        exporting={exporting}
+        exportError={exportError}
+        onRetryExport={onRetryExport}
+      />
 
       <div
         ref={containerRef}
