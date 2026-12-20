@@ -10,6 +10,7 @@ import {
   MinusCircle,
 } from "lucide-react";
 import { getExamAttemptResult } from "@/lib/api/exams";
+import { buildPracticeChatHref } from "@/lib/exams/practice-link";
 import { ErrorState } from "@/components/ui/ErrorState";
 import {
   DashboardPage,
@@ -164,9 +165,7 @@ export function ExamResultWorkspace({ attemptId }: { attemptId: string }) {
                   {weakTopics.map((topic) => (
                     <Link
                       key={topic.topic}
-                      href={`/chat?subject=math&prompt=${encodeURIComponent(
-                        `تمرینی درباره ${topic.topic} به من بده.`,
-                      )}`}
+                      href={buildPracticeChatHref({ topic: topic.topic })}
                       className="btn-secondary inline-flex min-h-11 items-center px-3 text-xs font-bold"
                     >
                       تمرین با معلم: {topic.topic}
