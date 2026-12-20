@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import { resolveQuotaBannerState } from "./quota-banner";
 import type { DailyUsage } from "./types";
 
+const TURN_ERROR = "ارسال پیام ناموفق بود. دوباره تلاش کنید.";
+
 const freeUsage = (overrides: Partial<DailyUsage> = {}): DailyUsage => ({
   date: "2026-12-18",
   used: 3,
@@ -85,7 +87,27 @@ describe("resolveQuotaBannerState (#127)", () => {
         error: "سهمیه امروز تمام شد.",
         errorCode: "DAILY_LIMIT",
       }),
-    ).toEqual({ quota: "dailyLimitFree", showError: true });
+    ).toEqual({ quota: "dailyLimitFree", showError: false });
+  });
+
+  it("lets the quota banner replace the turn error for DAILY_LIMIT (#193)", () => {
+    expect(
+      resolveQuotaBannerState({
+        usage: paidUsage({ used: 10, limit: 50 }),
+        error: "سهمیه امروز تمام شد.",
+        errorCode: "DAILY_LIMIT",
+      }).showError,
+    ).toBe(false);
+  });
+
+  it("ignores an unrelated error code when computing the daily limit (#193)", () => {
+    expect(
+      resolveQuotaBannerState({
+        usage: freeUsage({ used: 1, limit: 10 }),
+        error: TURN_ERROR,
+        errorCode: "LLM_UNAVAILABLE",
+      }),
+    ).toEqual({ quota: null, showError: true });
   });
 
   it("keeps a turn error visible without any quota notice", () => {

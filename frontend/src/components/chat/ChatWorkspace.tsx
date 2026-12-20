@@ -38,12 +38,12 @@ import {
 import { resolveTurnOutcome, runMetaRefresh } from "@/lib/chat/turn-outcome";
 import {
   ChatError,
-  type ChatErrorCode,
   type ChatToolStatus,
   type Conversation,
   type ConversationSummary,
   type DailyUsage,
 } from "@/lib/chat/types";
+import { chatErrorState, type ChatErrorState } from "@/lib/chat/error-state";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ChatComposer, type ChatComposerPayload } from "./ChatComposer";
 import { ChatHistoryError } from "./ChatHistoryError";
@@ -122,8 +122,11 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     title: string;
   } | null>(null);
   const [deletingConversation, setDeletingConversation] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [errorCode, setErrorCode] = useState<ChatErrorCode | null>(null);
+  // One slot for the turn error (#193): message and code always change
+  // together, so a stale DAILY_LIMIT cannot suppress the next error.
+  const [errorState, setErrorState] = useState<ChatErrorState | null>(null);
+  const error = errorState?.message ?? null;
+  const errorCode = errorState?.code ?? null;
   const [historyError, setHistoryError] = useState<string | null>(null);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
@@ -239,8 +242,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     (async () => {
       try {
         setLoadingThread(true);
-        setError(null);
-        setErrorCode(null);
+        setErrorState(null);
         // A retryable failed turn belongs to its own thread (#38).
         setFailedTurn(null);
         const next = await getConversation(conversationId);
@@ -248,8 +250,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       } catch (err) {
         if (!cancelled) {
           setConversation(null);
-          setError(err instanceof ChatError ? err.message : "گفتگو پیدا نشد.");
-          setErrorCode(err instanceof ChatError ? err.code : null);
+          setErrorState(chatErrorState(err, "گفتگو پیدا نشد."));
           router.replace("/chat");
         }
       } finally {
@@ -373,8 +374,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
   }
 
   async function handleStart(payload: ChatComposerPayload) {
-    setError(null);
-    setErrorCode(null);
+    setErrorState(null);
     setFailedTurn(null);
     cancelOcrPoll();
     setOcrNotice(null);
@@ -420,19 +420,25 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       // longer belongs to this turn.
       if (outcome.kind === "silent") return;
       if (outcome.kind === "stall") {
-        setError(CHAT_INCOMPLETE_RESPONSE_MESSAGE);
-        setErrorCode("LLM_UNAVAILABLE");
+        setErrorState({
+          message: CHAT_INCOMPLETE_RESPONSE_MESSAGE,
+          code: "LLM_UNAVAILABLE",
+        });
         return;
       }
       if (outcome.kind !== "failure") return;
       if (outcome.chatError) {
-        setError(outcome.chatError.message);
-        setErrorCode(outcome.chatError.code);
+        setErrorState({
+          message: outcome.chatError.message,
+          code: outcome.chatError.code,
+        });
         if (outcome.chatError.code === "DAILY_LIMIT") {
           void runMetaRefresh(refreshMeta);
         }
       } else {
-        setError("شروع گفتگو ناموفق بود. دوباره تلاش کنید.");
+        setErrorState(
+          chatErrorState(err, "شروع گفتگو ناموفق بود. دوباره تلاش کنید."),
+        );
       }
     } finally {
       turn.clear();
@@ -449,8 +455,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     const baseConversation = conversation;
     const turn = beginStreamTurn();
     setFailedTurn(null);
-    setError(null);
-    setErrorCode(null);
+    setErrorState(null);
     cancelOcrPoll();
     setOcrNotice(null);
     setToolStatus(null);
@@ -513,8 +518,10 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       });
       if (outcome.kind === "stall") {
         setConversation(baseConversation);
-        setError(CHAT_INCOMPLETE_RESPONSE_MESSAGE);
-        setErrorCode("LLM_UNAVAILABLE");
+        setErrorState({
+          message: CHAT_INCOMPLETE_RESPONSE_MESSAGE,
+          code: "LLM_UNAVAILABLE",
+        });
         setFailedTurn(failedPayload);
         return;
       }
@@ -526,8 +533,10 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       if (outcome.kind !== "failure") return;
       setConversation(baseConversation);
       if (outcome.chatError) {
-        setError(outcome.chatError.message);
-        setErrorCode(outcome.chatError.code);
+        setErrorState({
+          message: outcome.chatError.message,
+          code: outcome.chatError.code,
+        });
         if (outcome.chatError.code === "LLM_UNAVAILABLE") {
           setFailedTurn(failedPayload);
         }
@@ -537,7 +546,9 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
       } else {
         // Non-ChatError here is a transport failure mid-stream (e.g.
         // network dropped): retryable with the same payload.
-        setError("ارسال پیام ناموفق بود. دوباره تلاش کنید.");
+        setErrorState(
+          chatErrorState(err, "ارسال پیام ناموفق بود. دوباره تلاش کنید."),
+        );
         setFailedTurn(failedPayload);
       }
     } finally {
@@ -588,7 +599,9 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         setConversation((current) => (current ? { ...current, title: updated.title } : current));
       }
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "تغییر نام ناموفق بود. دوباره تلاش کنید.");
+      setErrorState(
+        chatErrorState(err, "تغییر نام ناموفق بود. دوباره تلاش کنید."),
+      );
     }
   }
 
@@ -602,7 +615,9 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         router.push("/chat");
       }
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "بایگانی ناموفق بود. دوباره تلاش کنید.");
+      setErrorState(
+        chatErrorState(err, "بایگانی ناموفق بود. دوباره تلاش کنید."),
+      );
     }
   }
 
@@ -640,7 +655,9 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     } catch (err) {
       // A failure from a superseded window must not surface over the new one.
       if (seq !== historyRequestRef.current) return;
-      setError(err instanceof ChatError ? err.message : "بارگذاری بیشتر ناموفق بود. دوباره تلاش کنید.");
+      setErrorState(
+        chatErrorState(err, "بارگذاری بیشتر ناموفق بود. دوباره تلاش کنید."),
+      );
     } finally {
       loadingMoreRef.current = false;
       setLoadingMore(false);
@@ -659,8 +676,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
     if (!pendingDelete || deletingConversation) return;
     const target = pendingDelete;
     setDeletingConversation(true);
-    setError(null);
-    setErrorCode(null);
+    setErrorState(null);
     try {
       await deleteConversation(target.id);
       setSummaries((current) => current.filter((item) => item.id !== target.id));
@@ -671,8 +687,9 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         router.push("/chat");
       }
     } catch (err) {
-      setError(err instanceof ChatError ? err.message : "حذف گفتگو ناموفق بود. دوباره تلاش کنید.");
-      setErrorCode(err instanceof ChatError ? err.code : null);
+      setErrorState(
+        chatErrorState(err, "حذف گفتگو ناموفق بود. دوباره تلاش کنید."),
+      );
       setPendingDelete(null);
     } finally {
       setDeletingConversation(false);
@@ -800,8 +817,7 @@ export function ChatWorkspace({ conversationId }: ChatWorkspaceProps) {
         onNew={() => {
           setSidebarOpen(false);
           setConversation(null);
-          setError(null);
-          setErrorCode(null);
+          setErrorState(null);
           router.push("/chat");
         }}
         onDelete={requestDelete}

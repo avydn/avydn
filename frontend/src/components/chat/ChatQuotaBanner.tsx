@@ -30,17 +30,19 @@ export function ChatQuotaBanner({
     errorCode,
   });
 
+  // Independent banner parts (#193): the turn error always comes first so a
+  // quota notice can never push it (or its retry) out of sight.
   return (
     <>
+      {showError && error ? (
+        <TurnErrorNotice message={error} onRetry={onRetry} />
+      ) : null}
       {quota ? (
         <QuotaNotice
           kind={quota}
           usage={usage}
           endsLabel={formatFaDate(usage?.endsAt ?? null)}
         />
-      ) : null}
-      {showError && error ? (
-        <TurnErrorNotice message={error} onRetry={onRetry} />
       ) : null}
     </>
   );
@@ -124,15 +126,25 @@ function QuotaNotice({
     );
   }
 
+  // Paid user at the daily cap (#193 review): the notice keeps the same
+  // renewal path as the expired/expiring notices instead of being a dead end.
   return (
     <div
-      className="mx-4 mt-3 flex items-start gap-2 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-foreground sm:mx-6"
+      className="mx-4 mt-3 rounded-2xl border border-warning/30 bg-warning-soft px-4 py-3 sm:mx-6"
       role="status"
     >
-      <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
-      <p>
-        سهمیه امروز تمام شد ({usage ? toFaDigits(usage.limit) : "…"} سوال). فردا دوباره تلاش کنید.
-      </p>
+      <div className="flex items-start gap-2 text-sm text-foreground">
+        <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-warning-deep" aria-hidden />
+        <div>
+          <p className="font-semibold">سهمیه امروز تمام شد</p>
+          <p className="mt-1 leading-7 text-muted-fg">
+            {usage ? toFaDigits(usage.limit) : "…"} سوال امروز مصرف شد. فردا دوباره شارژ می‌شود.
+          </p>
+          <Link href="/billing?from=chat" className="btn-primary mt-3 min-h-11 px-4 text-sm">
+            تمدید اشتراک
+          </Link>
+        </div>
+      </div>
     </div>
   );
 }
