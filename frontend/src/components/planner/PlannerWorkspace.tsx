@@ -20,7 +20,9 @@ import {
   type StudyPlan,
 } from "@/lib/planner/types";
 import { runApplyFlow } from "@/lib/planner/apply-flow";
+import { planEditState } from "@/lib/planner/edit-state";
 import { toFaDigits } from "@/lib/calendar/jalali";
+import { currentWeekStart, weekDays } from "@/lib/planner/week";
 import {
   DashboardPage,
   DashboardPanel,
@@ -30,7 +32,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PlanDraftTable } from "./PlanDraftTable";
-import { PlanForm, weekDays } from "./PlanForm";
+import { PlanForm } from "./PlanForm";
 import { PlanStatus } from "./PlanStatus";
 
 const GENERATE_STEPS = [
@@ -49,7 +51,7 @@ export function PlannerWorkspace() {
   const [draft, setDraft] = useState<GeneratedStudyPlan | null>(null);
   const [items, setItems] = useState<PlanItemInput[]>([]);
   const [form, setForm] = useState<GeneratePlanInput>({
-    weekStart: new Date().toISOString().slice(0, 10),
+    weekStart: currentWeekStart(),
     dailyMinutes: 60,
     daysOff: [],
     focusSubjects: [],
@@ -126,7 +128,7 @@ export function PlannerWorkspace() {
   }
 
   async function saveDraft() {
-    if (!draft) return;
+    if (!draft || draft.status !== "draft") return;
     setSaving(true);
     setError(null);
     try {
@@ -141,12 +143,12 @@ export function PlannerWorkspace() {
   }
 
   function requestApply() {
-    if (!draft) return;
+    if (!draft || draft.status !== "draft") return;
     setApplyConfirmOpen(true);
   }
 
   async function confirmApply() {
-    if (!draft || saving) return;
+    if (!draft || draft.status !== "draft" || saving) return;
     await runApplyFlow({
       applyingRef,
       saveDraft: saveDraftSilently,
@@ -217,8 +219,10 @@ export function PlannerWorkspace() {
     }
   }
 
-  const weekStart = draft?.weekStart ?? form.weekStart ?? new Date().toISOString().slice(0, 10);
+  const weekStart = draft?.weekStart ?? form.weekStart ?? currentWeekStart();
   const perDayLimit = form.dailyMinutes ?? 60;
+  // Only drafts have a save path; applied/archived plans are read-only (#202).
+  const editState = draft ? planEditState(draft.status) : null;
   const overCapacity = weekDays(weekStart).some(
     (day) =>
       items
@@ -274,10 +278,16 @@ export function PlannerWorkspace() {
 
         <DashboardPanel>
           <PanelHeader
-            title={draft ? "پیشنویس هفته" : "برنامه‌ای ساخته نشده"}
+            title={
+              draft
+                ? editState?.canEdit
+                  ? "پیش‌نویس هفته"
+                  : "برنامه هفته"
+                : "برنامه‌ای ساخته نشده"
+            }
             icon={CalendarCheck}
             action={
-              draft && draft.status === "draft" ? (
+              draft && editState?.canEdit ? (
                 <div className="flex gap-2">
                   <button
                     type="button"
@@ -299,7 +309,7 @@ export function PlannerWorkspace() {
               ) : null
             }
           />
-          {overCapacity ? (
+          {overCapacity && editState?.canEdit ? (
             <p role="alert" className="mb-3 text-xs text-danger">
               مجموع زمان یک روز از ظرفیت تعیینشده تجاوز کرد. لطفاً زمان‌ها را کاهش دهید.
             </p>
@@ -311,7 +321,10 @@ export function PlannerWorkspace() {
           ) : (
             <div className="space-y-4">
               <div className="rounded-xl bg-soft/40 p-3 text-sm">
-                <p className="font-extrabold">{draft.title}</p>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-extrabold">{draft.title}</p>
+                  <PlanStatus status={draft.status} />
+                </div>
                 <p className="mt-1 text-xs text-muted-fg" dir="ltr">
                   {draft.weekStart}
                 </p>
@@ -329,6 +342,8 @@ export function PlannerWorkspace() {
                 weekStart={weekStart}
                 dailyMinutes={perDayLimit}
                 onChange={setItems}
+                readOnly={editState?.readOnly ?? false}
+                readOnlyMessage={editState?.message ?? null}
               />
             </div>
           )}

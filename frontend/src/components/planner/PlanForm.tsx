@@ -10,22 +10,11 @@ import {
   toggleFocusSubject,
 } from "@/lib/planner/subject-options";
 import type { GeneratePlanInput } from "@/lib/planner/types";
-
-const WEEKDAY_LABELS = ["شنبه", "یکشنبه", "دوشنبه", "سهشنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
-
-export function weekDays(weekStart: string): string[] {
-  const start = new Date(`${weekStart}T00:00:00.000Z`);
-  return Array.from({ length: 7 }, (_, index) => {
-    const day = new Date(start);
-    day.setUTCDate(start.getUTCDate() + index);
-    return day.toISOString().slice(0, 10);
-  });
-}
-
-export function weekdayLabel(dayKey: string, weekStart: string): string {
-  const index = weekDays(weekStart).indexOf(dayKey);
-  return index >= 0 ? WEEKDAY_LABELS[index] : dayKey;
-}
+import {
+  WEEKDAY_LABELS,
+  currentWeekStart,
+  saturdayOfWeek,
+} from "@/lib/planner/week";
 
 type PlanFormProps = {
   value: GeneratePlanInput;
@@ -64,8 +53,8 @@ export function PlanForm({ value, onChange, onSubmit, generating, user }: PlanFo
     >
       <ShamsiDateField
         label="شروع هفته (شنبه)"
-        value={value.weekStart ?? new Date().toISOString().slice(0, 10)}
-        onChange={(weekStart) => onChange({ ...value, weekStart })}
+        value={value.weekStart ?? currentWeekStart()}
+        onChange={(weekStart) => onChange({ ...value, weekStart: saturdayOfWeek(weekStart) })}
         hint="هر هفته از شنبه آغاز می‌شود"
       />
 
