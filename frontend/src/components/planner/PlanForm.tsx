@@ -1,7 +1,14 @@
 "use client";
 
-import { SUBJECTS } from "@/lib/auth/types";
+import { useMemo } from "react";
+import { X } from "lucide-react";
+import type { User } from "@/lib/auth/types";
 import { ShamsiDateField } from "@/components/tasks/ShamsiDateField";
+import {
+  plannerSubjectSections,
+  selectedSubjectChips,
+  toggleFocusSubject,
+} from "@/lib/planner/subject-options";
 import type { GeneratePlanInput } from "@/lib/planner/types";
 
 const WEEKDAY_LABELS = ["شنبه", "یکشنبه", "دوشنبه", "سهشنبه", "چهارشنبه", "پنجشنبه", "جمعه"];
@@ -25,9 +32,18 @@ type PlanFormProps = {
   onChange: (value: GeneratePlanInput) => void;
   onSubmit: () => void;
   generating: boolean;
+  user?: User | null;
 };
 
-export function PlanForm({ value, onChange, onSubmit, generating }: PlanFormProps) {
+export function PlanForm({ value, onChange, onSubmit, generating, user }: PlanFormProps) {
+  const grade = user?.profile.grade;
+  const track = user?.profile.track;
+  const subjectSections = useMemo(
+    () => plannerSubjectSections(grade, track),
+    [grade, track],
+  );
+  const selectedSubjects = selectedSubjectChips(value.focusSubjects);
+
   function toggleDay(day: number) {
     const daysOff = value.daysOff ?? [];
     onChange({
@@ -90,32 +106,70 @@ export function PlanForm({ value, onChange, onSubmit, generating }: PlanFormProp
         </div>
       </fieldset>
 
-      <fieldset>
+      <fieldset className="min-w-0">
         <legend className="mb-2 text-xs font-bold">درس‌های مورد تمرکز</legend>
-        <div className="flex flex-wrap gap-2">
-          {SUBJECTS.slice(0, 10).map((subject) => {
-            const active = (value.focusSubjects ?? []).includes(subject.id);
-            return (
+        {selectedSubjects.length > 0 ? (
+          <div className="mb-2 flex flex-wrap gap-1.5">
+            {selectedSubjects.map((subject) => (
               <button
                 key={subject.id}
                 type="button"
-                aria-pressed={active}
+                aria-label={`حذف ${subject.label} از درس‌های انتخابی`}
                 onClick={() =>
                   onChange({
                     ...value,
-                    focusSubjects: active
-                      ? (value.focusSubjects ?? []).filter((id) => id !== subject.id)
-                      : [...(value.focusSubjects ?? []), subject.id],
+                    focusSubjects: toggleFocusSubject(value.focusSubjects, subject.id),
                   })
                 }
-                className={`min-h-11 rounded-xl border px-3 text-xs font-bold ${
-                  active ? "border-primary bg-primary/10 text-primary-deep" : "border-border"
-                }`}
+                className="inline-flex min-h-11 max-w-full items-center gap-1 rounded-full border border-primary bg-primary/10 px-3 text-xs font-bold text-primary-deep"
               >
-                {subject.label}
+                <span className="min-w-0 break-words text-start">{subject.label}</span>
+                <X aria-hidden className="h-3.5 w-3.5 shrink-0" />
               </button>
-            );
-          })}
+            ))}
+          </div>
+        ) : null}
+        <div className="max-h-60 overflow-y-auto overscroll-contain rounded-xl border border-border/60 p-2">
+          {subjectSections.map((section) => (
+            <div
+              key={section.key}
+              role="group"
+              aria-label={section.label}
+              className="mb-2 last:mb-0"
+            >
+              <p className="mb-1.5 px-1 text-[11px] font-bold text-muted-fg">
+                {section.label}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {section.subjects.map((subject) => {
+                  const active = (value.focusSubjects ?? []).includes(subject.id);
+                  return (
+                    <button
+                      key={subject.id}
+                      type="button"
+                      aria-pressed={active}
+                      onClick={() =>
+                        onChange({
+                          ...value,
+                          focusSubjects: toggleFocusSubject(
+                            value.focusSubjects,
+                            subject.id,
+                          ),
+                        })
+                      }
+                      className={`min-h-11 max-w-full whitespace-normal break-words rounded-xl border px-3 text-start text-xs font-bold leading-5 ${
+                        active
+                          ? "border-primary bg-primary/10 text-primary-deep"
+                          : "border-border"
+                      }`}
+                    >
+                      {subject.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
         </div>
       </fieldset>
 

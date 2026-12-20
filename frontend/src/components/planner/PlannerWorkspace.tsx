@@ -263,6 +263,7 @@ export function PlannerWorkspace() {
             onChange={setForm}
             onSubmit={() => void generate()}
             generating={generating}
+            user={user}
           />
           {generating ? (
             <p role="status" className="mt-3 text-xs text-muted-fg">
