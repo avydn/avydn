@@ -37,7 +37,7 @@ function row(subject: string, percent: number, day: string): TrendRow {
   };
 }
 
-function makeUseCase(analytics: Record<string, unknown>): GetReportCardUseCase {
+function makeHarness(analytics: Record<string, unknown>) {
   const profiles = {
     studentSnapshot: jest.fn(() =>
       Promise.resolve({
@@ -51,10 +51,10 @@ function makeUseCase(analytics: Record<string, unknown>): GetReportCardUseCase {
     ),
     getStudyTarget: jest.fn(() => Promise.resolve(600)),
     requireLinkedChild: jest.fn(() => Promise.resolve({ id: STUDENT_ID })),
-  } as unknown as ProfileFacade;
+  };
   const exams = {
     getStudentAnalytics: jest.fn(() => Promise.resolve(analytics)),
-  } as unknown as ExamFacade;
+  };
   const workspace = {
     getStudyRange: jest.fn(() =>
       Promise.resolve({
@@ -63,11 +63,21 @@ function makeUseCase(analytics: Record<string, unknown>): GetReportCardUseCase {
         activeDays: 90,
       }),
     ),
-  } as unknown as WorkspaceFacade;
+  };
   const estimate = {
     forStudent: jest.fn(() => Promise.resolve(null)),
-  } as unknown as EstimateRankUseCase;
-  return new GetReportCardUseCase(profiles, exams, workspace, estimate);
+  };
+  const useCase = new GetReportCardUseCase(
+    profiles as unknown as ProfileFacade,
+    exams as unknown as ExamFacade,
+    workspace as unknown as WorkspaceFacade,
+    estimate as unknown as EstimateRankUseCase,
+  );
+  return { useCase, profiles, exams, workspace, estimate };
+}
+
+function makeUseCase(analytics: Record<string, unknown>): GetReportCardUseCase {
+  return makeHarness(analytics).useCase;
 }
 
 describe('GetReportCardUseCase per-subject trend (#21)', () => {
@@ -143,5 +153,77 @@ describe('GetReportCardUseCase per-subject trend (#21)', () => {
         'trend',
       ]);
     }
+  });
+});
+
+describe('GetReportCardUseCase date range guard (#229)', () => {
+  const EMPTY_ANALYTICS = { trend: [], subjects: [], topics: [] };
+
+  it.each([
+    ['impossible day', '0000-00-00', undefined],
+    ['rolled-over day', '2026-02-31', undefined],
+    ['impossible to', undefined, '0000-00-00'],
+    ['reversed range', '2026-01-01', '2025-12-31'],
+    ['span over 365 days', '2024-01-01', '2026-01-01'],
+  ])(
+    'rejects %s without calling any repository-backed facade',
+    async (_label, from, to) => {
+      const { useCase, workspace, exams } = makeHarness(EMPTY_ANALYTICS);
+
+      await expect(
+        useCase.execute(student, STUDENT_ID, { from, to }),
+      ).rejects.toMatchObject({ code: 'VALIDATION' });
+
+      expect(workspace.getStudyRange).not.toHaveBeenCalled();
+      expect(exams.getStudentAnalytics).not.toHaveBeenCalled();
+    },
+  );
+
+  it('accepts a valid in-limit range and returns the card for it', async () => {
+    const { useCase, workspace } = makeHarness(EMPTY_ANALYTICS);
+
+    const card = await useCase.execute(student, STUDENT_ID, {
+      from: '2026-01-01',
+      to: '2026-12-31',
+    });
+
+    expect(card.period).toEqual({
+      from: '2026-01-01',
+      to: '2026-12-31',
+      label: '2026-01-01 تا 2026-12-31',
+    });
+    expect(workspace.getStudyRange).toHaveBeenCalledWith(
+      STUDENT_ID,
+      '2026-01-01',
+      '2026-12-31',
+    );
+  });
+
+  it('keeps a 365-day span valid', async () => {
+    const { useCase } = makeHarness(EMPTY_ANALYTICS);
+
+    await expect(
+      useCase.execute(student, STUDENT_ID, {
+        from: '2025-01-01',
+        to: '2026-01-01',
+      }),
+    ).resolves.toMatchObject({
+      period: { from: '2025-01-01', to: '2026-01-01' },
+    });
+  });
+
+  it('defaults to the last 90 days when the range is omitted', async () => {
+    const { useCase, workspace } = makeHarness(EMPTY_ANALYTICS);
+
+    const card = await useCase.execute(student, STUDENT_ID);
+
+    const span =
+      (Date.parse(card.period.to) - Date.parse(card.period.from)) / 86_400_000;
+    expect(span).toBe(89);
+    expect(workspace.getStudyRange).toHaveBeenCalledWith(
+      STUDENT_ID,
+      card.period.from,
+      card.period.to,
+    );
   });
 });
