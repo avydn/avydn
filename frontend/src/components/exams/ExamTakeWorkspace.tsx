@@ -18,7 +18,11 @@ import {
 import { toFaDigits } from "@/lib/calendar/jalali";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { shouldSaveDrafts } from "@/lib/exams/drafts";
-import { saveIndicator } from "@/lib/exams/autosave";
+import {
+  createExamAutosave,
+  saveIndicator,
+  type ExamAutosave,
+} from "@/lib/exams/autosave";
 import {
   DIFFICULTY_LABELS,
   ExamError,
@@ -72,9 +76,59 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
   const [submitting, setSubmitting] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
+  const [exitTarget, setExitTarget] = useState<string | null>(null);
+  const [exitBusy, setExitBusy] = useState(false);
   const autoSubmitted = useRef(false);
-  // One PATCH per attempt at a time; the debounce effect reschedules after.
-  const saveInFlightRef = useRef(false);
+  // The autosave loop and the unmount flush run after the render that started
+  // them, so the latest answers and edit revision live in refs instead of a
+  // closure snapshot that may be stale (#195).
+  const answersRef = useRef<AnswerMap>({});
+  const revisionRef = useRef(0);
+  const dirtyRef = useRef(false);
+  const attemptRef = useRef<ExamAttemptView | null>(null);
+  const autosaveRef = useRef<ExamAutosave | null>(null);
+
+  // Created in an effect (not during render) so its callbacks may read refs.
+  useEffect(() => {
+    autosaveRef.current = createExamAutosave({
+      save: async () => {
+        const current = attemptRef.current;
+        if (!current) {
+          throw new ExamError("INVALID_STATE", "آزمون در دسترس نیست.");
+        }
+        return saveExamAnswers(current.id, toDrafts(answersRef.current));
+      },
+      hasPendingAnswers: () => dirtyRef.current,
+      currentRevision: () => revisionRef.current,
+      onSaving: () => setSaveState("saving"),
+      onSaved: ({ answersSavedAt, savedRevision }) => {
+        setSavedAt(answersSavedAt);
+        // Only the snapshot that actually reached the server is marked
+        // saved: an edit made meanwhile keeps the answers pending, so the
+        // indicator never claims «ذخیره شد» and the loop saves again.
+        setSavedVersion(savedRevision);
+        dirtyRef.current = revisionRef.current > savedRevision;
+        setSaveState("idle");
+        setError(null);
+      },
+      onError: (err) => {
+        setSaveState("error");
+        setError(
+          err instanceof ExamError
+            ? err.message
+            : "ذخیره پاسخ‌ها ناموفق بود. دوباره تلاش کنید.",
+        );
+      },
+    });
+  }, []);
+
+  const flush = useCallback(async () => {
+    await autosaveRef.current?.flush();
+  }, []);
+
+  useEffect(() => {
+    attemptRef.current = attempt;
+  }, [attempt]);
 
   useEffect(() => {
     let cancelled = false;
@@ -93,6 +147,11 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
             essayText: answer.essayText,
           };
         }
+        answersRef.current = initial;
+        revisionRef.current = 0;
+        dirtyRef.current = false;
+        setAnswersVersion(0);
+        setSavedVersion(0);
         setAnswers(initial);
       } catch (err) {
         if (!cancelled) {
@@ -115,6 +174,9 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
 
   useEffect(() => {
     if (!attempt || attempt.status !== "in_progress") return;
+    // `beforeunload` only covers full page unloads/reloads. Browser back and
+    // in-app links are client-side navigations where it never runs; those are
+    // guarded by the anchor listener below and by the unmount flush.
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault();
       event.returnValue = "";
@@ -123,62 +185,84 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
     return () => window.removeEventListener("beforeunload", guard);
   }, [attempt]);
 
-  const persist = useCallback(async () => {
+  useEffect(() => {
     if (!attempt || attempt.status !== "in_progress") return;
-    if (saveInFlightRef.current) return;
-    const drafts = toDrafts(answers);
-    if (!shouldSaveDrafts(drafts)) {
-      // The answers endpoint rejects an empty array; there is nothing to
-      // save yet, so stay idle instead of sending `{ answers: [] }`.
-      setSavedVersion(answersVersion);
-      setSaveState("idle");
-      return;
+    function handleClick(event: MouseEvent) {
+      if (event.defaultPrevented || event.button !== 0) return;
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) {
+        return;
+      }
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      const anchor = target.closest("a[href]");
+      if (!(anchor instanceof HTMLAnchorElement)) return;
+      if (anchor.target && anchor.target !== "_self") return;
+      if (anchor.hasAttribute("download")) return;
+      const href = anchor.getAttribute("href");
+      if (!href || href.startsWith("#")) return;
+      const url = new URL(anchor.href, window.location.href);
+      if (url.origin !== window.location.origin) return;
+      // Capture phase: an in-progress attempt never navigates straight away.
+      // The confirmation saves the pending answers first, then pushes the
+      // route the link pointed at.
+      event.preventDefault();
+      setExitTarget(`${url.pathname}${url.search}${url.hash}`);
     }
-    saveInFlightRef.current = true;
-    setSaveState("saving");
-    try {
-      const saved = await saveExamAnswers(attempt.id, drafts);
-      // Only this snapshot reached the server: recording its version (not the
-      // latest one) keeps an edit made meanwhile pending, so the effect below
-      // schedules the next save and the indicator never claims it is saved.
-      setSavedAt(saved.answersSavedAt);
-      setSavedVersion(answersVersion);
-      setSaveState("idle");
-      setError(null);
-    } catch (err) {
-      setSaveState("error");
-      setError(
-        err instanceof ExamError ? err.message : "ذخیره پاسخ‌ها ناموفق بود. دوباره تلاش کنید.",
-      );
-    } finally {
-      saveInFlightRef.current = false;
-    }
-  }, [attempt, answers, answersVersion]);
+    document.addEventListener("click", handleClick, true);
+    return () => document.removeEventListener("click", handleClick, true);
+  }, [attempt]);
 
   useEffect(() => {
     if (answersVersion <= savedVersion) return;
     if (!attempt || attempt.status !== "in_progress") return;
     // `savedVersion` is a dependency so a save that settled while newer
     // answers were pending schedules the next one even without a new edit.
-    const timeout = setTimeout(() => void persist(), 1800);
+    const timeout = setTimeout(() => void flush(), 1800);
     return () => clearTimeout(timeout);
-  }, [answersVersion, savedVersion, attempt, persist]);
+  }, [answersVersion, savedVersion, attempt, flush]);
 
-  function updateAnswer(
-    questionId: string,
-    patch: Partial<{ selectedKey: string | null; essayText: string | null }>,
-  ) {
-    setAnswers((current) => ({
-      ...current,
-      [questionId]: {
-        selectedKey: current[questionId]?.selectedKey ?? null,
-        essayText: current[questionId]?.essayText ?? null,
-        ...patch,
-      },
-    }));
-    setAnswersVersion((version) => version + 1);
-    setSaveState("idle");
-  }
+  const flushRef = useRef(flush);
+  useEffect(() => {
+    flushRef.current = flush;
+  }, [flush]);
+
+  useEffect(
+    () => () => {
+      // Unmounting is how client-side navigation (in-app links, browser back)
+      // leaves this page, and the debounce timer is cleared on unmount. Flush
+      // a pending save now; the request keeps running after unmount and the
+      // autosave loop still finishes a follow-up save for newer edits.
+      if (dirtyRef.current) void flushRef.current();
+    },
+    [],
+  );
+
+  // The handler reads the refs synchronously so an edit is never lost to a
+  // stale render snapshot; useCallback keeps it out of the render-time scope
+  // the React Compiler lint treats as unsafe for ref access.
+  const updateAnswer = useCallback(
+    (
+      questionId: string,
+      patch: Partial<{ selectedKey: string | null; essayText: string | null }>,
+    ) => {
+      const current = answersRef.current;
+      const next: AnswerMap = {
+        ...current,
+        [questionId]: {
+          selectedKey: current[questionId]?.selectedKey ?? null,
+          essayText: current[questionId]?.essayText ?? null,
+          ...patch,
+        },
+      };
+      answersRef.current = next;
+      revisionRef.current += 1;
+      dirtyRef.current = true;
+      setAnswers(next);
+      setAnswersVersion(revisionRef.current);
+      setSaveState("idle");
+    },
+    [],
+  );
 
   // Actual submission, without any confirmation: manual clicks go through
   // requestSubmit (dialog when answers are missing), while the timer
@@ -195,6 +279,9 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         await saveExamAnswers(attempt.id, drafts);
       }
       await submitExamAttempt(attempt.id);
+      // The attempt is submitted: nothing is pending anymore, so the unmount
+      // flush must not fire a late save against a closed attempt.
+      dirtyRef.current = false;
       router.replace(`/exams/attempts/${attempt.id}/result`);
     } catch (err) {
       setError(
@@ -212,6 +299,28 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       return;
     }
     void submitAttempt();
+  }
+
+  async function saveAndExit() {
+    if (exitTarget === null || exitBusy) return;
+    setExitBusy(true);
+    try {
+      // Drain any in-flight request and save the latest answers; a second
+      // flush covers an edit that landed while the first one was settling.
+      await flush();
+      if (dirtyRef.current) await flush();
+    } finally {
+      setExitBusy(false);
+    }
+    if (dirtyRef.current) {
+      // The last save failed: stay on the exam instead of losing answers.
+      // The error indicator above offers the retry.
+      setExitTarget(null);
+      return;
+    }
+    const target = exitTarget;
+    setExitTarget(null);
+    router.push(target);
   }
 
   const durationMinutes = attempt?.exam.durationMinutes ?? null;
@@ -349,7 +458,7 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
       {indicator === "error" ? (
         <button
           type="button"
-          onClick={() => void persist()}
+          onClick={() => void flush()}
           className="btn-secondary mt-1 inline-flex min-h-11 items-center px-3 text-sm font-bold"
         >
           تلاش دوباره ذخیره
@@ -446,6 +555,18 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
         busy={submitting}
         onConfirm={() => void submitAttempt()}
         onCancel={() => setConfirmSubmitOpen(false)}
+      />
+
+      <ConfirmDialog
+        open={exitTarget !== null}
+        title="خروج از آزمون"
+        description="پاسخ‌هایی که هنوز ذخیره نشده‌اند، پیش از خروج ذخیره می‌شوند. زمان آزمون همچنان ادامه دارد."
+        confirmLabel="ذخیره و خروج"
+        cancelLabel="ماندن"
+        tone="primary"
+        busy={exitBusy}
+        onConfirm={() => void saveAndExit()}
+        onCancel={() => setExitTarget(null)}
       />
     </DashboardPage>
   );
