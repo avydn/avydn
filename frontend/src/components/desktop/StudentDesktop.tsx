@@ -28,6 +28,7 @@ import { TodayTasksCard } from "@/components/tasks/TodayTasksCard";
 import { CustomizeDrawer } from "./CustomizeDrawer";
 import { WidgetGrid } from "./WidgetGrid";
 import { WidgetShell, type WidgetStatus } from "./WidgetShell";
+import { WeeklyTrendChart } from "./WeeklyTrendChart";
 
 /** Sections owned by later phases: never rendered until their data exists. */
 const FUTURE_WIDGETS = new Set<WidgetId>([]);
@@ -352,30 +353,7 @@ function renderWidget(
       );
     case "weeklyTrend":
       return shell(
-        <div className="flex h-32 items-end gap-2">
-          {data.widgets.weeklyTrend.map((week) => {
-            const max = Math.max(
-              1,
-              ...data.widgets.weeklyTrend.map((point) => point.score),
-            );
-            return (
-              <div
-                key={week.weekLabel}
-                className="flex h-full flex-1 flex-col justify-end gap-1"
-              >
-                <div
-                  className="w-full rounded-t-md bg-primary/70"
-                  style={{ height: `${(week.score / max) * 100}%` }}
-                  title={`${week.weekLabel}: ${toFaDigits(week.score)}`}
-                  aria-hidden
-                />
-                <span className="truncate text-center text-[10px] text-muted-fg">
-                  {week.weekLabel}
-                </span>
-              </div>
-            );
-          })}
-        </div>,
+        <WeeklyTrendChart points={data.widgets.weeklyTrend} />,
         undefined,
         data.widgets.weeklyTrend.length === 0,
       );

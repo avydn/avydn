@@ -435,29 +435,32 @@ export function QuestionEditorWorkspace({
 
           {form.type === "multiple_choice" ? (
             <DashboardPanel>
-              <h2 className="font-extrabold">گزینه‌ها</h2>
-              <ul className="mt-3 space-y-2">
-                {form.choices.map((choice, index) => (
-                  <li key={choice.key} className="flex items-center gap-2">
-                    <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
-                      <input
-                        type="radio"
-                        name="correctKey"
+              <fieldset>
+                <legend className="font-extrabold">گزینه‌ها و پاسخ صحیح</legend>
+                <ul className="mt-3 space-y-2">
+                  {form.choices.map((choice, index) => (
+                    <li key={choice.key} className="flex items-center gap-2">
+                      <label className="flex min-h-11 items-center gap-2 text-sm font-bold">
+                        <input
+                          type="radio"
+                          name="correctKey"
+                          disabled={!canEdit}
+                          checked={form.correctKey === choice.key}
+                          onChange={() => patch("correctKey", choice.key)}
+                        />
+                        {choice.key}
+                      </label>
+                      <TextInput
+                        aria-label={`متن گزینه ${choice.key}`}
+                        value={choice.text}
                         disabled={!canEdit}
-                        checked={form.correctKey === choice.key}
-                        onChange={() => patch("correctKey", choice.key)}
+                        onChange={(e) => updateChoice(index, e.target.value)}
+                        className="flex-1"
                       />
-                      {choice.key}
-                    </label>
-                    <TextInput
-                      value={choice.text}
-                      disabled={!canEdit}
-                      onChange={(e) => updateChoice(index, e.target.value)}
-                      className="flex-1"
-                    />
-                  </li>
-                ))}
-              </ul>
+                    </li>
+                  ))}
+                </ul>
+              </fieldset>
               {canEdit ? (
                 <div className="mt-3 flex gap-2">
                   <button
@@ -470,6 +473,7 @@ export function QuestionEditorWorkspace({
                   </button>
                   <button
                     type="button"
+                    aria-label={`حذف گزینه ${form.choices[form.choices.length - 1]?.key ?? ""}`}
                     className="min-h-11 rounded-xl border border-border px-3 text-sm font-bold"
                     onClick={removeChoice}
                     disabled={form.choices.length <= 2}
