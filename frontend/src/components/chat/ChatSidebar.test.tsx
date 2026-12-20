@@ -19,6 +19,7 @@ vi.mock("@/lib/a11y/focus-trap", async (importOriginal) => {
 });
 
 import { ChatSidebar } from "./ChatSidebar";
+import type { ConversationSummary } from "@/lib/chat/types";
 
 const baseProps = {
   items: [],
@@ -28,6 +29,16 @@ const baseProps = {
   onSelect: vi.fn(),
   onNew: vi.fn(),
   onDelete: vi.fn(),
+};
+
+const conversation: ConversationSummary = {
+  id: "conv-1",
+  subject: "math",
+  title: "معادله درجه دو",
+  preview: "چطور حل کنم؟",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+  messageCount: 2,
+  archivedAt: null,
 };
 
 describe("ChatSidebar mobile drawer (#125)", () => {
@@ -128,6 +139,28 @@ describe("ChatSidebar responsive drawer a11y (#185)", () => {
     expect(aside).not.toContain("inert");
     expect(aside).not.toContain("aria-hidden");
     expect(aside).not.toContain('role="dialog"');
+  });
+});
+
+describe("ChatSidebar conversation row (#209)", () => {
+  it("keeps the row a div and its controls separate labeled buttons", () => {
+    const html = renderToStaticMarkup(
+      <ChatSidebar
+        {...baseProps}
+        items={[conversation]}
+        open
+        onRename={vi.fn()}
+        onArchive={vi.fn()}
+      />,
+    );
+
+    expect(html).toContain("معادله درجه دو");
+    expect(html).toContain('aria-label="گزینه‌ها معادله درجه دو"');
+    expect(html).toContain('aria-label="حذف معادله درجه دو"');
+    // The row wrapper is a div, and no interactive control nests another.
+    expect(html).toMatch(/<li[^>]*><div[^>]*class="group /);
+    expect(html).not.toMatch(/<button[^>]*>(?:(?!<\/button>)[\s\S])*<button/);
+    expect(html).not.toMatch(/<button[^>]*>(?:(?!<\/button>)[\s\S])*<input/);
   });
 });
 

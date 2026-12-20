@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Check, ChevronLeft, ChevronRight, Send } from "lucide-react";
+import { ChevronLeft, ChevronRight, Send } from "lucide-react";
 import {
   saveExamAnswers,
   startExamAttempt,
@@ -31,6 +31,7 @@ import {
   type ExamAttemptView,
   type TakerQuestion,
 } from "@/lib/exams/types";
+import { QuestionNavButton } from "./QuestionNavButton";
 
 type AnswerMap = Record<
   string,
@@ -508,26 +509,13 @@ export function ExamTakeWorkspace({ examId }: { examId: string }) {
                   answer?.selectedKey || (answer?.essayText ?? "").trim(),
                 );
                 return (
-                  <button
+                  <QuestionNavButton
                     key={question.id}
-                    type="button"
-                    aria-label={`رفتن به سوال ${toFaDigits(index + 1)}`}
-                    aria-current={active === index ? "true" : undefined}
-                    onClick={() => setActive(index)}
-                    className={`flex min-h-11 min-w-11 items-center justify-center rounded-lg border text-xs font-bold ${
-                      active === index
-                        ? "border-primary-strong bg-primary-strong text-on-primary"
-                        : answered
-                          ? "border-success text-success"
-                          : "border-border text-muted-fg"
-                    }`}
-                  >
-                    {answered ? (
-                      <Check className="h-3.5 w-3.5" aria-hidden />
-                    ) : (
-                      toFaDigits(String(index + 1))
-                    )}
-                  </button>
+                    index={index}
+                    answered={answered}
+                    active={active === index}
+                    onSelect={() => setActive(index)}
+                  />
                 );
               })}
             </div>
