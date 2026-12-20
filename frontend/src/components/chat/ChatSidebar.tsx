@@ -15,6 +15,7 @@ import {
   type SearchDispatcher,
 } from "@/lib/chat/search-debounce";
 import { ChatHistoryError } from "./ChatHistoryError";
+import { ConversationRenameForm } from "./ConversationRenameForm";
 
 type ChatSidebarProps = {
   items: ConversationSummary[];
@@ -171,6 +172,22 @@ export function ChatSidebar({
     return () => dispatcher.cancel();
   }, [search]);
 
+  function startRename(id: string, title: string) {
+    setRenamingId(id);
+    setDraftTitle(title);
+    setMenuId(null);
+  }
+
+  function cancelRename() {
+    setRenamingId(null);
+    setDraftTitle("");
+  }
+
+  function saveRename(id: string) {
+    onRename?.(id, draftTitle);
+    setRenamingId(null);
+  }
+
   return (
     <>
       {open ? (
@@ -269,78 +286,70 @@ export function ChatSidebar({
                         active ? "bg-soft/80" : "hover:bg-soft/40"
                       }`}
                     >
-                      <button
-                        type="button"
-                        onClick={() => onSelect(item.id)}
-                        className="min-w-0 flex-1 px-3 py-2.5 text-start"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          {renamingId === item.id ? (
-                            <input
-                              value={draftTitle}
-                              onChange={(event) => setDraftTitle(event.target.value)}
-                              onClick={(event) => event.stopPropagation()}
-                              maxLength={120}
-                              aria-label="عنوان جدید گفتگو"
-                              className="min-h-11 w-full rounded-lg border border-border bg-surface px-2 text-sm"
-                            />
-                          ) : (
-                            <span className="truncate text-sm font-bold">{item.title}</span>
-                          )}
-                          <span className="shrink-0 text-[11px] text-muted-fg">
-                            {formatRelative(item.updatedAt)}
-                          </span>
-                        </div>
-                        <p className="mt-0.5 truncate text-xs text-muted-fg">
-                          {subject}
-                          {item.preview ? ` · ${item.preview}` : ""}
-                        </p>
-                      </button>
-                      {(onRename || onArchive) && renamingId === item.id ? (
-                        <button
-                          type="button"
-                          className="me-1 my-1 rounded-xl bg-primary-strong px-2 text-xs font-bold text-on-primary"
-                          onClick={() => {
-                            onRename?.(item.id, draftTitle);
-                            setRenamingId(null);
-                          }}
-                        >
-                          ذخیره
-                        </button>
-                      ) : null}
-                      {(onRename || onArchive) ? (
-                        <button
-                          type="button"
-                          className="my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-muted-fg hover:bg-soft"
-                          aria-label={`گزینه‌ها ${item.title}`}
-                          aria-expanded={menuId === item.id}
-                          onClick={(event) => {
-                            menuTriggerRef.current = event.currentTarget;
-                            setMenuId(menuId === item.id ? null : item.id);
-                            setDraftTitle(item.title);
-                          }}
-                        >
-                          <span aria-hidden>⋯</span>
-                        </button>
-                      ) : null}
-                      <button
-                        type="button"
-                        className="me-1 my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft hover:text-foreground"
-                        aria-label={`حذف ${item.title}`}
-                        onClick={() => onDelete(item.id)}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      {renamingId === item.id && onRename ? (
+                        <ConversationRenameForm
+                          label="عنوان جدید گفتگو"
+                          value={draftTitle}
+                          onChange={setDraftTitle}
+                          onSave={() => saveRename(item.id)}
+                          onCancel={cancelRename}
+                          className="min-w-0 flex-1 px-3 py-2.5"
+                          inputClassName="min-h-11 w-full rounded-lg border border-border bg-surface px-2 text-sm"
+                          actionsClassName="mt-1 flex flex-wrap gap-1"
+                          saveClassName="min-h-11 rounded-lg bg-primary-strong px-3 text-xs font-bold text-on-primary"
+                          cancelClassName="min-h-11 rounded-lg border border-border px-3 text-xs font-bold"
+                        />
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => onSelect(item.id)}
+                            className="min-w-0 flex-1 px-3 py-2.5 text-start"
+                          >
+                            <span className="flex items-center justify-between gap-2">
+                              <span className="truncate text-sm font-bold">
+                                {item.title}
+                              </span>
+                              <span className="shrink-0 text-[11px] text-muted-fg">
+                                {formatRelative(item.updatedAt)}
+                              </span>
+                            </span>
+                            <span className="mt-0.5 block truncate text-xs text-muted-fg">
+                              {subject}
+                              {item.preview ? ` · ${item.preview}` : ""}
+                            </span>
+                          </button>
+                          {onRename || onArchive ? (
+                            <button
+                              type="button"
+                              className="my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-muted-fg hover:bg-soft"
+                              aria-label={`گزینه‌ها ${item.title}`}
+                              aria-expanded={menuId === item.id}
+                              onClick={(event) => {
+                                menuTriggerRef.current = event.currentTarget;
+                                setMenuId(menuId === item.id ? null : item.id);
+                              }}
+                            >
+                              <span aria-hidden>⋯</span>
+                            </button>
+                          ) : null}
+                          <button
+                            type="button"
+                            className="me-1 my-1 inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-muted-fg transition hover:bg-soft hover:text-foreground"
+                            aria-label={`حذف ${item.title}`}
+                            onClick={() => onDelete(item.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </>
+                      )}
                       {menuId === item.id ? (
                         <ConversationMenu
                           openerRef={menuTriggerRef}
                           onClose={() => setMenuId(null)}
                           onRename={
                             onRename
-                              ? () => {
-                                  setRenamingId(item.id);
-                                  setMenuId(null);
-                                }
+                              ? () => startRename(item.id, item.title)
                               : undefined
                           }
                           onArchive={

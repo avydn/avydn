@@ -16,32 +16,44 @@ describe("mergeDescribedBy", () => {
   });
 });
 
-describe("deriveFieldAria (Field wiring, #40)", () => {
-  it("adds nothing when there is neither hint nor error", () => {
+describe("deriveFieldAria (Field wiring, #40/#206)", () => {
+  it("always names the control by the label id", () => {
     expect(deriveFieldAria("f1")).toEqual({
+      labelId: "f1-label",
       hintId: undefined,
       errorId: undefined,
-      controlProps: {},
+      controlProps: { "aria-labelledby": "f1-label" },
     });
   });
 
   it("describes the control by the hint id", () => {
     expect(deriveFieldAria("f1", { hint: "حداقل ۸ کاراکتر" })).toEqual({
+      labelId: "f1-label",
       hintId: "f1-hint",
       errorId: undefined,
-      controlProps: { "aria-describedby": "f1-hint" },
+      controlProps: {
+        "aria-labelledby": "f1-label",
+        "aria-describedby": "f1-hint",
+      },
     });
   });
 
-  it("marks the control invalid and describes it by the error id", () => {
+  it("marks the control invalid and exposes the error through aria-errormessage", () => {
     expect(deriveFieldAria("f1", { error: "ایمیل را وارد کنید." })).toEqual({
+      labelId: "f1-label",
       hintId: undefined,
       errorId: "f1-error",
       controlProps: {
+        "aria-labelledby": "f1-label",
         "aria-invalid": true,
-        "aria-describedby": "f1-error",
+        "aria-errormessage": "f1-error",
       },
     });
+  });
+
+  it("does not repeat the error id in aria-describedby", () => {
+    const aria = deriveFieldAria("f1", { error: "خطا" });
+    expect(aria.controlProps["aria-describedby"]).toBeUndefined();
   });
 
   it("drops the hint id when an error replaces the hint", () => {
@@ -51,19 +63,22 @@ describe("deriveFieldAria (Field wiring, #40)", () => {
       describedBy: "external-help f1-hint",
     });
     expect(aria.hintId).toBe("f1-hint");
-    expect(aria.controlProps["aria-describedby"]).toBe("external-help f1-error");
+    expect(aria.controlProps["aria-describedby"]).toBe("external-help");
+    expect(aria.controlProps["aria-errormessage"]).toBe("f1-error");
   });
 
-  it("keeps a pre-existing aria-describedby and appends the message id", () => {
+  it("keeps a pre-existing aria-describedby alongside the error message", () => {
     const aria = deriveFieldAria("f1", {
       error: "خطا",
       describedBy: "external-help",
     });
-    expect(aria.controlProps["aria-describedby"]).toBe("external-help f1-error");
+    expect(aria.controlProps["aria-describedby"]).toBe("external-help");
+    expect(aria.controlProps["aria-errormessage"]).toBe("f1-error");
   });
 
   it("does not mark a control invalid when there is no error", () => {
     const aria = deriveFieldAria("f1", { hint: "راهنما" });
     expect(aria.controlProps).not.toHaveProperty("aria-invalid");
+    expect(aria.controlProps).not.toHaveProperty("aria-errormessage");
   });
 });

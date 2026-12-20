@@ -180,6 +180,23 @@ export function formatJalaliMonthYear(jy: number, jm: number): string {
   return `${JALALI_MONTHS[jm - 1]} ${toFaDigits(jy)}`;
 }
 
+/**
+ * Formats an ISO day key (YYYY-MM-DD) or timestamp as a Jalali day with
+ * Persian digits, e.g. «۲۹ آذر ۱۴۰۵». Timestamps are resolved to their Tehran
+ * calendar day; the stored value itself stays Gregorian.
+ */
+export function formatFaDate(iso: string): string {
+  const dayKey = iso.length > 10 ? tehranDayKey(new Date(iso)) : iso.slice(0, 10);
+  const { jy, jm, jd } = gregorianToJalali(dayKey);
+  return `${toFaDigits(jd)} ${JALALI_MONTHS[jm - 1]} ${toFaDigits(jy)}`;
+}
+
+/** Formats a Gregorian month key (YYYY-MM) as a Jalali month, e.g. «آذر ۱۴۰۵». */
+export function formatFaMonth(isoMonth: string): string {
+  const { jy, jm } = gregorianToJalali(`${isoMonth.slice(0, 7)}-01`);
+  return formatJalaliMonthYear(jy, jm);
+}
+
 export function jalaliDayNumber(dayKey: string): string {
   return toFaDigits(gregorianToJalali(dayKey).jd);
 }
