@@ -21,6 +21,7 @@ import {
 } from "@/lib/planner/types";
 import { runApplyFlow } from "@/lib/planner/apply-flow";
 import { toFaDigits } from "@/lib/calendar/jalali";
+import { currentWeekStart, weekDays } from "@/lib/planner/week";
 import {
   DashboardPage,
   DashboardPanel,
@@ -30,7 +31,7 @@ import {
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PlanDraftTable } from "./PlanDraftTable";
-import { PlanForm, weekDays } from "./PlanForm";
+import { PlanForm } from "./PlanForm";
 import { PlanStatus } from "./PlanStatus";
 
 const GENERATE_STEPS = [
@@ -49,7 +50,7 @@ export function PlannerWorkspace() {
   const [draft, setDraft] = useState<GeneratedStudyPlan | null>(null);
   const [items, setItems] = useState<PlanItemInput[]>([]);
   const [form, setForm] = useState<GeneratePlanInput>({
-    weekStart: new Date().toISOString().slice(0, 10),
+    weekStart: currentWeekStart(),
     dailyMinutes: 60,
     daysOff: [],
     focusSubjects: [],
@@ -217,7 +218,7 @@ export function PlannerWorkspace() {
     }
   }
 
-  const weekStart = draft?.weekStart ?? form.weekStart ?? new Date().toISOString().slice(0, 10);
+  const weekStart = draft?.weekStart ?? form.weekStart ?? currentWeekStart();
   const perDayLimit = form.dailyMinutes ?? 60;
   const overCapacity = weekDays(weekStart).some(
     (day) =>
