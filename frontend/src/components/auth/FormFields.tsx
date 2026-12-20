@@ -19,33 +19,45 @@ type FieldProps = {
 };
 
 /**
- * Wraps one form control and wires its hint/error message to it (#40):
- * the control gets `aria-invalid` and an `aria-describedby` pointing at the
- * message ids, so a screen reader announces which field failed on submit.
+ * Wraps one form control and wires its label/hint/error message to it
+ * (#40, #206): the control is named by the label span only
+ * (`aria-labelledby`), the hint is an `aria-describedby` description, and the
+ * error is exposed with `aria-invalid` + `aria-errormessage`. Hint/error live
+ * outside the `<label>` so they never leak into the accessible name.
  */
 export function Field({ label, error, hint, children }: FieldProps) {
   const id = useId();
   const childDescribedBy = isValidElement(children)
     ? (children.props as FieldControlProps)["aria-describedby"]
     : undefined;
-  const { hintId, errorId, controlProps } = deriveFieldAria(id, {
+  const { labelId, hintId, errorId, controlProps } = deriveFieldAria(id, {
     hint,
     error,
     describedBy: childDescribedBy,
   });
 
   return (
-    <label className="block">
-      <span className="mb-1.5 block text-sm font-semibold text-foreground">{label}</span>
-      {isValidElement(children)
-        ? cloneElement(children as ReactElement<FieldControlProps>, controlProps)
-        : children}
+    <div className="block">
+      <label className="block">
+        <span
+          id={labelId}
+          className="mb-1.5 block text-sm font-semibold text-foreground"
+        >
+          {label}
+        </span>
+        {isValidElement(children)
+          ? cloneElement(children as ReactElement<FieldControlProps>, controlProps)
+          : children}
+      </label>
       {hint && !error ? (
         <span id={hintId} className="mt-1.5 block text-xs text-muted-fg">
           {hint}
         </span>
       ) : null}
       {error ? (
+        // Callers only surface Field errors after a submit attempt, so the
+        // alert role announces a change rather than initial content; the
+        // error is also referenced by aria-errormessage on the control.
         <span
           id={errorId}
           className="mt-1.5 block text-xs font-medium text-danger"
@@ -54,7 +66,7 @@ export function Field({ label, error, hint, children }: FieldProps) {
           {error}
         </span>
       ) : null}
-    </label>
+    </div>
   );
 }
 
