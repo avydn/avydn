@@ -106,8 +106,11 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
       throw new ExamDomainError('NOT_FOUND', 'تلاش آزمون یافت نشد.');
     if (attempt.status !== 'in_progress') return structuredClone(attempt);
 
+    // Grade from the answers stored at claim time: no await separates the
+    // status check from the writes, mirroring the Prisma transaction (#227).
+    const graded = input.grade(attempt.answers ?? []);
     const answers = attempt.answers ?? [];
-    for (const scored of input.answers) {
+    for (const scored of graded.answers) {
       const answer = answers.find(
         (item) => item.examQuestionId === scored.examQuestionId,
       );
@@ -136,11 +139,11 @@ export class InMemoryExamAttemptRepository implements ExamAttemptRepository {
     attempt.status = 'submitted';
     attempt.submittedAt = input.now;
     attempt.durationSeconds = input.durationSeconds;
-    attempt.score = input.score;
-    attempt.maxScore = input.maxScore;
-    attempt.correctCount = input.correctCount;
-    attempt.wrongCount = input.wrongCount;
-    attempt.blankCount = input.blankCount;
+    attempt.score = graded.score;
+    attempt.maxScore = graded.maxScore;
+    attempt.correctCount = graded.correctCount;
+    attempt.wrongCount = graded.wrongCount;
+    attempt.blankCount = graded.blankCount;
     attempt.updatedAt = input.now;
     return structuredClone(attempt);
   }

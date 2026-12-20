@@ -3,8 +3,10 @@ import {
   assertAttemptInProgress,
   assertNoActiveAttempt,
   assertValidTransition,
+  attemptDeadline,
   attemptDurationSeconds,
   canTransitionAttempt,
+  isAttemptExpired,
   type ExamAttemptRecord,
 } from './attempt';
 
@@ -64,6 +66,36 @@ describe('attempt domain', () => {
     expect(
       attemptDurationSeconds(new Date(started.getTime() + 10_000), started),
     ).toBe(0);
+  });
+
+  it('computes a deadline only for timed exams, including the grace window', () => {
+    const started = new Date('2026-12-09T10:00:00.000Z');
+    expect(attemptDeadline(started, null)).toBeNull();
+    expect(attemptDeadline(started, 30)?.toISOString()).toBe(
+      '2026-12-09T10:30:30.000Z',
+    );
+    expect(attemptDeadline(started, 30, 0)?.toISOString()).toBe(
+      '2026-12-09T10:30:00.000Z',
+    );
+    // Bad persisted values never produce a negative window.
+    expect(attemptDeadline(started, -5, -10)?.toISOString()).toBe(
+      '2026-12-09T10:00:00.000Z',
+    );
+  });
+
+  it('expires strictly after the deadline and never for untimed exams', () => {
+    const started = new Date('2026-12-09T10:00:00.000Z');
+    const at = (seconds: number) =>
+      new Date(started.getTime() + seconds * 1000);
+    const record = attempt({ startedAt: started });
+
+    expect(isAttemptExpired(record, 30, at(29 * 60))).toBe(false);
+    // Exactly duration + grace is still accepted; one second later is not.
+    expect(isAttemptExpired(record, 30, at(30 * 60 + 30))).toBe(false);
+    expect(isAttemptExpired(record, 30, at(30 * 60 + 31))).toBe(true);
+    expect(isAttemptExpired(record, 30, at(31 * 60))).toBe(true);
+    // No duration means untimed: never expired.
+    expect(isAttemptExpired(record, null, at(10 * 3600))).toBe(false);
   });
 
   it('caps a single autosave at 100 answers and allows an empty no-op', () => {
