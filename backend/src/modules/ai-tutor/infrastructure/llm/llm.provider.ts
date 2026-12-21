@@ -20,6 +20,8 @@ export type LlmCompletionInput = {
   tools?: LlmToolDefinition[];
   toolChoice?: 'auto' | 'none';
   responseFormat?: { type: 'json_object' };
+  /** Aborts the in-flight provider request (client disconnect/shutdown). */
+  signal?: AbortSignal;
 };
 
 export type LlmTurnResult = {
