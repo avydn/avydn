@@ -12,6 +12,7 @@ import {
 } from "@/lib/api/exams";
 import { GRADES, SUBJECTS, getSubjectLabel } from "@/lib/curriculum";
 import { toFaDigits } from "@/lib/calendar/jalali";
+import { childOptionLabel, loadChildren } from "@/lib/exams/child-picker";
 import type { User } from "@/lib/auth/types";
 import { FormError, SubmitButton, TextInput, Field } from "@/components/auth/FormFields";
 import {
@@ -39,11 +40,63 @@ const DIFFICULTIES: QuestionDifficulty[] = [
   "konkoor",
 ];
 
+type ChildrenFieldProps = {
+  childOptions: User[];
+  studentId: string;
+  onStudentChange: (studentId: string) => void;
+  error: string | null;
+  onRetry: () => void;
+};
+
+/**
+ * Parent's child selector plus the load error (#253): the error is wired to the
+ * select through `Field` (`aria-invalid`/`aria-errormessage`) and the retry
+ * button re-runs the same load instead of leaving the parent with an empty
+ * selector and no message.
+ */
+export function ChildrenField({
+  childOptions,
+  studentId,
+  onStudentChange,
+  error,
+  onRetry,
+}: ChildrenFieldProps) {
+  return (
+    <div>
+      <Field label="فرزند" error={error ?? undefined}>
+        <select
+          className="field-control"
+          value={studentId}
+          onChange={(e) => onStudentChange(e.target.value)}
+          required
+        >
+          {childOptions.map((child) => (
+            <option key={child.id} value={child.id}>
+              {childOptionLabel(child)}
+            </option>
+          ))}
+        </select>
+      </Field>
+      {error ? (
+        <button
+          type="button"
+          className="btn-secondary btn-compact mt-2"
+          onClick={onRetry}
+        >
+          تلاش دوباره
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function ExamBuilderWorkspace() {
   const { user } = useAuth();
   const router = useRouter();
   const [mode, setMode] = useState<Mode>("generate");
   const [children, setChildren] = useState<User[]>([]);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
+  const [childrenReloadKey, setChildrenReloadKey] = useState(0);
   const [studentId, setStudentId] = useState("");
   const [title, setTitle] = useState("آزمون جدید");
   const [grade, setGrade] = useState<number>(user?.profile.grade ?? 9);
@@ -64,11 +117,20 @@ export function ExamBuilderWorkspace() {
 
   useEffect(() => {
     if (!user || user.role !== "parent") return;
-    void fetchMyChildren().then((next) => {
-      setChildren(next);
-      setStudentId(next[0]?.id ?? "");
+    let cancelled = false;
+    void loadChildren(fetchMyChildren, {
+      onChildren: (next) => {
+        setChildren(next);
+        setStudentId(next[0]?.id ?? "");
+        setChildrenError(null);
+      },
+      onError: setChildrenError,
+      isCancelled: () => cancelled,
     });
-  }, [user]);
+    return () => {
+      cancelled = true;
+    };
+  }, [user, childrenReloadKey]);
 
   useEffect(() => {
     let cancelled = false;
@@ -207,20 +269,16 @@ export function ExamBuilderWorkspace() {
 
           <div className="mt-4 grid gap-3 sm:grid-cols-2">
             {isParent ? (
-              <Field label="فرزند">
-                <select
-                  className="field-control"
-                  value={studentId}
-                  onChange={(e) => setStudentId(e.target.value)}
-                  required
-                >
-                  {children.map((child) => (
-                    <option key={child.id} value={child.id}>
-                      {child.profile.fullName || child.email}
-                    </option>
-                  ))}
-                </select>
-              </Field>
+              <ChildrenField
+                childOptions={children}
+                studentId={studentId}
+                onStudentChange={setStudentId}
+                error={childrenError}
+                onRetry={() => {
+                  setChildrenError(null);
+                  setChildrenReloadKey((key) => key + 1);
+                }}
+              />
             ) : null}
 
             <Field label="عنوان آزمون">

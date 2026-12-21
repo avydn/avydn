@@ -1,20 +1,10 @@
-import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
+import { uniqueViolationFields } from '../../../../common/prisma/unique-violation';
 import { ProfileDomainError } from '../../domain/profile.errors';
-
-function targetFields(error: PrismaClientKnownRequestError): string[] {
-  const target = error.meta?.target;
-  if (Array.isArray(target)) return target.map(String);
-  if (typeof target === 'string') return [target];
-  return [];
-}
 
 /** Maps Prisma unique-constraint failures to ProfileDomainError CONFLICT. */
 export function mapPrismaUniqueConflict(error: unknown): never {
-  if (
-    error instanceof PrismaClientKnownRequestError &&
-    error.code === 'P2002'
-  ) {
-    const fields = targetFields(error);
+  const fields = uniqueViolationFields(error);
+  if (fields) {
     const joined = fields.join(',').toLowerCase();
 
     if (joined.includes('phone')) {
