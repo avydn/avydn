@@ -12,10 +12,10 @@ import {
 import { useAuth } from "@/contexts/auth-context";
 import {
   approveParentLink,
-  fetchMyChildren,
   fetchPendingParentLinks,
   type PendingParentLinkInfo,
 } from "@/lib/api/profile";
+import { loadMyChildren } from "@/lib/profile/children-load";
 import {
   ACADEMIC_TRACKS,
   AuthError,
@@ -198,7 +198,37 @@ function PendingParentRequestsCard() {
   );
 }
 
-function LinkedChildCard({ child }: { child: User | null }) {
+export function LinkedChildCard({
+  child,
+  ready = true,
+  error = null,
+  onRetry,
+}: {
+  child: User | null;
+  ready?: boolean;
+  error?: string | null;
+  onRetry?: () => void;
+}) {
+  if (error) {
+    return (
+      <section className="rounded-2xl border border-dashed border-border bg-soft/30 p-4">
+        <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
+        <ErrorState className="mt-2" message={error} onRetry={onRetry} />
+      </section>
+    );
+  }
+
+  if (!ready) {
+    return (
+      <section className="rounded-2xl border border-dashed border-border bg-soft/30 p-4">
+        <h2 className="text-base font-extrabold tracking-tight">فرزند متصل</h2>
+        <p className="mt-1 text-sm leading-7 text-muted-fg">
+          در حال بررسی اتصال فرزند…
+        </p>
+      </section>
+    );
+  }
+
   if (!child) {
     return (
       <section className="rounded-2xl border border-dashed border-border bg-soft/30 p-4">
@@ -581,6 +611,9 @@ function ProfileEditForm({ user }: { user: User }) {
 export function ProfileWorkspace() {
   const { user } = useAuth();
   const [linkedChild, setLinkedChild] = useState<User | null>(null);
+  const [childrenReady, setChildrenReady] = useState(false);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
+  const [childrenRetryKey, setChildrenRetryKey] = useState(0);
   const canLoadChild = Boolean(
     user && user.role === "parent" && user.profile.completed,
   );
@@ -589,18 +622,21 @@ export function ProfileWorkspace() {
     if (!canLoadChild) return;
 
     let cancelled = false;
-    void fetchMyChildren()
-      .then((children) => {
-        if (!cancelled) setLinkedChild(children[0] ?? null);
-      })
-      .catch(() => {
-        if (!cancelled) setLinkedChild(null);
-      });
+    void loadMyChildren().then((result) => {
+      if (cancelled) return;
+      setChildrenReady(true);
+      if (result.status === "error") {
+        setChildrenError(result.message);
+        return;
+      }
+      setChildrenError(null);
+      setLinkedChild(result.children[0] ?? null);
+    });
 
     return () => {
       cancelled = true;
     };
-  }, [canLoadChild, user]);
+  }, [canLoadChild, user, childrenRetryKey]);
 
   if (!user) return null;
 
@@ -643,7 +679,16 @@ export function ProfileWorkspace() {
           {isStudent && inviteCode ? <InviteCodeCard code={inviteCode} /> : null}
           {isStudent ? <PendingParentRequestsCard /> : null}
           {!isStudent && user.profile.completed ? (
-            <LinkedChildCard child={child} />
+            <LinkedChildCard
+              child={child}
+              ready={childrenReady}
+              error={childrenError}
+              onRetry={() => {
+                setChildrenError(null);
+                setChildrenReady(false);
+                setChildrenRetryKey((key) => key + 1);
+              }}
+            />
           ) : null}
         </div>
         <div className="lg:col-span-7">

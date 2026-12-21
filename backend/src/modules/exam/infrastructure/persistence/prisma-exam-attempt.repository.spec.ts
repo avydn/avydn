@@ -1,13 +1,17 @@
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import type { ExamAnswerRecord } from '../../domain/attempt';
 import { gradeAttempt, type ScoringQuestion } from '../../domain/scoring';
 import type {
+  CreateAttemptInput,
   SaveAnswersInput,
   SubmitAttemptInput,
 } from './exam-attempt.repository';
 import { PrismaExamAttemptRepository } from './prisma-exam-attempt.repository';
 
 const ATTEMPT_ID = '11111111-1111-1111-1111-111111111111';
+const EXAM_ID = '33333333-3333-3333-3333-333333333333';
+const STUDENT_ID = '44444444-4444-4444-4444-444444444444';
 const NOW = new Date('2026-12-18T10:00:00.000Z');
 const UUID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -448,5 +452,47 @@ describe('PrismaExamAttemptRepository.saveAnswers (#115)', () => {
       code: 'NOT_FOUND',
     });
     expect(upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe('PrismaExamAttemptRepository.create (#240)', () => {
+  function createInput(): CreateAttemptInput {
+    return {
+      id: ATTEMPT_ID,
+      examId: EXAM_ID,
+      studentId: STUDENT_ID,
+      startedAt: NOW,
+      maxScore: 5,
+    };
+  }
+
+  it('maps the active-attempt unique violation to CONFLICT so the start can reuse the winner', async () => {
+    // The partial unique index (exam_id, student_id) WHERE status='in_progress'
+    // rejects a concurrent insert; Prisma reports it as P2002.
+    const create = jest.fn().mockRejectedValue(
+      new PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta: { target: 'exam_attempts_active_unique' },
+      }),
+    );
+    const repo = new PrismaExamAttemptRepository({
+      examAttempt: { create },
+    } as unknown as PrismaService);
+
+    await expect(repo.create(createInput())).rejects.toMatchObject({
+      code: 'CONFLICT',
+      name: 'ExamDomainError',
+    });
+    expect(create).toHaveBeenCalledTimes(1);
+  });
+
+  it('rethrows errors that are not a unique violation', async () => {
+    const create = jest.fn().mockRejectedValue(new Error('connection lost'));
+    const repo = new PrismaExamAttemptRepository({
+      examAttempt: { create },
+    } as unknown as PrismaService);
+
+    await expect(repo.create(createInput())).rejects.toThrow('connection lost');
   });
 });
