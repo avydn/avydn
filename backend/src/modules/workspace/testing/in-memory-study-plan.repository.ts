@@ -79,7 +79,14 @@ export class InMemoryStudyPlanRepository implements StudyPlanRepository {
 
   async updateDraft(id: string, patch: StudyPlanDraftPatch) {
     const plan = this.plans.get(id);
-    if (!plan || plan.status !== 'draft') throw new Error('draft not found');
+    // Mirror the Prisma repository (#238): the status check is the
+    // invariant, not just a use-case pre-check.
+    if (!plan || plan.status !== 'draft') {
+      throw new WorkspaceDomainError(
+        'CONFLICT',
+        'فقط پیش‌نویس قابل ویرایش است.',
+      );
+    }
     plan.title = patch.title ?? plan.title;
     if (patch.rationale !== undefined) plan.rationale = patch.rationale;
     plan.items = patch.items.map((item, index): StudyPlanItemRecord => ({
@@ -154,6 +161,8 @@ export class InMemoryStudyPlanRepository implements StudyPlanRepository {
   }
 
   async delete(id: string) {
+    const plan = this.plans.get(id);
+    if (!plan || plan.status === 'active') return false;
     return this.plans.delete(id);
   }
 }
