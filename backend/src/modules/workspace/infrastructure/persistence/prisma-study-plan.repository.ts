@@ -90,11 +90,29 @@ export class PrismaStudyPlanRepository implements StudyPlanRepository {
     patch: StudyPlanDraftPatch,
   ): Promise<StudyPlanRecord> {
     return this.prisma.$transaction(async (tx) => {
+      // Claim the draft with a conditional update (#238): a save racing
+      // apply blocks on the row lock, re-evaluates `status = 'draft'` after
+      // apply commits, and becomes a no-op instead of deleting the items
+      // apply just linked tasks to.
+      const claimed = await tx.studyPlan.updateMany({
+        where: { id, status: 'draft' },
+        // A title-less patch still needs a non-empty SET for the claim;
+        // writing the status back is a no-op.
+        data:
+          patch.title === undefined
+            ? { status: 'draft' }
+            : { title: patch.title },
+      });
+      if (claimed.count === 0) {
+        throw new WorkspaceDomainError(
+          'CONFLICT',
+          'فقط پیش‌نویس قابل ویرایش است.',
+        );
+      }
       await tx.studyPlanItem.deleteMany({ where: { planId: id } });
       await tx.studyPlan.update({
         where: { id },
         data: {
-          title: patch.title,
           ...(patch.rationale !== undefined
             ? { rationale: patch.rationale }
             : {}),
@@ -203,7 +221,12 @@ export class PrismaStudyPlanRepository implements StudyPlanRepository {
   }
 
   async delete(id: string): Promise<boolean> {
-    const result = await this.prisma.studyPlan.deleteMany({ where: { id } });
+    // The status condition is the invariant (#238): the use-case check is a
+    // pre-transaction read and a concurrent apply may have made the plan
+    // active since. Archived plans stay deletable, as before.
+    const result = await this.prisma.studyPlan.deleteMany({
+      where: { id, status: { not: 'active' } },
+    });
     return result.count > 0;
   }
 }
