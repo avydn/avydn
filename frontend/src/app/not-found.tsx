@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Compass } from "lucide-react";
+import { RecoveryActions } from "@/components/app/RecoveryActions";
 
 export const metadata: Metadata = {
   title: "پیدا نشد | Novis",
@@ -10,7 +10,8 @@ export const metadata: Metadata = {
 /**
  * Root 404 UI (#43): handles both `notFound()` calls and unmatched URLs.
  * Persian copy, token-based colors so it stays readable in light/dark, and
- * always at least one way out (home) plus the exams destination.
+ * always at least one way out. The actions stay public for guests (#211):
+ * `/home` and `/exams` are behind `AuthGuard requireAuth`.
  */
 export default function NotFound() {
   return (
@@ -29,12 +30,7 @@ export default function NotFound() {
           آدرسی که باز کردید وجود ندارد یا جابه‌جا شده است. از یکی از مسیر‌های زیر ادامه دهید.
         </p>
         <div className="mt-7 flex flex-col justify-center gap-3 sm:flex-row">
-          <Link href="/home" className="btn-primary">
-            بازگشت به خانه
-          </Link>
-          <Link href="/exams" className="btn-secondary">
-            مشاهده آزمون‌ها
-          </Link>
+          <RecoveryActions />
         </div>
       </div>
     </div>

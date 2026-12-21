@@ -39,6 +39,8 @@ export interface StudySessionRepository {
     from: string,
     to: string,
   ): Promise<StudySessionRecord[]>;
+  /** Distinct Tehran calendar days with at least one session in [from, to]. */
+  countActiveDays(studentId: string, from: string, to: string): Promise<number>;
   update(
     id: string,
     input: UpdateStudySessionRecordInput,
