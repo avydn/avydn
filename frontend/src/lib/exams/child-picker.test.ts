@@ -1,6 +1,16 @@
-import { describe, expect, it } from "vitest";
-import type { User } from "@/lib/auth/types";
-import { childOptionLabel, childPickerModel } from "./child-picker";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("@/lib/api/profile", () => ({ fetchMyChildren: vi.fn() }));
+
+import { fetchMyChildren } from "@/lib/api/profile";
+import { AuthError, type User } from "@/lib/auth/types";
+import { ExamError } from "./types";
+import {
+  childLoadErrorMessage,
+  childOptionLabel,
+  childPickerModel,
+  loadChildren,
+} from "./child-picker";
 
 function makeChild(id: string, fullName: string, email: string): User {
   return {
@@ -59,5 +69,62 @@ describe("childPickerModel (#197)", () => {
 
     expect(model.isEmpty).toBe(true);
     expect(model.options).toEqual([]);
+  });
+});
+
+describe("loadChildren (#253)", () => {
+  it("reports an error and still resolves when fetchMyChildren rejects", async () => {
+    vi.mocked(fetchMyChildren).mockRejectedValueOnce(new Error("network down"));
+    const onChildren = vi.fn();
+    const onError = vi.fn();
+
+    // Resolving (instead of rejecting) is what prevents the unhandled rejection.
+    await expect(
+      loadChildren(fetchMyChildren, { onChildren, onError }),
+    ).resolves.toBeUndefined();
+
+    expect(onChildren).not.toHaveBeenCalled();
+    expect(onError).toHaveBeenCalledWith(
+      "بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.",
+    );
+  });
+
+  it("passes the loaded children on success", async () => {
+    vi.mocked(fetchMyChildren).mockResolvedValueOnce([sara, ali]);
+    const onChildren = vi.fn();
+
+    await loadChildren(fetchMyChildren, {
+      onChildren,
+      onError: vi.fn(),
+    });
+
+    expect(onChildren).toHaveBeenCalledWith([sara, ali]);
+  });
+
+  it("drops the result once the caller is cancelled", async () => {
+    vi.mocked(fetchMyChildren).mockRejectedValueOnce(new Error("late"));
+    const onChildren = vi.fn();
+    const onError = vi.fn();
+
+    await loadChildren(fetchMyChildren, {
+      onChildren,
+      onError,
+      isCancelled: () => true,
+    });
+
+    expect(onChildren).not.toHaveBeenCalled();
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it("keeps the API message for AuthError and ExamError", () => {
+    expect(
+      childLoadErrorMessage(new AuthError("UNAUTHORIZED", "دسترسی ندارید.")),
+    ).toBe("دسترسی ندارید.");
+    expect(childLoadErrorMessage(new ExamError("NOT_FOUND", "آزمون یافت نشد."))).toBe(
+      "آزمون یافت نشد.",
+    );
+    expect(childLoadErrorMessage(new Error("boom"))).toBe(
+      "بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.",
+    );
   });
 });

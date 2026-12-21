@@ -1,9 +1,18 @@
 import type { ConfigService } from '@nestjs/config';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 import { IngestKnowledgeDocumentUseCase } from './ingest-document.use-case';
 import { SearchKnowledgeUseCase } from './search-knowledge.use-case';
 import { FakeEmbeddingProvider } from '../testing/fake-embedding.provider';
 import { InMemoryKnowledgeRepository } from '../testing/in-memory-knowledge.repository';
 import { hashText } from './manage-knowledge.use-cases';
+
+function uniqueError(target: string | string[]) {
+  return new PrismaClientKnownRequestError('Unique constraint failed', {
+    code: 'P2002',
+    clientVersion: 'test',
+    meta: { target },
+  });
+}
 
 function configStub(overrides: Record<string, unknown> = {}): ConfigService {
   const values: Record<string, unknown> = {
@@ -51,6 +60,87 @@ describe('knowledge ingestion and retrieval', () => {
     const second = await ingest.start({ ...input, id: 'doc-2' });
     expect(first.id).toBe(second.id);
     expect(await repository.findById('doc-2')).toBeNull();
+  });
+
+  it('reuses the winning row when a concurrent insert hits the unique hash', async () => {
+    const { ingest, repository } = setup();
+    const input = {
+      id: 'doc-loser',
+      title: 'ریاضی',
+      subject: 'math',
+      contentHash: hashText(content),
+      content,
+    };
+    const winner = await repository.createDocument({
+      ...input,
+      id: 'doc-winner',
+    });
+    // Simulate the race (#239): the pre-check misses, then the insert loses to
+    // the concurrent upload that committed first.
+    jest.spyOn(repository, 'findByHash').mockResolvedValueOnce(null);
+    jest
+      .spyOn(repository, 'createDocument')
+      .mockRejectedValueOnce(uniqueError(['content_hash']));
+
+    const result = await ingest.start(input);
+
+    expect(result.id).toBe(winner.id);
+    expect(await repository.findById('doc-loser')).toBeNull();
+  });
+
+  it('maps a lost race with no usable row to CONFLICT instead of 500', async () => {
+    const { ingest, repository } = setup();
+    jest.spyOn(repository, 'findByHash').mockResolvedValue(null);
+    jest
+      .spyOn(repository, 'createDocument')
+      .mockRejectedValueOnce(uniqueError(['content_hash']));
+
+    await expect(
+      ingest.start({
+        id: 'doc-loser',
+        title: 'ریاضی',
+        subject: 'math',
+        contentHash: hashText(content),
+        content,
+      }),
+    ).rejects.toMatchObject({ code: 'CONFLICT' });
+  });
+
+  it('re-ingests a failed document under a fresh id', async () => {
+    const { ingest, repository } = setup();
+    const input = {
+      id: 'doc-1',
+      title: 'ریاضی',
+      subject: 'math',
+      contentHash: hashText(content),
+      content,
+    };
+    const first = await ingest.start(input);
+    await repository.updateStatus(first.id, 'failed');
+
+    const second = await ingest.start({ ...input, id: 'doc-2' });
+
+    expect(second.id).toBe('doc-2');
+    expect(await repository.findById('doc-1')).toBeNull();
+  });
+
+  it('does not start a second processing pass while one owns the document', async () => {
+    const { ingest, repository, embeddings } = setup();
+    const input = {
+      id: 'doc-1',
+      title: 'ریاضی',
+      subject: 'math',
+      contentHash: hashText(content),
+      content,
+    };
+    const document = await repository.createDocument(input);
+    await repository.updateStatus(document.id, 'processing');
+    const embed = jest.spyOn(embeddings, 'embed');
+
+    const current = await ingest.process(document.id, input);
+
+    expect(current.status).toBe('processing');
+    expect(embed).not.toHaveBeenCalled();
   });
 
   it('ingests, embeds and finds a document', async () => {

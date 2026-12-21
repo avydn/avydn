@@ -12,7 +12,10 @@ import {
   listPlans,
   startCheckout,
 } from "@/lib/api/billing";
-import { fetchMyChildren } from "@/lib/api/profile";
+import {
+  childrenFallbackVisible,
+  loadMyChildren,
+} from "@/lib/profile/children-load";
 import { toFaDigits } from "@/lib/calendar/jalali";
 import {
   BillingError,
@@ -44,6 +47,8 @@ export function BillingWorkspace() {
   );
   const [receipt, setReceipt] = useState<PaymentReceipt | null>(null);
   const [children, setChildren] = useState<User[]>([]);
+  const [childrenReady, setChildrenReady] = useState(false);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
   const [studentId, setStudentId] = useState<string>("");
   const [loading, setLoading] = useState(true);
   const [pendingCode, setPendingCode] = useState<string | null>(null);
@@ -63,9 +68,16 @@ export function BillingWorkspace() {
       try {
         setLoading(true);
         setError(null);
+        setChildrenError(null);
         if (user.role === "parent") {
-          const nextChildren = await fetchMyChildren();
+          const result = await loadMyChildren();
           if (cancelled) return;
+          setChildrenReady(true);
+          if (result.status === "error") {
+            setChildrenError(result.message);
+            return;
+          }
+          const nextChildren = result.children;
           setChildren(nextChildren);
           const selected =
             studentId && nextChildren.some((child) => child.id === studentId)
@@ -200,19 +212,21 @@ export function BillingWorkspace() {
     );
   }
 
-  if (isParent && children.length === 0) {
+  if (
+    isParent &&
+    childrenFallbackVisible({
+      error: childrenError,
+      ready: childrenReady,
+      count: children.length,
+    })
+  ) {
     return (
-      <DashboardPage>
-        <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
-          <p className="font-bold text-foreground">هنوز فرزندی به حساب شما متصل نیست.</p>
-          <p className="mt-2 text-sm leading-7 text-muted-fg">
-            کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید اشتراک را برای او فعال کنید.
-          </p>
-          <Link href="/profile" className="btn-primary mt-5 inline-flex">
-            پروفایل و کد دعوت
-          </Link>
-        </DashboardPanel>
-      </DashboardPage>
+      <BillingChildrenFallback
+        error={childrenError}
+        ready={childrenReady}
+        count={children.length}
+        onRetry={() => setReloadKey((key) => key + 1)}
+      />
     );
   }
 
@@ -362,6 +376,50 @@ export function BillingWorkspace() {
           {fromChat ? "بازگشت به گفتگو" : "بازگشت به خانه"}
         </Link>
       </p>
+    </DashboardPage>
+  );
+}
+
+type BillingChildrenFallbackProps = {
+  error: string | null;
+  ready: boolean;
+  count: number;
+  onRetry: () => void;
+};
+
+/**
+ * Parent gate for the children list (#248): a failed /me/children request
+ * shows its error with a retry, and the "no child connected" panel only
+ * appears after a successful empty response.
+ */
+export function BillingChildrenFallback({
+  error,
+  ready,
+  count,
+  onRetry,
+}: BillingChildrenFallbackProps) {
+  if (!childrenFallbackVisible({ error, ready, count })) return null;
+
+  return (
+    <DashboardPage>
+      <DashboardPanel
+        padding="p-8"
+        className={`mx-auto max-w-lg ${error ? "" : "text-center"}`}
+      >
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} />
+        ) : (
+          <>
+            <p className="font-bold text-foreground">هنوز فرزندی به حساب شما متصل نیست.</p>
+            <p className="mt-2 text-sm leading-7 text-muted-fg">
+              کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید اشتراک را برای او فعال کنید.
+            </p>
+            <Link href="/profile" className="btn-primary mt-5 inline-flex">
+              پروفایل و کد دعوت
+            </Link>
+          </>
+        )}
+      </DashboardPanel>
     </DashboardPage>
   );
 }
