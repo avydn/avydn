@@ -141,8 +141,11 @@ export function timerElapsedMs(
   state: Pick<TimerState, "running" | "startedAt" | "accumulatedMs">,
   now = Date.now(),
 ): number {
-  return (
-    state.accumulatedMs +
-    (state.running && state.startedAt ? now - Date.parse(state.startedAt) : 0)
-  );
+  // `now` can lag behind `startedAt` right after resume (#259): the caller's
+  // clock holds the last tick from before the pause while `resume` stamps a
+  // fresh `startedAt`. Clamp the live segment so a stale clock can neither
+  // rewind below the accumulated time nor produce a negative display.
+  const liveMs =
+    state.running && state.startedAt ? now - Date.parse(state.startedAt) : 0;
+  return Math.max(0, state.accumulatedMs + Math.max(0, liveMs));
 }

@@ -152,6 +152,9 @@ export function StudyTimer({
             type="button"
             className="btn-primary btn-compact flex-1"
             onClick={() => {
+              // Refresh the clock in the same render pass as `resume` so the
+              // display cannot show a stale (pre-pause) `now` (#259).
+              setNow(Date.now());
               resume();
               onResume?.();
             }}
