@@ -164,7 +164,7 @@ export class PrismaExamRepository implements ExamRepository {
       },
       orderBy: { createdAt: 'desc' },
     });
-    return rows.map((row) => this.map(row as unknown as ExamRow));
+    return rows.map((row) => this.map(row));
   }
 
   async update(id: string, input: UpdateExamRecordInput): Promise<ExamRecord> {
