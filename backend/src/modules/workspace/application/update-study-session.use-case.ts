@@ -2,6 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
 import {
   validateStudySession,
+  type CreateStudySessionInput,
   type UpdateStudySessionInput,
 } from '../domain/study-session';
 import { WorkspaceDomainError } from '../domain/workspace.errors';
@@ -35,7 +36,7 @@ export class UpdateStudySessionUseCase {
       await this.sessions.findById(id),
     );
 
-    const merged = {
+    const merged: CreateStudySessionInput = {
       subject: input.subject ?? existing.subject,
       topic: input.topic !== undefined ? input.topic : existing.topic,
       taskId: input.taskId !== undefined ? input.taskId : existing.taskId,
@@ -55,6 +56,24 @@ export class UpdateStudySessionUseCase {
         (existing.source === 'task' ? 'manual' : existing.source),
       note: input.note !== undefined ? input.note : existing.note,
     };
+
+    // #232: an edit form sends only one of durationMinutes/endedAt. Drop the
+    // stored other half so validateStudySession derives it instead of
+    // comparing the new value with the stale one. Explicit nulls/empty strings
+    // count as "not supplied": clearing endedAt alone keeps the stored
+    // duration, and clearing the duration alone keeps endedAt.
+    const hasEndedAt =
+      input.endedAt !== undefined &&
+      input.endedAt !== null &&
+      input.endedAt !== '';
+    const hasDuration =
+      input.durationMinutes !== undefined && input.durationMinutes !== null;
+    if (hasEndedAt && !hasDuration) {
+      merged.durationMinutes = null;
+    } else if (hasDuration && !hasEndedAt) {
+      merged.endedAt = null;
+    }
+
     const data = validateStudySession(merged);
 
     if (data.taskId && data.taskId !== existing.taskId) {

@@ -4,7 +4,10 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ClipboardList, Plus, Trash2 } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
-import { fetchMyChildren } from "@/lib/api/profile";
+import {
+  childrenFallbackVisible,
+  loadMyChildren,
+} from "@/lib/profile/children-load";
 import { formatFaMonth, toFaDigits } from "@/lib/calendar/jalali";
 import {
   deleteExam,
@@ -40,6 +43,7 @@ export function ExamsWorkspace() {
   const [tab, setTab] = useState<ExamTab>("mine");
   const [children, setChildren] = useState<User[]>([]);
   const [childrenReady, setChildrenReady] = useState(false);
+  const [childrenError, setChildrenError] = useState<string | null>(null);
   const [studentId, setStudentId] = useState("");
   const [items, setItems] = useState<Exam[]>([]);
   const [available, setAvailable] = useState<TakerExam[]>([]);
@@ -58,26 +62,21 @@ export function ExamsWorkspace() {
     if (!user) return;
     if (user.role !== "parent") return;
     let cancelled = false;
-    void fetchMyChildren()
-      .then((next) => {
-        if (cancelled) return;
-        setChildren(next);
-        setStudentId((current) =>
-          current && next.some((child) => child.id === current)
-            ? current
-            : (next[0]?.id ?? ""),
-        );
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setError(
-            err instanceof ExamError ? err.message : "بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.",
-          );
-        }
-      })
-      .finally(() => {
-        if (!cancelled) setChildrenReady(true);
-      });
+    void loadMyChildren().then((result) => {
+      if (cancelled) return;
+      setChildrenReady(true);
+      if (result.status === "error") {
+        setChildrenError(result.message);
+        return;
+      }
+      setChildrenError(null);
+      setChildren(result.children);
+      setStudentId((current) =>
+        current && result.children.some((child) => child.id === current)
+          ? current
+          : (result.children[0]?.id ?? ""),
+      );
+    });
     return () => {
       cancelled = true;
     };
@@ -168,19 +167,25 @@ export function ExamsWorkspace() {
   );
   const showLoading = isParent && !childrenReady ? true : loading;
 
-  if (isParent && childrenReady && children.length === 0) {
+  if (
+    isParent &&
+    childrenFallbackVisible({
+      error: childrenError,
+      ready: childrenReady,
+      count: children.length,
+    })
+  ) {
     return (
-      <DashboardPage>
-        <DashboardPanel padding="p-8" className="mx-auto max-w-lg text-center">
-          <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
-          <p className="mt-2 text-sm leading-7 text-muted-fg">
-            کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید آزمون بسازید.
-          </p>
-          <Link href="/profile" className="btn-primary mt-5 inline-flex">
-            پروفایل و کد دعوت
-          </Link>
-        </DashboardPanel>
-      </DashboardPage>
+      <ExamsChildrenFallback
+        error={childrenError}
+        ready={childrenReady}
+        count={children.length}
+        onRetry={() => {
+          setChildrenError(null);
+          setChildrenReady(false);
+          setReloadKey((key) => key + 1);
+        }}
+      />
     );
   }
 
@@ -425,6 +430,50 @@ export function ExamsWorkspace() {
         onConfirm={() => void confirmDelete()}
         onCancel={() => setPendingDeleteExam(null)}
       />
+    </DashboardPage>
+  );
+}
+
+type ExamsChildrenFallbackProps = {
+  error: string | null;
+  ready: boolean;
+  count: number;
+  onRetry: () => void;
+};
+
+/**
+ * Parent gate for the children list (#248): a failed /me/children request
+ * shows its error with a retry, and the "no child connected" panel only
+ * appears after a successful empty response.
+ */
+export function ExamsChildrenFallback({
+  error,
+  ready,
+  count,
+  onRetry,
+}: ExamsChildrenFallbackProps) {
+  if (!childrenFallbackVisible({ error, ready, count })) return null;
+
+  return (
+    <DashboardPage>
+      <DashboardPanel
+        padding="p-8"
+        className={`mx-auto max-w-lg ${error ? "" : "text-center"}`}
+      >
+        {error ? (
+          <ErrorState message={error} onRetry={onRetry} />
+        ) : (
+          <>
+            <p className="font-bold">هنوز فرزندی به حساب شما متصل نیست.</p>
+            <p className="mt-2 text-sm leading-7 text-muted-fg">
+              کد دعوت دانش‌آموز را در پروفایل وارد کنید تا بتوانید آزمون بسازید.
+            </p>
+            <Link href="/profile" className="btn-primary mt-5 inline-flex">
+              پروفایل و کد دعوت
+            </Link>
+          </>
+        )}
+      </DashboardPanel>
     </DashboardPage>
   );
 }

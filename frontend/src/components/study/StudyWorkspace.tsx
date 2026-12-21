@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus } from "lucide-react";
 import { useAuth } from "@/contexts/auth-context";
 import { SUBJECTS, type SubjectId } from "@/lib/auth/types";
@@ -36,6 +36,7 @@ import { SessionList } from "./SessionList";
 import { StudyStats as StudyStatsPanel } from "./StudyStats";
 import { StudyTimer } from "./StudyTimer";
 import { useStudyTimerStore } from "@/stores/study-timer-store";
+import { applyLatestResponse } from "@/lib/study/reload";
 
 function messageOf(error: unknown, fallback: string): string {
   return error instanceof StudyError ? error.message : fallback;
@@ -65,19 +66,30 @@ export function StudyWorkspace() {
     "form" | "timer" | null
   >(null);
 
+  // Latest reload wins: a response for a superseded range/page/filter must
+  // not overwrite the newer one (#249).
+  const requestRef = useRef(0);
+
   const reload = useCallback(async (silent = false) => {
+    const seq = ++requestRef.current;
     if (!silent) {
       setLoading(true);
       setError(null);
     }
-    const [nextStats, nextList, nextTasks] = await Promise.all([
-      getStudyStats(range),
-      listStudySessions({ page, subject: subjectFilter || undefined }),
-      listTasks(),
-    ]);
-    setStats(nextStats);
-    setList(nextList);
-    setTasks(nextTasks.items);
+    await applyLatestResponse(
+      seq,
+      () => requestRef.current,
+      Promise.all([
+        getStudyStats(range),
+        listStudySessions({ page, subject: subjectFilter || undefined }),
+        listTasks(),
+      ]),
+      ([nextStats, nextList, nextTasks]) => {
+        setStats(nextStats);
+        setList(nextList);
+        setTasks(nextTasks.items);
+      },
+    );
   }, [range, page, subjectFilter]);
 
   useEffect(() => {
@@ -93,6 +105,9 @@ export function StudyWorkspace() {
       });
     return () => {
       cancelled = true;
+      // Invalidate the in-flight reload so it cannot write state after
+      // unmount (or after the range/page/filter changed).
+      requestRef.current += 1;
     };
   }, [user, reload]);
 

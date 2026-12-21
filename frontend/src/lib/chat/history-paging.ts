@@ -12,6 +12,30 @@ export const CHAT_HISTORY_PAGE_SIZE = 50;
 /** Page size of the chat sidebar conversation list (#183). */
 export const CHAT_SIDEBAR_PAGE_SIZE = 20;
 
+/** One page of the chat sidebar conversation list (#233). */
+export type SidebarListQuery = {
+  q: string;
+  page: number;
+  pageSize: number;
+  archived: false;
+};
+
+/**
+ * Request for the chat sidebar list (#233). The sidebar only ever shows active
+ * conversations, so the filter is part of the request itself: without it the
+ * API also returns archived rows and the post-turn head refresh merges a just
+ * archived conversation back into the list. `/chat/history` has its own
+ * archived toggle and does not use this helper.
+ */
+export function sidebarListQuery(query: string, page: number): SidebarListQuery {
+  return {
+    q: query,
+    page,
+    pageSize: CHAT_SIDEBAR_PAGE_SIZE,
+    archived: false,
+  };
+}
+
 export type HistoryPageMode = "reset" | "append";
 
 /**

@@ -8,7 +8,11 @@
  * stay dependency-free.
  */
 
+import { Logger } from '@nestjs/common';
+
 const REDACTED = '[REDACTED]';
+
+const logger = new Logger('ErrorReporting');
 
 const SENSITIVE_KEYS = new Set(
   [
@@ -41,9 +45,28 @@ function scrubString(value: string): string {
   return value.replace(JWT_LIKE, REDACTED);
 }
 
+function scrubError(error: Error): Record<string, unknown> {
+  const out: Record<string, unknown> = {
+    name: error.name,
+    // Messages may embed student content, so the contract redacts them.
+    message: REDACTED,
+  };
+  // The first stack line repeats `name: message`; keep only the frames.
+  if (error.stack) {
+    out.stack = scrubString(error.stack.split('\n').slice(1).join('\n'));
+  }
+  for (const [key, value] of Object.entries(error)) {
+    out[key] = SENSITIVE_KEYS.has(key.toLowerCase())
+      ? REDACTED
+      : scrubErrorPayload(value);
+  }
+  return out;
+}
+
 export function scrubErrorPayload(input: unknown): unknown {
   if (typeof input === 'string') return scrubString(input);
   if (Array.isArray(input)) return input.map(scrubErrorPayload);
+  if (input instanceof Error) return scrubError(input);
   if (input !== null && typeof input === 'object') {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(input)) {
@@ -63,18 +86,41 @@ const REPORTABLE_CODES = new Set([
   'PAYMENT_GATEWAY_FAILED',
 ]);
 
-export function shouldReportError(error: {
-  statusCode?: number;
-  code?: string;
-}): boolean {
+function resolveStatusCode(error: unknown): number | undefined {
+  if (error === null || typeof error !== 'object') return undefined;
+  const candidate = error as { statusCode?: unknown; getStatus?: unknown };
   if (
-    typeof error.statusCode === 'number' &&
-    Number.isFinite(error.statusCode) &&
-    error.statusCode >= 500
+    typeof candidate.statusCode === 'number' &&
+    Number.isFinite(candidate.statusCode)
   ) {
-    return true;
+    return candidate.statusCode;
   }
-  return typeof error.code === 'string' && REPORTABLE_CODES.has(error.code);
+  if (typeof candidate.getStatus === 'function') {
+    const status = (candidate.getStatus as () => unknown)();
+    if (typeof status === 'number' && Number.isFinite(status)) {
+      return status;
+    }
+  }
+  return undefined;
+}
+
+export function shouldReportError(error: unknown): boolean {
+  const status = resolveStatusCode(error);
+  if (status !== undefined) {
+    return status >= 500;
+  }
+  const code = resolveErrorCode(error);
+  if (code !== undefined) {
+    return REPORTABLE_CODES.has(code);
+  }
+  // Anything unclassified surfaces as HTTP 500 from the global filter.
+  return error instanceof Error;
+}
+
+function resolveErrorCode(error: unknown): string | undefined {
+  if (error === null || typeof error !== 'object') return undefined;
+  const code = (error as { code?: unknown }).code;
+  return typeof code === 'string' ? code : undefined;
 }
 
 export function initErrorReporting(options: {
@@ -94,6 +140,9 @@ export function initErrorReporting(options: {
       captureException(error: unknown): void;
     };
   } catch {
+    logger.warn(
+      'SENTRY_DSN is set but @sentry/node is not installed; error reporting stays disabled. Install @sentry/node to enable it.',
+    );
     return false;
   }
   vendor.init({
@@ -105,7 +154,7 @@ export function initErrorReporting(options: {
 }
 
 export function reportError(error: unknown): void {
-  if (!shouldReportError(error as { statusCode?: number; code?: string })) {
+  if (!shouldReportError(error)) {
     return;
   }
   try {
