@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { WorkspaceHistoryBanner } from "./ChatWorkspace";
@@ -35,5 +37,23 @@ describe("ChatWorkspace mobile history banner (#183)", () => {
       />,
     );
     expect(html).toBe("");
+  });
+});
+
+describe("ChatWorkspace sidebar list requests (#233)", () => {
+  const source = readFileSync(
+    fileURLToPath(new URL("./ChatWorkspace.tsx", import.meta.url)),
+    "utf8",
+  );
+
+  it("sends the active-only filter in all three sidebar list calls", () => {
+    // The node test environment has no DOM renderer, so the call sites are
+    // checked statically: loadFirstPage, refreshMeta and handleLoadMore must
+    // all go through sidebarListQuery (archived: false).
+    const calls = source.match(/listConversationsPage\(/g) ?? [];
+    const filtered =
+      source.match(/listConversationsPage\(\s*sidebarListQuery\(/g) ?? [];
+    expect(calls).toHaveLength(3);
+    expect(filtered).toHaveLength(calls.length);
   });
 });
