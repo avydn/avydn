@@ -131,7 +131,7 @@ export class UpdateStudyPlanDraftUseCase {
     if (plan.status !== 'draft') {
       throw new WorkspaceDomainError(
         'CONFLICT',
-        'فقط پیشنویس قابل ویرایش است.',
+        'فقط پیش‌نویس قابل ویرایش است.',
       );
     }
     const constraints = constraintsOf(plan);
@@ -192,6 +192,12 @@ export class DeleteStudyPlanUseCase {
         'برنامه فعال را نمی‌توان حذف کرد.',
       );
     }
-    await this.plans.delete(id);
+    const deleted = await this.plans.delete(id);
+    if (!deleted) {
+      throw new WorkspaceDomainError(
+        'CONFLICT',
+        'برنامه فعال را نمی‌توان حذف کرد.',
+      );
+    }
   }
 }

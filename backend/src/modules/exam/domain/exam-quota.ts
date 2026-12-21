@@ -1,4 +1,5 @@
 import { FREE_PLAN_CODE } from '../../billing/domain/plans';
+import type { EntitlementStatus } from '../../billing/domain/billing.types';
 import type { AuthUserRole } from '../../../common/auth';
 
 export const FREE_MONTHLY_EXAM_LIMIT = 3;
@@ -26,6 +27,21 @@ export function roleHasUnlimitedExamQuota(role: AuthUserRole): boolean {
 export function monthlyExamLimitForPlan(planCode: string): number {
   if (planCode === FREE_PLAN_CODE) return FREE_MONTHLY_EXAM_LIMIT;
   return PAID_MONTHLY_EXAM_LIMIT;
+}
+
+/**
+ * Only an active subscription grants the paid exam quota (#236): an expired
+ * entitlement still carries the last plan code, so the plan alone is not
+ * enough. Mirrors the daily AI-question limit, which already falls back to
+ * free on expiry.
+ */
+export function examLimitForEntitlement(entitlement: {
+  status: EntitlementStatus;
+  planCode: string;
+}): number {
+  return entitlement.status === 'active'
+    ? monthlyExamLimitForPlan(entitlement.planCode)
+    : FREE_MONTHLY_EXAM_LIMIT;
 }
 
 export type ExamQuotaView = {
