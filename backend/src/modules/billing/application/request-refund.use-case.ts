@@ -17,6 +17,18 @@ export type RequestRefundCommand = {
 };
 
 /**
+ * Prisma unique-constraint violation (P2002), matched structurally so the
+ * application layer stays free of Prisma imports.
+ */
+function isUniqueConstraintViolation(error: unknown): boolean {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    (error as { code?: unknown }).code === 'P2002'
+  );
+}
+
+/**
  * Payer-initiated refund request (#6, Channel A): only the payer of a paid
  * payment may request, only within 7 days of paidAt and with no meaningful
  * use after payment, and only one active/refunded request per payment.
@@ -95,7 +107,10 @@ export class RequestRefundUseCase {
         idempotencyKey,
       });
     } catch (error) {
-      // Unique idempotencyKey / concurrent duplicate: replay or conflict.
+      // Only unique violations are races: idempotencyKey replay, or a
+      // concurrent request for the same payment losing to the partial unique
+      // index refund_requests_active_payment_unique (#242).
+      if (!isUniqueConstraintViolation(error)) throw error;
       const raced =
         await this.billing.findRefundRequestByIdempotencyKey(idempotencyKey);
       if (raced && raced.requestedByUserId === authUser.id) return raced;
