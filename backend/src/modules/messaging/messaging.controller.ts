@@ -59,14 +59,12 @@ export class MessagingController {
     @Body() body: OpenSupportThreadDto,
     @Res({ passthrough: true }) reply: FastifyReply,
   ) {
-    const { created } = await this.messaging.openSupportThread(
+    const { thread, created } = await this.messaging.openSupportThread(
       user,
       body.subject,
     );
     reply.status(created ? 201 : 200);
-    const threads = await this.messaging.listThreads(user);
-    // The freshly created thread is always first (newest lastMessageAt).
-    return { thread: threads[0] ?? null, created };
+    return { thread, created };
   }
 
   @Get('threads/:id')

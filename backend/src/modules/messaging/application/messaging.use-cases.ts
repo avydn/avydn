@@ -74,6 +74,15 @@ export class GetOrCreateSupportThreadUseCase {
   }
 }
 
+export type ThreadSummaryView = {
+  id: string;
+  subject: string;
+  lastMessageAt: string;
+  unreadCount: number;
+  preview: string;
+  participants: ParticipantRecord[];
+};
+
 @Injectable()
 export class ListThreadsUseCase {
   constructor(
@@ -93,16 +102,19 @@ export class ListThreadsUseCase {
     const fresh = supportId
       ? await this.repository.listForUser(authUser.id)
       : threads;
-    return Promise.all(
-      fresh.map(async (thread) => ({
-        id: thread.id,
-        subject: thread.subject,
-        lastMessageAt: thread.lastMessageAt.toISOString(),
-        unreadCount: thread.unreadCount,
-        preview: previewFromContent(thread.lastMessage?.content ?? ''),
-        participants: await participantView(thread, this.profiles),
-      })),
-    );
+    return Promise.all(fresh.map((thread) => this.toSummary(thread)));
+  }
+
+  /** The API shape for a thread, shared with the open-thread endpoint. */
+  async toSummary(thread: MessagingThread): Promise<ThreadSummaryView> {
+    return {
+      id: thread.id,
+      subject: thread.subject,
+      lastMessageAt: thread.lastMessageAt.toISOString(),
+      unreadCount: thread.unreadCount,
+      preview: previewFromContent(thread.lastMessage?.content ?? ''),
+      participants: await participantView(thread, this.profiles),
+    };
   }
 }
 
