@@ -4,6 +4,7 @@ import {
   normalizeDashboardPrefs,
   type DashboardPrefs,
 } from '../domain/dashboard-prefs';
+import type { RankEstimateView } from '../domain/desktop';
 import { GetDesktopUseCase } from './get-desktop.use-case';
 
 const STUDENT: AuthUser = {
@@ -90,6 +91,7 @@ function makeUseCase(
       subject: string;
       startsAt: null;
     } | null>;
+    rank?: () => Promise<RankEstimateView>;
   } = {},
 ) {
   const profiles = {
@@ -128,14 +130,19 @@ function makeUseCase(
           })),
     ),
   };
+  const rank = overrides.rank
+    ? { execute: jest.fn(overrides.rank) }
+    : undefined;
   const useCase = new GetDesktopUseCase(
     profiles as never,
     workspace as never,
     assemble as never,
     getPrefs as never,
     exams as never,
+    undefined,
+    rank as never,
   );
-  return { useCase, profiles, workspace, assemble, getPrefs, exams };
+  return { useCase, profiles, workspace, assemble, getPrefs, exams, rank };
 }
 
 describe('GetDesktopUseCase', () => {
@@ -247,6 +254,32 @@ describe('GetDesktopUseCase', () => {
     expect(failedResult.availability.nextExam).toBe('unavailable');
     expect(failedResult.availability.lastExamScore).toBe('unavailable');
     expect(failedResult.availability.studyToday).toBe('ok');
+  });
+
+  it('marks rank unavailable when the rank use case rejects', async () => {
+    const { useCase, rank } = makeUseCase({
+      rank: () => Promise.reject(new Error('rank repository down')),
+    });
+    const result = await useCase.execute(STUDENT);
+
+    expect(rank?.execute).toHaveBeenCalled();
+    expect(result.widgets.rankEstimate).toBeNull();
+    expect(result.availability.rankEstimate).toBe('unavailable');
+    expect(result.availability.studyToday).toBe('ok');
+    expect(result.availability.greeting).toBe('ok');
+  });
+
+  it('marks rank ok when the rank use case resolves without an estimate', async () => {
+    const disabled: RankEstimateView = {
+      enabled: false,
+      reason: 'disabled',
+      required: {},
+    };
+    const { useCase } = makeUseCase({ rank: () => Promise.resolve(disabled) });
+    const result = await useCase.execute(STUDENT);
+
+    expect(result.widgets.rankEstimate).toEqual(disabled);
+    expect(result.availability.rankEstimate).toBe('ok');
   });
 
   it('denies a parent', async () => {

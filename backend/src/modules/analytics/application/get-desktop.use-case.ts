@@ -78,7 +78,7 @@ export class GetDesktopUseCase {
         ? this.messaging.unreadForStudent(authUser.id)
         : Promise.reject(new Error('messaging unavailable')),
       this.rank
-        ? this.rank.execute(authUser).catch(() => null)
+        ? this.rank.execute(authUser)
         : Promise.reject(new Error('rank unavailable')),
     ]);
 
@@ -93,6 +93,7 @@ export class GetDesktopUseCase {
     const lastExamScore = valueOf(lastExamResult);
     const nextExam = valueOf(nextExamResult);
     const activePlan = valueOf(activePlanResult);
+    const rank = valueOf(rankResult);
 
     const availability: Record<string, WidgetAvailability> = {
       ...unavailableWidgets(),
@@ -210,7 +211,7 @@ export class GetDesktopUseCase {
         weakTopics,
         nextExam,
         lastExamScore,
-        rankEstimate: valueOf(rankResult) ?? null,
+        rankEstimate: rank,
         weeklyTrend: progress
           ? progress.weeklyTrend.map((week) => ({
               weekLabel: week.weekLabel,
