@@ -88,6 +88,15 @@ export class InMemoryKnowledgeRepository implements KnowledgeRepository {
     return { ...found };
   }
 
+  async claimForProcessing(id: string): Promise<boolean> {
+    const found = this.documents.get(id);
+    if (!found) return false;
+    if (found.status !== 'pending' && found.status !== 'failed') return false;
+    found.status = 'processing';
+    found.updatedAt = new Date();
+    return true;
+  }
+
   async delete(id: string): Promise<boolean> {
     for (let i = this.chunks.length - 1; i >= 0; i -= 1) {
       if (this.chunks[i]?.documentId === id) this.chunks.splice(i, 1);

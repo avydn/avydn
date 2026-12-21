@@ -6,6 +6,7 @@ import type {
   PaymentGateway,
   RefundGatewayPaymentInput,
 } from '../infrastructure/payment/payment.gateway';
+import type { RefundRequestRecord } from '../infrastructure/persistence/billing.repository';
 import { InMemoryBillingRepository } from '../testing/in-memory-billing.repository';
 import { RequestRefundUseCase } from './request-refund.use-case';
 import {
@@ -101,6 +102,49 @@ class CountingGateway implements PaymentGateway {
     }
     return this.fake.refundPayment(input);
   }
+}
+
+/**
+ * Simulates losing the race against another concurrent request for the same
+ * payment: the insert hits the partial unique index (#242), and the winning
+ * active row becomes visible to the post-error re-query.
+ */
+class ConcurrentDuplicateRefundRepository extends InMemoryBillingRepository {
+  winner: RefundRequestRecord | null = null;
+
+  override createRefundRequest(): Promise<RefundRequestRecord> {
+    if (this.winner) {
+      this.refundRequests.set(this.winner.id, this.winner);
+    }
+    const error = new Error(
+      'Unique constraint failed on the fields: (`payment_id`)',
+    ) as Error & { code: string };
+    error.code = 'P2002';
+    return Promise.reject(error);
+  }
+}
+
+function activeRefund(
+  paymentId: string,
+  subscriptionId: string,
+  at: Date,
+): RefundRequestRecord {
+  return {
+    id: randomUUID(),
+    paymentId,
+    subscriptionId,
+    requestedByUserId: STUDENT_ID,
+    amountToman: 700_000,
+    reason: null,
+    status: 'pending_review',
+    reviewedByUserId: null,
+    reviewedAt: null,
+    reviewReason: null,
+    gatewayRefundRef: null,
+    idempotencyKey: randomUUID(),
+    createdAt: at,
+    updatedAt: at,
+  };
 }
 
 function build() {
@@ -227,6 +271,81 @@ describe('Refund use cases (#6)', () => {
       requestRefund.execute(studentAuth(), { paymentId, now }),
     ).rejects.toMatchObject({ code: 'CONFLICT' });
     expect(repo.refundRequests.size).toBe(1);
+  });
+
+  it('maps a concurrent duplicate insert (P2002) to one CONFLICT row (#242)', async () => {
+    const repo = new ConcurrentDuplicateRefundRepository();
+    const { paymentId, subscriptionId, paidAt } = await seedPaidPayment(repo);
+    repo.winner = activeRefund(paymentId, subscriptionId, paidAt);
+    const requestRefund = new RequestRefundUseCase(repo);
+
+    await expect(
+      requestRefund.execute(studentAuth(), {
+        paymentId,
+        now: new Date(PAID_AT.getTime() + 24 * 60 * 60 * 1000),
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'برای این پرداخت درخواست استرداد فعالی وجود دارد.',
+    });
+    expect(repo.refundRequests.size).toBe(1);
+  });
+
+  it('rethrows a non-unique insert error instead of masking it as CONFLICT (#242)', async () => {
+    const repo = new InMemoryBillingRepository();
+    const { paymentId, subscriptionId, paidAt } = await seedPaidPayment(repo);
+    const winner = activeRefund(paymentId, subscriptionId, paidAt);
+    jest.spyOn(repo, 'createRefundRequest').mockImplementationOnce(() => {
+      // An active row exists by the time the error surfaces, but the failure
+      // is not a unique violation: it must not be reported as CONFLICT.
+      repo.refundRequests.set(winner.id, winner);
+      return Promise.reject(new Error('connection reset'));
+    });
+    const requestRefund = new RequestRefundUseCase(repo);
+
+    await expect(
+      requestRefund.execute(studentAuth(), {
+        paymentId,
+        now: new Date(PAID_AT.getTime() + 24 * 60 * 60 * 1000),
+      }),
+    ).rejects.toThrow('connection reset');
+    expect(repo.refundRequests.size).toBe(1);
+  });
+
+  it('allows a new request after the previous one was rejected (#242)', async () => {
+    const { repo, requestRefund, rejectRefund } = build();
+    const { paymentId } = await seedPaidPayment(repo);
+    const now = new Date(PAID_AT.getTime() + 24 * 60 * 60 * 1000);
+    const first = await requestRefund.execute(studentAuth(), {
+      paymentId,
+      now,
+    });
+    await rejectRefund.execute(adminAuth(), first.id, 'دلیل', now);
+
+    const second = await requestRefund.execute(studentAuth(), {
+      paymentId,
+      now,
+    });
+    expect(second.id).not.toBe(first.id);
+    expect(second.status).toBe('pending_review');
+  });
+
+  it('keeps different payments independent (#242)', async () => {
+    const { repo, requestRefund } = build();
+    const first = await seedPaidPayment(repo);
+    const second = await seedPaidPayment(repo);
+    const now = new Date(PAID_AT.getTime() + 24 * 60 * 60 * 1000);
+
+    await requestRefund.execute(studentAuth(), {
+      paymentId: first.paymentId,
+      now,
+    });
+    const other = await requestRefund.execute(studentAuth(), {
+      paymentId: second.paymentId,
+      now,
+    });
+    expect(other.paymentId).toBe(second.paymentId);
+    expect(repo.refundRequests.size).toBe(2);
   });
 
   it('approves: gateway once, Payment=refunded, Subscription=canceled, ref stored', async () => {

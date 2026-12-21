@@ -3,6 +3,7 @@ import type { ProfileFacade } from '../../profile/application/profile.facade';
 import { ExamDomainError } from '../domain/exam.errors';
 import type { ExamRecord } from '../domain/exam';
 import type {
+  CreateAttemptInput,
   ExamAttemptRepository,
   SaveAnswersInput,
 } from '../infrastructure/persistence/exam-attempt.repository';
@@ -108,6 +109,40 @@ class GatedAttemptRepository extends InMemoryExamAttemptRepository {
   }
 }
 
+/**
+ * Mirrors the DB partial unique index (#240): when two starts race past the
+ * pre-check, only the first insert commits and the loser gets CONFLICT.
+ */
+class RacingStartRepository extends InMemoryExamAttemptRepository {
+  private readonly gate = deferred();
+  private readonly bothReached = deferred();
+  private waiting = 0;
+  private inserted = false;
+
+  override async create(input: CreateAttemptInput) {
+    this.waiting += 1;
+    if (this.waiting === 2) this.bothReached.resolve();
+    await this.gate.promise;
+    // The index decides at INSERT time: exactly one of the racing inserts wins.
+    if (this.inserted) {
+      throw new ExamDomainError(
+        'CONFLICT',
+        'یک تلاش ناتمام برای این آزمون وجود دارد.',
+      );
+    }
+    this.inserted = true;
+    return super.create(input);
+  }
+
+  waitForBothCreates(): Promise<void> {
+    return this.bothReached.promise;
+  }
+
+  releaseCreates(): void {
+    this.gate.resolve();
+  }
+}
+
 describe('exam attempt use cases', () => {
   let bank: InMemoryQuestionBankRepository;
   let exams: ExamRepository;
@@ -162,6 +197,36 @@ describe('exam attempt use cases', () => {
     await expect(start.execute(teacher, exam.id)).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
+  });
+
+  it('starts a fresh attempt once the previous one is submitted (#240)', async () => {
+    const first = await start.execute(student, exam.id);
+    await submit.execute(student, first.attempt.id);
+
+    const second = await start.execute(student, exam.id);
+
+    expect(second.created).toBe(true);
+    expect(second.attempt.id).not.toBe(first.attempt.id);
+  });
+
+  it('reuses the winner when two starts race past the pre-check (#240)', async () => {
+    const racing = new RacingStartRepository();
+    const racingStart = new StartExamAttemptUseCase(exams, racing, profiles);
+
+    const first = racingStart.execute(student, exam.id);
+    const second = racingStart.execute(student, exam.id);
+    // Both passed the pre-check with no active attempt and are parked at the
+    // insert; releasing them makes one win and the other hit the unique index.
+    await racing.waitForBothCreates();
+    racing.releaseCreates();
+    const results = await Promise.all([first, second]);
+
+    expect(results.map((result) => result.created).sort()).toEqual([
+      false,
+      true,
+    ]);
+    expect(results[0].attempt.id).toBe(results[1].attempt.id);
+    expect(await racing.listForExam(exam.id)).toHaveLength(1);
   });
 
   it('validates ownership, question membership and choices while saving', async () => {
