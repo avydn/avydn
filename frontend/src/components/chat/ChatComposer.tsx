@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  useEffect,
   useRef,
   useState,
   type ChangeEvent,
@@ -8,6 +9,10 @@ import {
   type KeyboardEvent,
 } from "react";
 import { ImagePlus, SendHorizontal, X } from "lucide-react";
+import {
+  releasePreviewUrl,
+  replacePreviewUrl,
+} from "@/lib/chat/composer-preview";
 
 export type ChatComposerPayload = {
   content: string;
@@ -37,12 +42,15 @@ export function ChatComposer({
   const [preview, setPreview] = useState<string | null>(null);
   const [fileError, setFileError] = useState<string | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
+  const previewRef = useRef<string | null>(null);
+
+  // Revoke whatever preview is still owned when the composer unmounts (#252);
+  // the ref is cleared by every earlier revoke, so this never double revokes.
+  useEffect(() => () => releasePreviewUrl(previewRef), []);
 
   function revokePreview() {
-    setPreview((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return null;
-    });
+    releasePreviewUrl(previewRef);
+    setPreview(null);
   }
 
   async function submit() {
@@ -81,10 +89,9 @@ export function ChatComposer({
       return;
     }
     setFile(next);
-    setPreview((current) => {
-      if (current) URL.revokeObjectURL(current);
-      return URL.createObjectURL(next);
-    });
+    const nextPreview = URL.createObjectURL(next);
+    replacePreviewUrl(previewRef, nextPreview);
+    setPreview(nextPreview);
   }
 
   const canSend = Boolean(value.trim() || file);

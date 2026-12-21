@@ -82,7 +82,11 @@ export const envSchema = z
     AGENT_MAX_STEPS: z.coerce.number().int().min(1).max(10).default(4),
     AGENT_TIMEOUT_MS: z.coerce.number().int().positive().default(30_000),
     EXAM_ESSAY_LLM_GRADING: booleanString.default(false),
-    MESSAGING_DEMO_AUTOREPLY: booleanString.default(false),
+    // No schema default (#258): configuration.ts owns the environment-aware
+    // default (true outside production, false in production). A zod default
+    // here would be written back into process.env by @nestjs/config and make
+    // that fallback dead.
+    MESSAGING_DEMO_AUTOREPLY: booleanString.optional(),
     MESSAGING_SUPPORT_USER_ID: z.string().optional().default(''),
     RANK_ESTIMATION_ENABLED: booleanString.default(true),
 

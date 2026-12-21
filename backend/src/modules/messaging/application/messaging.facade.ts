@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
-import type { MessagingThread } from '../infrastructure/persistence/messaging.repository';
 import {
   GetOrCreateSupportThreadUseCase,
   ListMessagesUseCase,
@@ -9,6 +8,7 @@ import {
   MessagingUnreadUseCase,
   SendMessageUseCase,
   SimulateReplyUseCase,
+  type ThreadSummaryView,
 } from './messaging.use-cases';
 
 @Injectable()
@@ -23,11 +23,15 @@ export class MessagingFacade {
     private readonly unread: MessagingUnreadUseCase,
   ) {}
 
-  openSupportThread(
+  async openSupportThread(
     authUser: AuthUser,
     subject?: string,
-  ): Promise<{ thread: MessagingThread; created: boolean }> {
-    return this.getOrCreate.execute(authUser, subject);
+  ): Promise<{ thread: ThreadSummaryView; created: boolean }> {
+    const { thread, created } = await this.getOrCreate.execute(
+      authUser,
+      subject,
+    );
+    return { thread: await this.listThreadsUseCase.toSummary(thread), created };
   }
 
   listThreads(authUser: AuthUser) {

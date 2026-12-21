@@ -150,6 +150,196 @@ function makeRepo(
   return { repo, tx, prisma, createTask };
 }
 
+type DraftTxMock = {
+  studyPlan: {
+    updateMany: jest.Mock;
+    update: jest.Mock;
+    findUniqueOrThrow: jest.Mock;
+  };
+  studyPlanItem: { deleteMany: jest.Mock };
+};
+
+function makeDraftRepo(claimCount = 1) {
+  const tx: DraftTxMock = {
+    studyPlan: {
+      updateMany: jest.fn().mockResolvedValue({ count: claimCount }),
+      update: jest.fn().mockResolvedValue(makePlan()),
+      findUniqueOrThrow: jest.fn().mockResolvedValue(makePlan()),
+    },
+    studyPlanItem: { deleteMany: jest.fn().mockResolvedValue({ count: 1 }) },
+  };
+  const prisma = {
+    $transaction: jest.fn(
+      (run: (client: DraftTxMock) => Promise<unknown>): Promise<unknown> =>
+        run(tx),
+    ),
+    studyPlan: { deleteMany: jest.fn() },
+  };
+  const repo = new PrismaStudyPlanRepository(
+    prisma as unknown as PrismaService,
+  );
+  return { repo, tx, prisma };
+}
+
+function draftItem() {
+  return {
+    day: '2026-12-12',
+    subject: 'math',
+    title: 'تمرین جدید',
+    durationMinutes: 30,
+  };
+}
+
+describe('PrismaStudyPlanRepository draft guard (#238)', () => {
+  it('claims the draft before deleting and recreating items', async () => {
+    const { repo, tx } = makeDraftRepo();
+
+    await repo.updateDraft(PLAN_ID, {
+      title: 'عنوان جدید',
+      rationale: null,
+      items: [draftItem()],
+    });
+
+    expect(tx.studyPlan.updateMany).toHaveBeenCalledWith({
+      where: { id: PLAN_ID, status: 'draft' },
+      data: { title: 'عنوان جدید' },
+    });
+    expect(
+      tx.studyPlanItem.deleteMany.mock.invocationCallOrder[0],
+    ).toBeGreaterThan(tx.studyPlan.updateMany.mock.invocationCallOrder[0]);
+    expect(tx.studyPlan.update).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects with CONFLICT and leaves items untouched when the plan is no longer a draft', async () => {
+    const { repo, tx } = makeDraftRepo(0);
+
+    await expect(
+      repo.updateDraft(PLAN_ID, { title: 'عنوان جدید', items: [draftItem()] }),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'فقط پیش‌نویس قابل ویرایش است.',
+    });
+
+    expect(tx.studyPlanItem.deleteMany).not.toHaveBeenCalled();
+    expect(tx.studyPlan.update).not.toHaveBeenCalled();
+  });
+
+  it('deletes only non-active plans', async () => {
+    const { repo, prisma } = makeDraftRepo();
+    prisma.studyPlan.deleteMany.mockResolvedValue({ count: 1 });
+
+    await expect(repo.delete(PLAN_ID)).resolves.toBe(true);
+
+    expect(prisma.studyPlan.deleteMany).toHaveBeenCalledWith({
+      where: { id: PLAN_ID, status: { not: 'active' } },
+    });
+  });
+
+  it('returns false when the plan cannot be deleted', async () => {
+    const { repo, prisma } = makeDraftRepo();
+    prisma.studyPlan.deleteMany.mockResolvedValue({ count: 0 });
+
+    await expect(repo.delete(PLAN_ID)).resolves.toBe(false);
+  });
+
+  it('rejects a save that races an apply claim instead of rewriting the active items', async () => {
+    const state: { status: PlanStatus; title: string } = {
+      status: 'draft',
+      title: 'برنامه هفته',
+    };
+    let releaseTask!: () => void;
+    const taskGate = new Promise<void>((resolve) => {
+      releaseTask = resolve;
+    });
+    let signalTaskStarted!: () => void;
+    const taskStarted = new Promise<void>((resolve) => {
+      signalTaskStarted = resolve;
+    });
+
+    const makeTx = () => ({
+      studyPlan: {
+        findFirst: jest.fn(() =>
+          Promise.resolve(
+            makePlan({ status: state.status, title: state.title }),
+          ),
+        ),
+        updateMany: jest.fn(
+          (args: { data: { status?: PlanStatus; title?: string } }) => {
+            if (args.data.status === 'active') {
+              if (state.status !== 'draft') {
+                return Promise.resolve({ count: 0 });
+              }
+              state.status = 'active';
+              return Promise.resolve({ count: 1 });
+            }
+            if (args.data.title !== undefined) {
+              if (state.status !== 'draft') {
+                return Promise.resolve({ count: 0 });
+              }
+              state.title = args.data.title;
+              return Promise.resolve({ count: 1 });
+            }
+            return Promise.resolve({ count: 0 });
+          },
+        ),
+        update: jest.fn(() =>
+          Promise.resolve(makePlan({ status: state.status })),
+        ),
+        findUniqueOrThrow: jest.fn(() =>
+          Promise.resolve(makePlan({ status: state.status })),
+        ),
+      },
+      studyPlanItem: {
+        findMany: jest.fn(() => Promise.resolve([makeItem()])),
+        update: jest.fn(() => Promise.resolve({})),
+        deleteMany: jest.fn(() => Promise.resolve({ count: 1 })),
+      },
+      task: {
+        create: jest.fn(async () => {
+          signalTaskStarted();
+          await taskGate;
+          return { id: 'task-1' };
+        }),
+      },
+    });
+
+    const applyTx = makeTx();
+    const saveTx = makeTx();
+    let transaction = 0;
+    const prisma = {
+      $transaction: jest.fn(
+        (run: (client: ReturnType<typeof makeTx>) => Promise<unknown>) => {
+          transaction += 1;
+          return run(transaction === 1 ? applyTx : saveTx);
+        },
+      ),
+    };
+    const repo = new PrismaStudyPlanRepository(
+      prisma as unknown as PrismaService,
+    );
+
+    const applying = repo.apply(PLAN_ID, STUDENT_ID, [makeTaskInput(0)]);
+    await taskStarted;
+    expect(state.status).toBe('active');
+
+    await expect(
+      repo.updateDraft(PLAN_ID, {
+        title: 'ویرایش دیرهنگام',
+        items: [draftItem()],
+      }),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'فقط پیش‌نویس قابل ویرایش است.',
+    });
+
+    expect(saveTx.studyPlanItem.deleteMany).not.toHaveBeenCalled();
+    expect(saveTx.studyPlan.update).not.toHaveBeenCalled();
+
+    releaseTask();
+    await applying;
+  });
+});
+
 describe('PrismaStudyPlanRepository apply claim (#134)', () => {
   it('claims the draft with a conditional update before creating tasks', async () => {
     const { repo, tx, prisma, createTask } = makeRepo();

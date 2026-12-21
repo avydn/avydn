@@ -1,4 +1,5 @@
 import { Logger } from '@nestjs/common';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 import { IdentityFacade } from './identity.facade';
 import { IdentityDomainError } from '../domain/identity.errors';
 import type { PrismaService } from '../../../prisma/prisma.service';
@@ -168,6 +169,14 @@ describe('IdentityFacade.refresh', () => {
   });
 });
 
+function uniqueEmailError() {
+  return new PrismaClientKnownRequestError('Unique constraint failed', {
+    code: 'P2002',
+    clientVersion: 'test',
+    meta: { target: 'users_email_key' },
+  });
+}
+
 describe('IdentityFacade.register', () => {
   it('sends a verification mail and does not fail if sending throws', async () => {
     const { facade, prisma, sendMail, issueToken } = setup(null);
@@ -258,6 +267,78 @@ describe('IdentityFacade.register', () => {
     const data = createMock.mock.calls[0][0].data;
     expect(data.termsAcceptedAt).toBeInstanceOf(Date);
     expect(data.parentalConsentAt).toBeInstanceOf(Date);
+  });
+
+  it('maps a duplicate email raised by the insert to EMAIL_TAKEN (#241)', async () => {
+    const { facade, prisma, sendMail, issueToken } = setup(null);
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.create.mockRejectedValue(uniqueEmailError());
+
+    await expect(
+      facade.register({
+        email: 'new@novis.app',
+        password: 'password1',
+        fullName: 'New Student',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      }),
+    ).rejects.toMatchObject({
+      code: 'EMAIL_TAKEN',
+      message: 'Email is already registered',
+    });
+    expect(sendMail).not.toHaveBeenCalled();
+    expect(issueToken).not.toHaveBeenCalled();
+  });
+
+  it('keeps the sequential duplicate email path unchanged', async () => {
+    const { facade, prisma } = setup(null);
+    prisma.user.findUnique.mockResolvedValue({
+      id: USER_ID,
+      role: 'student',
+      email: 'student@novis.app',
+      status: 'active',
+      fullName: 'Test Student',
+      emailVerifiedAt: null,
+    });
+
+    await expect(
+      facade.register({
+        email: 'student@novis.app',
+        password: 'password1',
+        fullName: 'Test Student',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      }),
+    ).rejects.toMatchObject({
+      code: 'EMAIL_TAKEN',
+      message: 'Email is already registered',
+    });
+    expect(prisma.user.create).not.toHaveBeenCalled();
+  });
+
+  it('rethrows a unique violation that is not on the email constraint', async () => {
+    const { facade, prisma } = setup(null);
+    prisma.user.findUnique.mockResolvedValue(null);
+    prisma.user.create.mockRejectedValue(
+      new PrismaClientKnownRequestError('Unique constraint failed', {
+        code: 'P2002',
+        clientVersion: 'test',
+        meta: { target: ['phone'] },
+      }),
+    );
+
+    await expect(
+      facade.register({
+        email: 'new@novis.app',
+        password: 'password1',
+        fullName: 'New Student',
+        role: 'student',
+        acceptedTerms: true,
+        parentalConsent: true,
+      }),
+    ).rejects.toBeInstanceOf(PrismaClientKnownRequestError);
   });
 });
 
