@@ -159,7 +159,9 @@ describe('validateEnv feature flags', () => {
     expect(env.AGENT_MAX_STEPS).toBe(4);
     expect(env.AGENT_TIMEOUT_MS).toBe(30_000);
     expect(env.EXAM_ESSAY_LLM_GRADING).toBe(false);
-    expect(env.MESSAGING_DEMO_AUTOREPLY).toBe(false);
+    // #258: no schema default; configuration.ts owns the environment-aware
+    // default (true outside production, false in production).
+    expect(env.MESSAGING_DEMO_AUTOREPLY).toBeUndefined();
     expect(env.RANK_ESTIMATION_ENABLED).toBe(true);
   });
 
