@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/contexts/auth-context";
 import { fetchMyChildren } from "@/lib/api/profile";
@@ -10,6 +10,11 @@ import {
   loadReportForStudent,
   planReportsWorkspace,
 } from "@/lib/reports/workspace-plan";
+import {
+  beginReportRequest,
+  invalidateReportRequests,
+  isCurrentReportRequest,
+} from "@/lib/reports/reload";
 import {
   DashboardMessage,
   DashboardPage,
@@ -46,6 +51,10 @@ export function ReportsWorkspace() {
   const [error, setError] = useState<string | null>(null);
   const [childrenError, setChildrenError] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
+  // #250: latest report request wins. The seq is captured before the await and
+  // checked before every setter, so a response for a previous period/child can
+  // never overwrite the newest one (or write after unmount).
+  const reportRequestRef = useRef(0);
 
   // #204: one plan decides the selector value, the report request id and the
   // empty state, so they can never disagree. A parent only ever gets an id
@@ -88,27 +97,27 @@ export function ReportsWorkspace() {
 
   useEffect(() => {
     if (!requestStudentId) return;
-    let cancelled = false;
+    const requestId = beginReportRequest(reportRequestRef);
+    const isCurrent = () => isCurrentReportRequest(reportRequestRef, requestId);
     void loadReportForStudent(requestStudentId, rangeFor(period), user?.role)
       .then((result) => {
-        if (cancelled || !result) return;
+        if (!isCurrent() || !result) return;
         setCard(result.card);
         setEstimate(result.estimate);
       })
       .catch((err: unknown) => {
-        if (!cancelled) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "بارگذاری کارنامه ناموفق بود. دوباره تلاش کنید.",
-          );
-        }
+        if (!isCurrent()) return;
+        setError(
+          err instanceof Error
+            ? err.message
+            : "بارگذاری کارنامه ناموفق بود. دوباره تلاش کنید.",
+        );
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        if (isCurrent()) setLoading(false);
       });
     return () => {
-      cancelled = true;
+      invalidateReportRequests(reportRequestRef);
     };
   }, [requestStudentId, period, user?.role, reloadKey]);
 
@@ -196,7 +205,12 @@ export function ReportsWorkspace() {
         description="گزارش غیررسمی از آزمون‌ها و مطالعه ثبتشده شما در بازه انتخابی."
         action={
           card && requestStudentId ? (
-            <ReportPdfButton studentId={requestStudentId} period={rangeFor(period)} />
+            // #250: the PDF must cover exactly the period of the card on
+            // screen, not a freshly recomputed range that could drift.
+            <ReportPdfButton
+              studentId={requestStudentId}
+              period={{ from: card.period.from, to: card.period.to }}
+            />
           ) : null
         }
       />

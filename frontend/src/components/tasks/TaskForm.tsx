@@ -31,6 +31,7 @@ type TaskFormProps = {
 
 const KINDS: TaskKind[] = ["study", "homework", "exam"];
 const PRIORITIES: TaskPriority[] = ["urgent", "important", "normal"];
+const EFFORT_VALUES: readonly number[] = EFFORT_OPTIONS;
 
 function tehranToday(): string {
   return new Intl.DateTimeFormat("en-CA", {
@@ -72,6 +73,17 @@ export function TaskForm({
 
   const fieldErrors = taskFieldErrors({ title, subject });
   const visibleErrors = attempted ? fieldErrors : {};
+
+  // Planner tasks can carry any duration (5-480 min), so a fixed preset list
+  // would show the first option while the state still holds the real value
+  // (#255). Keep the presets, but always include the current duration.
+  const effortOptions = useMemo(() => {
+    const minutes = Number(estimatedMinutes);
+    if (!Number.isFinite(minutes) || EFFORT_VALUES.includes(minutes)) {
+      return [...EFFORT_OPTIONS];
+    }
+    return [minutes, ...EFFORT_OPTIONS].sort((a, b) => a - b);
+  }, [estimatedMinutes]);
 
   const subjects = useMemo(() => {
     const source = user.role === "parent" ? child : user;
@@ -187,7 +199,7 @@ export function TaskForm({
               value={estimatedMinutes}
               onChange={(event) => setEstimatedMinutes(event.target.value)}
             >
-              {EFFORT_OPTIONS.map((minutes) => (
+              {effortOptions.map((minutes) => (
                 <option key={minutes} value={minutes}>
                   {formatMinutes(minutes)}
                 </option>
