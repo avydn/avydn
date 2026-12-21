@@ -1,3 +1,5 @@
+import type { ConfigService } from '@nestjs/config';
+import { z } from 'zod';
 import { GetMyChildrenUseCase } from '../../profile/application/get-my-children.use-case';
 import { GetMyProfileUseCase } from '../../profile/application/get-my-profile.use-case';
 import { GetStudentSnapshotUseCase } from '../../profile/application/get-student-snapshot.use-case';
@@ -13,6 +15,7 @@ import {
   makeStudentUser,
 } from '../../profile/testing/in-memory-profile.repository';
 import type { AuthUser } from '../../../common/auth';
+import { AgentRunner } from './agent/agent-runner';
 import { CreateConversationUseCase } from './create-conversation.use-case';
 import { DeleteConversationUseCase } from './delete-conversation.use-case';
 import { GetConversationUseCase } from './get-conversation.use-case';
@@ -55,6 +58,7 @@ function parentAuth(): AuthUser {
 
 describe('AI Tutor use cases', () => {
   let profiles: InMemoryProfileRepository;
+  let profileFacade: ProfileFacade;
   let conversations: InMemoryConversationRepository;
   let llm: FakeLlmProvider;
   let createConversation: CreateConversationUseCase;
@@ -100,7 +104,7 @@ describe('AI Tutor use cases', () => {
     storage = new InMemoryObjectStorage();
     media = new MediaFacade(storage);
     ocr = new FakeOcrProvider();
-    const profileFacade = new ProfileFacade(
+    profileFacade = new ProfileFacade(
       new GetMyProfileUseCase(profiles),
       new UpdateMyProfileUseCase(profiles),
       new GetMyChildrenUseCase(profiles),
@@ -406,6 +410,60 @@ describe('AI Tutor use cases', () => {
     expect(loaded.messages.at(-1)?.content).toBe('سلام ');
     const usage = await getDailyUsage.execute(studentAuth());
     expect(usage.used).toBe(1);
+  });
+
+  it('stops the agent path on abort and persists nothing (#231)', async () => {
+    const created = await createConversation.execute(studentAuth(), {
+      subject: 'math',
+    });
+    const abort = new AbortController();
+    const agentLlm = new FakeLlmProvider();
+    agentLlm.queueTurn({
+      toolCalls: [
+        { id: '1', name: 'search_textbook', arguments: '{"query":"مشتق"}' },
+        { id: '2', name: 'search_textbook', arguments: '{"query":"انتگرال"}' },
+      ],
+    });
+    agentLlm.queueTurn({ content: 'پاسخ بعد از ابزار' });
+    let toolRuns = 0;
+    const agent = new AgentRunner(agentLlm, {
+      get: () => undefined,
+    } as unknown as ConfigService);
+    const agentSend = new SendMessageUseCase(
+      conversations,
+      llm,
+      profileFacade,
+      billing as never,
+      media,
+      ocr,
+      agent,
+      [
+        {
+          name: 'search_textbook',
+          description: 'search',
+          schema: z.object({ query: z.string().min(3) }),
+          run: () => {
+            toolRuns += 1;
+            abort.abort();
+            return Promise.resolve({ content: 'منبع' });
+          },
+        },
+      ],
+    );
+    const appendTurn = jest.spyOn(conversations, 'appendTurn');
+
+    await agentSend.executeStream(
+      studentAuth(),
+      { conversationId: created.id, content: 'ادامه بده' },
+      { signal: abort.signal, emit: () => undefined },
+    );
+
+    expect(toolRuns).toBe(1);
+    expect(agentLlm.calls).toHaveLength(1);
+    expect(llm.calls).toHaveLength(0);
+    expect(appendTurn).not.toHaveBeenCalled();
+    const usage = await getDailyUsage.execute(studentAuth());
+    expect(usage.used).toBe(0);
   });
 
   it('does not consume quota when the LLM fails before the first token', async () => {

@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 import { PrismaService } from '../../../../prisma/prisma.service';
 import {
   type ExamAnswerRecord,
@@ -121,18 +122,35 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
   }
 
   async create(input: CreateAttemptInput): Promise<ExamAttemptRecord> {
-    const row = await this.prisma.examAttempt.create({
-      data: {
-        id: input.id,
-        examId: input.examId,
-        studentId: input.studentId,
-        status: 'in_progress',
-        startedAt: input.startedAt,
-        maxScore: input.maxScore,
-      },
-      include: ATTEMPT_INCLUDE,
-    });
-    return mapAttempt(row);
+    try {
+      const row = await this.prisma.examAttempt.create({
+        data: {
+          id: input.id,
+          examId: input.examId,
+          studentId: input.studentId,
+          status: 'in_progress',
+          startedAt: input.startedAt,
+          maxScore: input.maxScore,
+        },
+        include: ATTEMPT_INCLUDE,
+      });
+      return mapAttempt(row);
+    } catch (error) {
+      // The partial unique index (exam_id, student_id) WHERE
+      // status='in_progress' rejects a start that lost the insert race (#240):
+      // the winner's row is committed by the time P2002 is raised. The use
+      // case re-queries and returns that attempt instead of a second one.
+      if (
+        error instanceof PrismaClientKnownRequestError &&
+        error.code === 'P2002'
+      ) {
+        throw new ExamDomainError(
+          'CONFLICT',
+          'یک تلاش ناتمام برای این آزمون وجود دارد.',
+        );
+      }
+      throw error;
+    }
   }
 
   async saveAnswers(input: SaveAnswersInput): Promise<ExamAttemptRecord> {
@@ -194,20 +212,15 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
 
   async submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord> {
     return this.prisma.$transaction(async (tx) => {
-      // Claim the attempt before grading: the same first lock as saveAnswers
-      // (#115) serializes autosave and submit, and the conditional status
-      // makes a concurrent second submit a no-op instead of a regrade.
+      // Claim the attempt before reading or grading: the same first lock as
+      // saveAnswers (#115) serializes autosave and submit, and the conditional
+      // status makes a concurrent second submit a no-op instead of a regrade.
       const claimed = await tx.examAttempt.updateMany({
         where: { id: input.attemptId, status: 'in_progress' },
         data: {
           status: 'submitted',
           submittedAt: input.now,
           durationSeconds: input.durationSeconds,
-          score: input.score.toFixed(2),
-          maxScore: input.maxScore,
-          correctCount: input.correctCount,
-          wrongCount: input.wrongCount,
-          blankCount: input.blankCount,
           updatedAt: input.now,
         },
       });
@@ -222,7 +235,28 @@ export class PrismaExamAttemptRepository implements ExamAttemptRepository {
         return mapAttempt(current);
       }
 
-      for (const scored of input.answers) {
+      // Read the answers only after the claim (#227): an autosave that
+      // committed before the lock is visible here and gets graded; one that
+      // arrives later is blocked on the same row and then rejected by its
+      // status guard, so it can never desync a stored answer from its grade.
+      const saved = await tx.examAnswer.findMany({
+        where: { attemptId: input.attemptId },
+      });
+      const graded = input.grade(saved.map(mapAnswer));
+
+      await tx.examAttempt.update({
+        where: { id: input.attemptId },
+        data: {
+          score: graded.score.toFixed(2),
+          maxScore: graded.maxScore,
+          correctCount: graded.correctCount,
+          wrongCount: graded.wrongCount,
+          blankCount: graded.blankCount,
+          updatedAt: input.now,
+        },
+      });
+
+      for (const scored of graded.answers) {
         // An untouched question has no answer row yet (answers are only
         // autosaved once the student interacts). Upsert so submit grades it
         // blank instead of failing on a missing row (#109); the update branch

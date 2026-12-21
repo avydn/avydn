@@ -8,6 +8,7 @@ import type {
   LlmCompletionInput,
   LlmProvider,
   LlmToolDefinition,
+  LlmTurnResult,
 } from '../../infrastructure/llm/llm.provider';
 import { LLM_PROVIDER } from '../../infrastructure/llm/llm.provider';
 
@@ -59,6 +60,8 @@ export type AgentRunInput = {
   tools?: AgentTool[];
   responseFormat?: { type: 'json_object' };
   emit?: (event: AgentToolEvent) => void | Promise<void>;
+  /** Aborts the run between LLM/tool calls (client disconnect/shutdown). */
+  signal?: AbortSignal;
 };
 
 export type AgentToolEvent = {
@@ -103,14 +106,22 @@ export class AgentRunner {
     let steps = 0;
 
     for (let step = 0; step < maxSteps; step += 1) {
+      if (input.signal?.aborted) break;
       if (Date.now() - startedAt > timeoutMs) break;
       steps = step + 1;
-      const turn = await this.completeWithFallback({
-        messages,
-        tools: toolDefinitions,
-        toolChoice: 'auto',
-        responseFormat: input.responseFormat,
-      });
+      let turn: LlmTurnResult;
+      try {
+        turn = await this.completeWithFallback({
+          messages,
+          tools: toolDefinitions,
+          toolChoice: 'auto',
+          responseFormat: input.responseFormat,
+          signal: input.signal,
+        });
+      } catch (error) {
+        if (input.signal?.aborted) break;
+        throw error;
+      }
       if (turn.content) lastContent = turn.content;
       if (turn.toolCalls.length === 0) {
         return this.finish({
@@ -124,6 +135,7 @@ export class AgentRunner {
       }
 
       for (const call of turn.toolCalls) {
+        if (input.signal?.aborted) break;
         messages.push({
           role: 'assistant',
           content: null,
@@ -177,19 +189,22 @@ export class AgentRunner {
     }
 
     // Budget exhausted: ask for the best final answer without tools.
-    try {
-      const final = await this.llm.completeWithTools({
-        messages: [
-          ...messages,
-          {
-            role: 'user',
-            content: 'با اطلاعات موجود، پاسخ نهایی کوتاه خود را بده.',
-          },
-        ],
-      });
-      lastContent = final.content ?? lastContent;
-    } catch {
-      // Keep the best effort; never fail the whole tutor turn here.
+    if (!input.signal?.aborted) {
+      try {
+        const final = await this.llm.completeWithTools({
+          messages: [
+            ...messages,
+            {
+              role: 'user',
+              content: 'با اطلاعات موجود، پاسخ نهایی کوتاه خود را بده.',
+            },
+          ],
+          signal: input.signal,
+        });
+        lastContent = final.content ?? lastContent;
+      } catch {
+        // Keep the best effort; never fail the whole tutor turn here.
+      }
     }
     return this.finish({
       text: lastContent,
@@ -205,6 +220,7 @@ export class AgentRunner {
     try {
       return await this.llm.completeWithTools(input);
     } catch (error) {
+      if (input.signal?.aborted) throw error;
       if (error instanceof AiTutorDomainError && error.code === 'DAILY_LIMIT') {
         throw error;
       }
@@ -213,6 +229,7 @@ export class AgentRunner {
         return await this.llm.completeWithTools({
           messages: input.messages,
           responseFormat: input.responseFormat,
+          signal: input.signal,
         });
       } catch {
         throw error;

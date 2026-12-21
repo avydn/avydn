@@ -10,6 +10,7 @@ import {
   mergeHistoryHead,
   resolveHistoryItems,
   searchWindow,
+  sidebarListQuery,
 } from "./history-paging";
 import type { ConversationPage, ConversationSummary } from "./types";
 
@@ -207,5 +208,22 @@ describe("chat history window (#183)", () => {
     expect(
       hasMoreInWindow({ query: "", page: 2 }, CHAT_SIDEBAR_PAGE_SIZE * 2),
     ).toBe(false);
+  });
+});
+
+describe("chat sidebar list query (#233)", () => {
+  it("always asks for active conversations only", () => {
+    // Archiving must not be undone by the post-turn head refresh: the sidebar
+    // request itself excludes archived rows (the merge is generic).
+    expect(sidebarListQuery("ریاضی", 2)).toEqual({
+      q: "ریاضی",
+      page: 2,
+      pageSize: CHAT_SIDEBAR_PAGE_SIZE,
+      archived: false,
+    });
+  });
+
+  it("keeps the archived filter on the first page and on an empty query", () => {
+    expect(sidebarListQuery("", 1).archived).toBe(false);
   });
 });

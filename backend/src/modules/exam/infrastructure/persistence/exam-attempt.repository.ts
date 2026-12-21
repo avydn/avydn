@@ -1,5 +1,9 @@
-import type { AnswerDraft, ExamAttemptRecord } from '../../domain/attempt';
-import type { ScoredAnswer } from '../../domain/scoring';
+import type {
+  AnswerDraft,
+  ExamAnswerRecord,
+  ExamAttemptRecord,
+} from '../../domain/attempt';
+import type { ScoringResult } from '../../domain/scoring';
 
 export const EXAM_ATTEMPT_REPOSITORY = Symbol('EXAM_ATTEMPT_REPOSITORY');
 
@@ -17,16 +21,18 @@ export type SaveAnswersInput = {
   now: Date;
 };
 
+/**
+ * Pure grading callback. It receives the answers persisted at the moment the
+ * submit claim succeeds, so a concurrent autosave is either included or
+ * rejected, never half-graded (#227).
+ */
+export type GradeSavedAnswers = (answers: ExamAnswerRecord[]) => ScoringResult;
+
 export type SubmitAttemptInput = {
   attemptId: string;
   now: Date;
   durationSeconds: number;
-  score: number;
-  maxScore: number;
-  correctCount: number;
-  wrongCount: number;
-  blankCount: number;
-  answers: ScoredAnswer[];
+  grade: GradeSavedAnswers;
 };
 
 export interface ExamAttemptRepository {
@@ -43,7 +49,11 @@ export interface ExamAttemptRepository {
    * never clears graded answers (#115).
    */
   saveAnswers(input: SaveAnswersInput): Promise<ExamAttemptRecord>;
-  /** Idempotent: an already submitted attempt is returned unchanged. */
+  /**
+   * Idempotent: an already submitted attempt is returned unchanged. The claim,
+   * the answer read and `grade` run in one transaction, so grading always
+   * matches the answers stored when the claim succeeded (#227).
+   */
   submit(input: SubmitAttemptInput): Promise<ExamAttemptRecord>;
   listForExam(examId: string): Promise<ExamAttemptRecord[]>;
   /** One page of `listForExam` ordering at the repository (#28). */
