@@ -2,7 +2,7 @@ import { Inject, Injectable } from '@nestjs/common';
 import type { AuthUser } from '../../../common/auth';
 import { BillingFacade } from '../../billing/application/billing.facade';
 import {
-  monthlyExamLimitForPlan,
+  examLimitForEntitlement,
   roleHasUnlimitedExamQuota,
   tehranMonthKey,
   type ExamQuotaView,
@@ -28,7 +28,7 @@ export class ConsumeExamQuotaUseCase {
     }
 
     const entitlement = await this.billing.getEntitlement(authUser.id);
-    const limit = monthlyExamLimitForPlan(entitlement.planCode);
+    const limit = examLimitForEntitlement(entitlement);
     const row = await this.quotas.get(authUser.id, month);
     return {
       month,
@@ -47,7 +47,7 @@ export class ConsumeExamQuotaUseCase {
     }
 
     const entitlement = await this.billing.getEntitlement(authUser.id);
-    const limit = monthlyExamLimitForPlan(entitlement.planCode);
+    const limit = examLimitForEntitlement(entitlement);
     const claimed = await this.quotas.tryConsume(authUser.id, month, limit);
     if (!claimed) {
       throw new ExamDomainError(

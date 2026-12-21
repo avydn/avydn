@@ -67,6 +67,20 @@ export class InMemoryStudySessionRepository implements StudySessionRepository {
     }).then((result) => result.items);
   }
 
+  countActiveDays(
+    studentId: string,
+    from: string,
+    to: string,
+  ): Promise<number> {
+    const days = new Set(
+      [...this.rows.values()]
+        .filter((row) => row.studentId === studentId)
+        .map((row) => tehranDayKey(row.startedAt))
+        .filter((day) => day >= from && day <= to),
+    );
+    return Promise.resolve(days.size);
+  }
+
   update(
     id: string,
     input: UpdateStudySessionRecordInput,

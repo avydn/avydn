@@ -3,6 +3,7 @@ import type { ProfileFacade } from '../../profile/application/profile.facade';
 import { ExamDomainError } from '../domain/exam.errors';
 import type { ExamRecord } from '../domain/exam';
 import type {
+  CreateAttemptInput,
   ExamAttemptRepository,
   SaveAnswersInput,
 } from '../infrastructure/persistence/exam-attempt.repository';
@@ -108,6 +109,40 @@ class GatedAttemptRepository extends InMemoryExamAttemptRepository {
   }
 }
 
+/**
+ * Mirrors the DB partial unique index (#240): when two starts race past the
+ * pre-check, only the first insert commits and the loser gets CONFLICT.
+ */
+class RacingStartRepository extends InMemoryExamAttemptRepository {
+  private readonly gate = deferred();
+  private readonly bothReached = deferred();
+  private waiting = 0;
+  private inserted = false;
+
+  override async create(input: CreateAttemptInput) {
+    this.waiting += 1;
+    if (this.waiting === 2) this.bothReached.resolve();
+    await this.gate.promise;
+    // The index decides at INSERT time: exactly one of the racing inserts wins.
+    if (this.inserted) {
+      throw new ExamDomainError(
+        'CONFLICT',
+        'یک تلاش ناتمام برای این آزمون وجود دارد.',
+      );
+    }
+    this.inserted = true;
+    return super.create(input);
+  }
+
+  waitForBothCreates(): Promise<void> {
+    return this.bothReached.promise;
+  }
+
+  releaseCreates(): void {
+    this.gate.resolve();
+  }
+}
+
 describe('exam attempt use cases', () => {
   let bank: InMemoryQuestionBankRepository;
   let exams: ExamRepository;
@@ -162,6 +197,36 @@ describe('exam attempt use cases', () => {
     await expect(start.execute(teacher, exam.id)).rejects.toMatchObject({
       code: 'FORBIDDEN',
     });
+  });
+
+  it('starts a fresh attempt once the previous one is submitted (#240)', async () => {
+    const first = await start.execute(student, exam.id);
+    await submit.execute(student, first.attempt.id);
+
+    const second = await start.execute(student, exam.id);
+
+    expect(second.created).toBe(true);
+    expect(second.attempt.id).not.toBe(first.attempt.id);
+  });
+
+  it('reuses the winner when two starts race past the pre-check (#240)', async () => {
+    const racing = new RacingStartRepository();
+    const racingStart = new StartExamAttemptUseCase(exams, racing, profiles);
+
+    const first = racingStart.execute(student, exam.id);
+    const second = racingStart.execute(student, exam.id);
+    // Both passed the pre-check with no active attempt and are parked at the
+    // insert; releasing them makes one win and the other hit the unique index.
+    await racing.waitForBothCreates();
+    racing.releaseCreates();
+    const results = await Promise.all([first, second]);
+
+    expect(results.map((result) => result.created).sort()).toEqual([
+      false,
+      true,
+    ]);
+    expect(results[0].attempt.id).toBe(results[1].attempt.id);
+    expect(await racing.listForExam(exam.id)).toHaveLength(1);
   });
 
   it('validates ownership, question membership and choices while saving', async () => {
@@ -404,6 +469,105 @@ describe('exam attempt use cases', () => {
         }),
       ]),
     );
+  });
+
+  describe('timed exams (#226)', () => {
+    const FIXED_NOW = new Date('2026-12-09T10:00:00.000Z');
+    const atMinutes = (minutes: number) =>
+      new Date(FIXED_NOW.getTime() + minutes * 60_000);
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: FIXED_NOW });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('rejects an autosave after the deadline and writes nothing', async () => {
+      const { attempt } = await start.execute(student, exam.id);
+      jest.setSystemTime(atMinutes(31));
+
+      await expect(
+        save.execute(student, attempt.id, [
+          { examQuestionId: 'eq1', selectedKey: 'a' },
+        ]),
+      ).rejects.toMatchObject({ code: 'ATTEMPT_EXPIRED' });
+
+      const stored = (await attempts.findById(attempt.id))!;
+      expect(stored.answers).toEqual([]);
+      expect(stored.updatedAt).toEqual(FIXED_NOW);
+    });
+
+    it('accepts an autosave inside the duration', async () => {
+      const { attempt } = await start.execute(student, exam.id);
+      jest.setSystemTime(atMinutes(29));
+
+      const saved = await save.execute(student, attempt.id, [
+        { examQuestionId: 'eq1', selectedKey: 'a' },
+      ]);
+      expect(saved.answersSavedAt).toBe(atMinutes(29).toISOString());
+      const stored = (await attempts.findById(attempt.id))!;
+      expect(stored.answers).toHaveLength(1);
+      expect(stored.answers?.[0]).toMatchObject({
+        examQuestionId: 'eq1',
+        selectedKey: 'a',
+      });
+    });
+
+    it('keeps untimed exams editable indefinitely', async () => {
+      const untimedQuestion = makeQuestion({
+        stem: 'سوال بدون زمان',
+        correctKey: 'a',
+      });
+      bank.seed(untimedQuestion);
+      const untimed = await exams.create({
+        id: 'exam-untimed',
+        creatorUserId: TEACHER_ID,
+        ownerStudentId: null,
+        title: 'آزمون بدون زمان',
+        grade: 9,
+        subject: 'math',
+        topic: null,
+        difficulty: null,
+        status: 'ready',
+        includeAnswerKey: false,
+        access: 'public',
+        durationMinutes: null,
+        questions: [
+          {
+            id: 'ueq1',
+            questionId: untimedQuestion.id,
+            sortOrder: 1,
+            points: 2,
+          },
+        ],
+      });
+      const { attempt } = await start.execute(student, untimed.id);
+      jest.setSystemTime(atMinutes(10 * 60));
+
+      const saved = await save.execute(student, attempt.id, [
+        { examQuestionId: 'ueq1', selectedKey: 'a' },
+      ]);
+      expect(saved.answersSavedAt).toBe(atMinutes(10 * 60).toISOString());
+    });
+
+    it('still grades stored answers on a late submit and caps the duration', async () => {
+      const { attempt } = await start.execute(student, exam.id);
+      await save.execute(student, attempt.id, [
+        { examQuestionId: 'eq1', selectedKey: 'a' },
+      ]);
+      jest.setSystemTime(atMinutes(45));
+
+      const submitted = await submit.execute(student, attempt.id);
+      expect(submitted.attempt).toMatchObject({
+        status: 'submitted',
+        score: 2,
+        correctCount: 1,
+      });
+      // The deadline guards writes only; the recorded duration stays capped.
+      expect(submitted.attempt.durationSeconds).toBe(30 * 60);
+    });
   });
 
   it('serializes an in-flight autosave against submit and rejects the late write (#115)', async () => {
