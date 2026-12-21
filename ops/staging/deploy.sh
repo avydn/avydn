@@ -191,8 +191,11 @@ wait_http "$HEALTH_URL/ready" "ready"
 log "staging deployed"
 echo "commit=$DEPLOY_SHA"
 echo "backup=${BACKUP_FILE:-unknown}"
+# Rollback must rebuild: api/web only declare `build:` (no pinned `image:`),
+# so `up -d --no-build` would keep reusing the image just built from the new
+# commit instead of rolling the code back (#243).
 echo "rollback: git -C $STAGING_DIR checkout $PREV_SHA && \\"
-echo "          docker compose --env-file $STAGING_DIR/$ENV_FILE up -d --no-build && \\"
+echo "          docker compose --env-file $STAGING_DIR/$ENV_FILE up -d --build && \\"
 echo "          docker compose --env-file $STAGING_DIR/$ENV_FILE exec -T nginx nginx -t && \\"
 echo "          docker compose --env-file $STAGING_DIR/$ENV_FILE exec -T nginx nginx -s reload"
 echo "db restore (staging only): CONFIRM_RESTORE=yes sh $STAGING_DIR/ops/postgres/restore.sh <dump>"

@@ -3,7 +3,11 @@ import type { AuthUser } from '../../../common/auth';
 import { ExamFacade } from '../../exam/application/exam.facade';
 import { ProfileFacade } from '../../profile/application/profile.facade';
 import { WorkspaceFacade } from '../../workspace/application/workspace.facade';
-import { addDayKey, tehranDayKey } from '../../workspace/domain/dates';
+import {
+  addDayKey,
+  isDayKey,
+  tehranDayKey,
+} from '../../workspace/domain/dates';
 import { AnalyticsDomainError } from '../domain/analytics.errors';
 import type { RankEstimateView } from '../domain/desktop';
 import { EstimateRankUseCase } from './estimate-rank.use-case';
@@ -42,6 +46,16 @@ export type ReportCard = {
   rank: RankEstimateView | null;
   generatedAt: string;
 };
+
+const DAY_MS = 86_400_000;
+
+/** Whole days between two already-validated day keys. */
+function daySpan(from: string, to: string): number {
+  return Math.round(
+    (Date.parse(`${to}T00:00:00.000Z`) - Date.parse(`${from}T00:00:00.000Z`)) /
+      DAY_MS,
+  );
+}
 
 /**
  * First-half vs second-half average of one subject's attempts.
@@ -93,10 +107,22 @@ export class GetReportCardUseCase {
       );
     }
 
+    // Validate `to` before deriving the default `from`: an impossible day key
+    // would otherwise crash addDayKey with a RangeError (500) (#229).
     const to = period.to ?? tehranDayKey();
-    const from = period.from ?? addDayKey(to, -89);
-    if (from > to || from.length !== 10 || to.length !== 10) {
+    if (!isDayKey(to)) {
       throw new AnalyticsDomainError('VALIDATION', 'بازه تاریخ نامعتبر است.');
+    }
+    const from = period.from ?? addDayKey(to, -89);
+    if (!isDayKey(from)) {
+      throw new AnalyticsDomainError('VALIDATION', 'بازه تاریخ نامعتبر است.');
+    }
+    const span = daySpan(from, to);
+    if (span < 0 || span > 365) {
+      throw new AnalyticsDomainError(
+        'VALIDATION',
+        'بازه تاریخ معتبر نیست (حداکثر ۳۶۵ روز).',
+      );
     }
 
     const [snapshot, analytics, study, target, rank] = await Promise.all([

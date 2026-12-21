@@ -3,7 +3,11 @@ import type { StudyPlanItemInput } from '../domain/study-plan';
 import type { CreateTaskRecordInput } from '../infrastructure/persistence/task.repository';
 import { InMemoryStudyPlanRepository } from '../testing/in-memory-study-plan.repository';
 import { InMemoryTaskRepository } from '../testing/in-memory-task.repository';
-import { ApplyStudyPlanUseCase } from './study-plan.use-cases';
+import {
+  ApplyStudyPlanUseCase,
+  DeleteStudyPlanUseCase,
+  UpdateStudyPlanDraftUseCase,
+} from './study-plan.use-cases';
 
 const STUDENT_ID = '11111111-1111-1111-1111-111111111111';
 const WEEK = '2026-12-12';
@@ -133,6 +137,72 @@ describe('ApplyStudyPlanUseCase idempotency (#134)', () => {
     ).rejects.toMatchObject({
       code: 'CONFLICT',
       message: 'برنامه بایگانی شده است.',
+    });
+  });
+
+  it('edits a draft but never an active plan', async () => {
+    const { plans } = makeRepos();
+    const draft = await seedDraft(plans);
+    const update = new UpdateStudyPlanDraftUseCase(plans);
+
+    const edited = await update.execute(studentAuth(), draft.id, {
+      title: 'عنوان ویرایش‌شده',
+    });
+    expect(edited.title).toBe('عنوان ویرایش‌شده');
+    expect(edited.status).toBe('draft');
+
+    await new ApplyStudyPlanUseCase(plans).execute(studentAuth(), draft.id);
+    await expect(
+      update.execute(studentAuth(), draft.id, { title: 'دوباره' }),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'فقط پیش‌نویس قابل ویرایش است.',
+    });
+  });
+
+  it('deletes drafts and archived plans but never an active plan', async () => {
+    const { plans } = makeRepos();
+    const remove = new DeleteStudyPlanUseCase(plans);
+    const draft = await seedDraft(plans);
+    const applied = await seedDraft(plans);
+
+    await remove.execute(studentAuth(), draft.id);
+    expect(await plans.findByIdForStudent(draft.id, STUDENT_ID)).toBeNull();
+
+    await new ApplyStudyPlanUseCase(plans).execute(studentAuth(), applied.id);
+    await expect(
+      remove.execute(studentAuth(), applied.id),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'برنامه فعال را نمی‌توان حذف کرد.',
+    });
+    expect(
+      (await plans.findByIdForStudent(applied.id, STUDENT_ID))?.status,
+    ).toBe('active');
+
+    const newer = await seedDraft(plans, { title: 'برنامه جدید' });
+    await new ApplyStudyPlanUseCase(plans).execute(studentAuth(), newer.id);
+    expect(
+      (await plans.findByIdForStudent(applied.id, STUDENT_ID))?.status,
+    ).toBe('archived');
+    await remove.execute(studentAuth(), applied.id);
+    expect(await plans.findByIdForStudent(applied.id, STUDENT_ID)).toBeNull();
+  });
+
+  it('reports CONFLICT when the delete loses the race at the repository guard', async () => {
+    class LosingDeleteRepository extends InMemoryStudyPlanRepository {
+      override delete() {
+        return Promise.resolve(false);
+      }
+    }
+    const plans = new LosingDeleteRepository();
+    const draft = await seedDraft(plans);
+
+    await expect(
+      new DeleteStudyPlanUseCase(plans).execute(studentAuth(), draft.id),
+    ).rejects.toMatchObject({
+      code: 'CONFLICT',
+      message: 'برنامه فعال را نمی‌توان حذف کرد.',
     });
   });
 
