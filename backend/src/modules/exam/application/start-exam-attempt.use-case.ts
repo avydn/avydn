@@ -70,13 +70,26 @@ export class StartExamAttemptUseCase {
       (sum, link) => sum + link.points,
       0,
     );
-    const attempt = await this.attempts.create({
-      id: randomUUID(),
-      examId,
-      studentId: authUser.id,
-      startedAt: new Date(),
-      maxScore,
-    });
-    return { attempt, created: true };
+    try {
+      const attempt = await this.attempts.create({
+        id: randomUUID(),
+        examId,
+        studentId: authUser.id,
+        startedAt: new Date(),
+        maxScore,
+      });
+      return { attempt, created: true };
+    } catch (error) {
+      // A concurrent start committed between the pre-check and the insert and
+      // the partial unique index rejected ours (#240): reuse the winner.
+      if (error instanceof ExamDomainError && error.code === 'CONFLICT') {
+        const existing = await this.attempts.findActiveForStudent(
+          examId,
+          authUser.id,
+        );
+        if (existing) return { attempt: existing, created: false };
+      }
+      throw error;
+    }
   }
 }

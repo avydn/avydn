@@ -4,7 +4,7 @@ import { ProfileFacade } from '../../profile/application/profile.facade';
 import { CALENDAR_RANGE_MAX_DAYS } from '../domain/task';
 import { WorkspaceDomainError } from '../domain/workspace.errors';
 import {
-  addDayKey,
+  dayKeyToDate,
   endOfGregorianMonth,
   isDayKey,
   startOfGregorianMonth,
@@ -89,12 +89,9 @@ export class GetTaskCalendarUseCase {
   }
 }
 
+const MS_PER_DAY = 86_400_000;
+
 function eachDayCount(from: string, to: string): number {
-  let count = 1;
-  let cursor = from;
-  while (cursor < to) {
-    cursor = addDayKey(cursor, 1);
-    count += 1;
-  }
-  return count;
+  const spanMs = dayKeyToDate(to).getTime() - dayKeyToDate(from).getTime();
+  return Math.round(spanMs / MS_PER_DAY) + 1;
 }
