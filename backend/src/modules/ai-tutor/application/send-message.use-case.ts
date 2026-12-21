@@ -260,6 +260,7 @@ export class SendMessageUseCase {
           messages: history,
           tools: this.tools ?? [],
           emit: (event) => options.emit(event),
+          signal: options.signal,
         });
         if (options.signal?.aborted) return;
         usedAgent = true;
@@ -280,6 +281,8 @@ export class SendMessageUseCase {
         }
         await emitTokens(splitForStream(result.text));
       } catch {
+        // An aborted turn must not fall back into another LLM call.
+        if (options.signal?.aborted) return;
         // Any agent failure falls back to the legacy single-shot stream.
         usedAgent = false;
         metaJson = undefined;
