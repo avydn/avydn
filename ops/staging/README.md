@@ -113,7 +113,11 @@ never compose up), on a dirty tree, on a checkout without `.env.staging`, on a r
 that is not on `main`, or without a public health URL. `env-detect.sh` has its
 regression tests in `ops/staging/env-detect.test.sh` (`sh` it after changing the
 detection rules) - 21 throwaway-fixture cases, no real env files or secrets. It
-prints the backup file, deployed SHA and the rollback/`restore.sh` commands. Raw pieces, for debugging only:
+prints the backup file, deployed SHA and the rollback/`restore.sh` commands.
+The rollback hint checks out the previous SHA and runs `up -d --build`
+(api/web only declare `build:`, no pinned `image:`, so `--no-build` would keep
+the image built from the new commit, #243), then `nginx -t` + reload. Raw
+pieces, for debugging only:
 
 ```bash
 sh ops/postgres/backup.sh   # also: cron `0 2 * * * cd /srv/novis-staging && sh ops/postgres/backup.sh`

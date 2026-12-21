@@ -112,7 +112,18 @@ BACKUP_DIR_ABS="$(cd "$BACKUP_DIR" && pwd)"
 export AWS_ACCESS_KEY_ID="$MINIO_ROOT_USER"
 export AWS_SECRET_ACCESS_KEY="$MINIO_ROOT_PASSWORD"
 export AWS_DEFAULT_REGION=us-east-1
-AWS_CMD="docker run --rm --network novis_default -v ${BACKUP_DIR_ABS}:/backup -e HTTP_PROXY= -e HTTPS_PROXY= -e NO_PROXY=storage,minio,localhost,127.0.0.1 -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce"
+# A shell function, not a command string: BACKUP_DIR is operator-configurable
+# and may contain spaces or glob characters, which must stay inside a single
+# quoted `-v` argument (issue #254).
+aws_cli() {
+  docker run --rm --network novis_default \
+    -v "$BACKUP_DIR_ABS:/backup" \
+    -e HTTP_PROXY= -e HTTPS_PROXY= \
+    -e NO_PROXY=storage,minio,localhost,127.0.0.1 \
+    -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY -e AWS_DEFAULT_REGION \
+    amazon/aws-cli@sha256:1afa1f6e3d188721ec4fb03bea56f7974e621f0e29adccffa0533fcd01f198ce \
+    "$@"
+}
 # Determine protocol: only use https if MINIO_USE_SSL=true (case-insensitive)
 case "${MINIO_USE_SSL}" in
   [Tt][Rr][Uu][Ee]) MINIO_PROTO="https" ;;
@@ -122,16 +133,16 @@ ENDPOINT_URL="${MINIO_PROTO}://$MINIO_ENDPOINT"
 log "Uploading to object-storage bucket: $MINIO_BACKUP_BUCKET"
 
 # Ensure bucket exists (created private by default; idempotent)
-if ! $AWS_CMD --endpoint-url "$ENDPOINT_URL" s3api head-bucket --bucket "$MINIO_BACKUP_BUCKET" >/dev/null 2>&1; then
-  $AWS_CMD --endpoint-url "$ENDPOINT_URL" s3 mb "s3://$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 \
+if ! aws_cli --endpoint-url "$ENDPOINT_URL" s3api head-bucket --bucket "$MINIO_BACKUP_BUCKET" >/dev/null 2>&1; then
+  aws_cli --endpoint-url "$ENDPOINT_URL" s3 mb "s3://$MINIO_BACKUP_BUCKET" >/dev/null 2>&1 \
     || fail "bucket creation failed"
 fi
 
 # Remove any public ACL if accidentally set (best-effort; storage may not support ACLs)
-$AWS_CMD --endpoint-url "$ENDPOINT_URL" s3api put-bucket-acl --bucket "$MINIO_BACKUP_BUCKET" --acl private >/dev/null 2>&1 || true
+aws_cli --endpoint-url "$ENDPOINT_URL" s3api put-bucket-acl --bucket "$MINIO_BACKUP_BUCKET" --acl private >/dev/null 2>&1 || true
 
 # Upload with retention (storage governs its own lifecycle; we keep local retention only)
-$AWS_CMD --endpoint-url "$ENDPOINT_URL" s3 cp "/backup/novis-$STAMP.dump" "s3://$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
+aws_cli --endpoint-url "$ENDPOINT_URL" s3 cp "/backup/novis-$STAMP.dump" "s3://$MINIO_BACKUP_BUCKET/" >/dev/null 2>&1 \
   || fail "upload to object storage failed"
 
 log "Uploaded to object storage: $MINIO_BACKUP_BUCKET/novis-$STAMP.dump"

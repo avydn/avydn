@@ -1,4 +1,5 @@
-import type { User } from "@/lib/auth/types";
+import { AuthError, type User } from "@/lib/auth/types";
+import { ExamError } from "./types";
 
 /** One option of the parent's child selector. */
 export type ChildOption = {
@@ -37,4 +38,37 @@ export function childPickerModel(children: readonly User[]): ChildPickerModel {
       label: childOptionLabel(child),
     })),
   };
+}
+
+/** Persian message for a failed children load, keeping the backend text when known. */
+export function childLoadErrorMessage(err: unknown): string {
+  if (err instanceof AuthError || err instanceof ExamError) return err.message;
+  return "بارگذاری فرزندان ناموفق بود. دوباره تلاش کنید.";
+}
+
+export type ChildLoadHandlers = {
+  onChildren: (children: User[]) => void;
+  onError: (message: string) => void;
+  /** Drops the result once the effect that started the load has been cleaned up. */
+  isCancelled?: () => boolean;
+};
+
+/**
+ * Loads the parent's linked children without leaking a rejection (#253): a
+ * failed request is reported through `onError` and the returned promise still
+ * resolves, so a fire-and-forget caller cannot trigger an unhandled rejection.
+ * Late results from a cancelled effect are dropped.
+ */
+export async function loadChildren(
+  fetcher: () => Promise<User[]>,
+  { onChildren, onError, isCancelled = () => false }: ChildLoadHandlers,
+): Promise<void> {
+  let children: User[];
+  try {
+    children = await fetcher();
+  } catch (err) {
+    if (!isCancelled()) onError(childLoadErrorMessage(err));
+    return;
+  }
+  if (!isCancelled()) onChildren(children);
 }
