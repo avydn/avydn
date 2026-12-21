@@ -83,6 +83,11 @@ export interface KnowledgeRepository {
     status: KnowledgeDocumentStatus,
     patch?: { chunkCount?: number; errorMessage?: string | null },
   ): Promise<KnowledgeDocumentRecord>;
+  /**
+   * Atomically moves a `pending`/`failed` document to `processing`. Returns
+   * false when another run already owns it (#239 concurrent ingestion).
+   */
+  claimForProcessing(id: string): Promise<boolean>;
   delete(id: string): Promise<boolean>;
   listChunks(
     documentId: string,

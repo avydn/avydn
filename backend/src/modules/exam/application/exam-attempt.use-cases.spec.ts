@@ -471,6 +471,105 @@ describe('exam attempt use cases', () => {
     );
   });
 
+  describe('timed exams (#226)', () => {
+    const FIXED_NOW = new Date('2026-12-09T10:00:00.000Z');
+    const atMinutes = (minutes: number) =>
+      new Date(FIXED_NOW.getTime() + minutes * 60_000);
+
+    beforeEach(() => {
+      jest.useFakeTimers({ now: FIXED_NOW });
+    });
+
+    afterEach(() => {
+      jest.useRealTimers();
+    });
+
+    it('rejects an autosave after the deadline and writes nothing', async () => {
+      const { attempt } = await start.execute(student, exam.id);
+      jest.setSystemTime(atMinutes(31));
+
+      await expect(
+        save.execute(student, attempt.id, [
+          { examQuestionId: 'eq1', selectedKey: 'a' },
+        ]),
+      ).rejects.toMatchObject({ code: 'ATTEMPT_EXPIRED' });
+
+      const stored = (await attempts.findById(attempt.id))!;
+      expect(stored.answers).toEqual([]);
+      expect(stored.updatedAt).toEqual(FIXED_NOW);
+    });
+
+    it('accepts an autosave inside the duration', async () => {
+      const { attempt } = await start.execute(student, exam.id);
+      jest.setSystemTime(atMinutes(29));
+
+      const saved = await save.execute(student, attempt.id, [
+        { examQuestionId: 'eq1', selectedKey: 'a' },
+      ]);
+      expect(saved.answersSavedAt).toBe(atMinutes(29).toISOString());
+      const stored = (await attempts.findById(attempt.id))!;
+      expect(stored.answers).toHaveLength(1);
+      expect(stored.answers?.[0]).toMatchObject({
+        examQuestionId: 'eq1',
+        selectedKey: 'a',
+      });
+    });
+
+    it('keeps untimed exams editable indefinitely', async () => {
+      const untimedQuestion = makeQuestion({
+        stem: 'سوال بدون زمان',
+        correctKey: 'a',
+      });
+      bank.seed(untimedQuestion);
+      const untimed = await exams.create({
+        id: 'exam-untimed',
+        creatorUserId: TEACHER_ID,
+        ownerStudentId: null,
+        title: 'آزمون بدون زمان',
+        grade: 9,
+        subject: 'math',
+        topic: null,
+        difficulty: null,
+        status: 'ready',
+        includeAnswerKey: false,
+        access: 'public',
+        durationMinutes: null,
+        questions: [
+          {
+            id: 'ueq1',
+            questionId: untimedQuestion.id,
+            sortOrder: 1,
+            points: 2,
+          },
+        ],
+      });
+      const { attempt } = await start.execute(student, untimed.id);
+      jest.setSystemTime(atMinutes(10 * 60));
+
+      const saved = await save.execute(student, attempt.id, [
+        { examQuestionId: 'ueq1', selectedKey: 'a' },
+      ]);
+      expect(saved.answersSavedAt).toBe(atMinutes(10 * 60).toISOString());
+    });
+
+    it('still grades stored answers on a late submit and caps the duration', async () => {
+      const { attempt } = await start.execute(student, exam.id);
+      await save.execute(student, attempt.id, [
+        { examQuestionId: 'eq1', selectedKey: 'a' },
+      ]);
+      jest.setSystemTime(atMinutes(45));
+
+      const submitted = await submit.execute(student, attempt.id);
+      expect(submitted.attempt).toMatchObject({
+        status: 'submitted',
+        score: 2,
+        correctCount: 1,
+      });
+      // The deadline guards writes only; the recorded duration stays capped.
+      expect(submitted.attempt.durationSeconds).toBe(30 * 60);
+    });
+  });
+
   it('serializes an in-flight autosave against submit and rejects the late write (#115)', async () => {
     const gated = new GatedAttemptRepository();
     const gatedStart = new StartExamAttemptUseCase(exams, gated, profiles);
