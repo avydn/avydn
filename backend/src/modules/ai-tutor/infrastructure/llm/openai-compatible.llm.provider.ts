@@ -59,6 +59,10 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
     ).replace(/\/+$/, '');
     const model = this.config.get<string>('app.llm.model') ?? 'gpt-4o-mini';
     const timeoutMs = this.config.get<number>('app.llm.timeoutMs') ?? 60_000;
+    const timeout = AbortSignal.timeout(timeoutMs);
+    const signal = input.signal
+      ? AbortSignal.any([timeout, input.signal])
+      : timeout;
 
     const body = {
       model,
@@ -92,9 +96,10 @@ export class OpenAiCompatibleLlmProvider implements LlmProvider {
                   response_format: undefined,
                 },
           ),
-          signal: AbortSignal.timeout(timeoutMs),
+          signal,
         });
-      } catch {
+      } catch (error) {
+        if (input.signal?.aborted) throw error;
         this.logger.warn('LLM tool request failed without payload');
         throw new AiTutorDomainError(
           'LLM_UNAVAILABLE',

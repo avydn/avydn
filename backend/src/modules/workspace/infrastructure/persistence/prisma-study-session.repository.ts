@@ -108,6 +108,26 @@ export class PrismaStudySessionRepository implements StudySessionRepository {
     return rows.map((row) => this.map(row));
   }
 
+  // #234: distinct Tehran days over the whole range in one query. Paging the
+  // session list capped this at one page per chunk and keyed days in UTC, so
+  // busy students were under-counted and 00:00-03:30 Tehran slid back a day.
+  // started_at is a UTC timestamp without time zone, so the fixed +03:30
+  // shift (Iran has had no DST since 2022) yields the Tehran calendar date.
+  async countActiveDays(
+    studentId: string,
+    from: string,
+    to: string,
+  ): Promise<number> {
+    const rows = await this.prisma.$queryRaw<Array<{ active_days: bigint }>>`
+      SELECT COUNT(DISTINCT ("started_at" + interval '3 hours 30 minutes')::date) AS active_days
+      FROM "study_sessions"
+      WHERE "student_id" = CAST(${studentId} AS UUID)
+        AND "started_at" >= ${tehranDayStart(from)}
+        AND "started_at" < ${tehranDayStart(addDayKey(to, 1))}
+    `;
+    return Number(rows[0]?.active_days ?? 0);
+  }
+
   async update(
     id: string,
     input: UpdateStudySessionRecordInput,

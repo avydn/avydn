@@ -120,6 +120,14 @@ export class PrismaKnowledgeRepository implements KnowledgeRepository {
     return mapDocument(row);
   }
 
+  async claimForProcessing(id: string): Promise<boolean> {
+    const result = await this.prisma.knowledgeDocument.updateMany({
+      where: { id, status: { in: ['pending', 'failed'] } },
+      data: { status: 'processing' },
+    });
+    return result.count > 0;
+  }
+
   async delete(id: string): Promise<boolean> {
     const result = await this.prisma.knowledgeDocument.deleteMany({
       where: { id },

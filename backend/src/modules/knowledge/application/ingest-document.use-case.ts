@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Inject, Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
+import { PrismaClientKnownRequestError } from '@prisma/client/runtime/client';
 import { chunkText, stripRepeatedLines } from '../domain/chunking';
 import { KnowledgeDomainError } from '../domain/knowledge.errors';
 import type { EmbeddingProvider } from '../infrastructure/embedding/embedding.provider';
@@ -43,10 +44,22 @@ export class IngestKnowledgeDocumentUseCase {
       if (existing.status !== 'failed') return existing;
       await this.repository.delete(existing.id);
     }
-    return this.repository.createDocument({
-      ...input,
-      mime: input.mime ?? (input.content ? 'text/plain' : undefined),
-    });
+    try {
+      return await this.repository.createDocument({
+        ...input,
+        mime: input.mime ?? (input.content ? 'text/plain' : undefined),
+      });
+    } catch (error) {
+      if (!isUniqueConstraintError(error)) throw error;
+      // #239: a concurrent identical upload won the unique content_hash
+      // insert between the lookup above and this create. Reuse its row.
+      const raced = await this.repository.findByHash(input.contentHash);
+      if (raced && raced.status !== 'failed') return raced;
+      throw new KnowledgeDomainError(
+        'CONFLICT',
+        'سند مشابه همزمان در حال ثبت است؛ دوباره تلاش کنید.',
+      );
+    }
   }
 
   /** Full in-process pipeline; safe to call repeatedly for the same document. */
@@ -54,11 +67,15 @@ export class IngestKnowledgeDocumentUseCase {
     documentId: string,
     input: IngestInput,
   ): Promise<KnowledgeDocumentRecord> {
-    let document = await this.repository.findById(documentId);
+    const document = await this.repository.findById(documentId);
     if (!document || document.status === 'ready') {
       return document ?? this.start(input);
     }
-    await this.repository.updateStatus(documentId, 'processing');
+    if (!(await this.repository.claimForProcessing(documentId))) {
+      // Another run already owns the document (or it settled under us):
+      // return its current snapshot instead of processing it twice (#239).
+      return (await this.repository.findById(documentId)) ?? this.start(input);
+    }
     try {
       const pages = await this.extract(input);
       const normalized = stripRepeatedLines(pages.map((page) => page.text));
@@ -86,11 +103,10 @@ export class IngestKnowledgeDocumentUseCase {
           metadata: draft.metadata,
         })),
       );
-      document = await this.repository.updateStatus(documentId, 'ready', {
+      return await this.repository.updateStatus(documentId, 'ready', {
         chunkCount: drafts.length,
         errorMessage: null,
       });
-      return document;
     } catch (error) {
       await this.repository.deleteChunks(documentId).catch(() => undefined);
       await this.repository
@@ -161,4 +177,10 @@ export class IngestKnowledgeDocumentUseCase {
     }
     throw new KnowledgeDomainError('VALIDATION', 'متنی برای ذخیره وجود ندارد.');
   }
+}
+
+function isUniqueConstraintError(error: unknown): boolean {
+  return (
+    error instanceof PrismaClientKnownRequestError && error.code === 'P2002'
+  );
 }
