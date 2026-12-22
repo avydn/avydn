@@ -8,7 +8,8 @@
   "overrides": {
     "fastify": "^5.12.10",
     "effect": "^3.22.6",
-    "@fastify/middie": "~9.3.10"
+    "@fastify/middie": "~9.3.10",
+    "mysql2": "^3.27.0"
   },
   "engines": {
     "node": ">=22.12.0"
@@ -49,7 +50,7 @@
     "@nestjs/common": "^11.0.1",
     "@nestjs/config": "^4.0.4",
     "@nestjs/core": "^11.0.1",
-    "@nestjs/jwt": "^11.0.2",
+    "@nestjs/jwt": "^12.0.5",
     "@nestjs/platform-fastify": "^11.2.13",
     "@nestjs/swagger": "^11.4.8",
     "@nestjs/throttler": "^6.8.0",
@@ -117,7 +118,7 @@
       "^.+\\.(t|j)s$": "ts-jest"
     },
     "transformIgnorePatterns": [
-      "node_modules/(?!(@fastify/middie/node_modules/)?path-to-regexp/)"
+      "node_modules/(?!((@fastify/middie/node_modules/)?path-to-regexp|@nestjs/jwt)/)"
     ],
     "collectCoverageFrom": [
       "**/*.(t|j)s",
