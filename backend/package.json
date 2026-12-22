@@ -8,7 +8,8 @@
   "overrides": {
     "fastify": "^5.12.10",
     "effect": "^3.22.6",
-    "@fastify/middie": "~9.3.10"
+    "@fastify/middie": "~9.3.10",
+    "mysql2": "^3.27.0"
   },
   "engines": {
     "node": ">=22.12.0"
